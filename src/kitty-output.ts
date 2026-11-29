@@ -172,12 +172,16 @@ export const kittyDeletePlacements = (images: Iterable<string>) =>
   [...images].map((i) => `\x1b_Ga=d,d=i,i=${i},q=2\x1b\\`).join("");
 
 /**
- * When tmux switches the client to another window or session, the outer terminal keeps tercet's
+ * When tmux switches a client to another window or session, the outer terminal keeps tercet's
  * placements drawn over it, and the passthrough of a hidden pane is dropped (`allow-passthrough on`
- * drops it for any hidden pane, `all` still for one in another session). So on focus-out (tmux
- * sends one to the pane with `focus-events on`) the delete is written straight to the tty of each
- * client that showed tercet and no longer does. A focus-out while still shown (the terminal window
- * lost focus) leaves the images alone. Focus-in records the clients again and repaints.
+ * drops it for any hidden pane, `all` still for one in another session). So the delete is written
+ * straight to the tty of each client that showed tercet and no longer does.
+ *
+ * Focus events alone cannot drive this: tmux keeps a pane focused while any client shows it, so
+ * with two clients (a desktop and an SSH session, say) one can leave without tercet hearing of it.
+ * While there are images, the clients are therefore also polled. Whenever the set of clients
+ * showing tercet changes and some client still does, it repaints, for a newcomer and because
+ * clearKittyBeforeSwitch deletes on every client. A terminal that only lost focus changes nothing.
  */
 export function clearKittyWhenHidden(options: {
   /** Ttys of the tmux clients now showing tercet's window. */
@@ -186,36 +190,37 @@ export function clearKittyWhenHidden(options: {
   repaint: () => void;
   onFocus: (listener: () => void) => void;
   onBlur: (listener: () => void) => void;
+  /** Whether any image could be on screen; polling is idle while this is false. */
+  hasImages: () => boolean;
+  pollMs?: number;
 }) {
-  let shown = new Set<string>();
-  let cleared = false;
-  // Focus events can arrive faster than tmux answers; each check waits for the one before it.
+  let shown: Set<string> | undefined;
+  let pending = 0;
+  // Checks can be asked for faster than tmux answers; each one waits for the one before it.
   let queue = Promise.resolve();
-  const check = (step: (now: Set<string>) => Promise<void> | void) => {
+  const check = () => {
+    pending++;
     queue = queue.then(async () => {
-      const now = new Set(await options.showing().catch(() => [...shown]));
-      await step(now);
+      const before = shown;
+      const now = await options.showing().then(
+        (ttys) => new Set(ttys),
+        () => before,
+      );
+      pending--;
       shown = now;
+      if (!before || !now) return;
+      const left = [...before].filter((tty) => !now.has(tty));
+      for (const tty of left) await options.clear(tty).catch(() => {});
+      if (now.size && (left.length || [...now].some((tty) => !before.has(tty)))) options.repaint();
     });
     return queue;
   };
-  options.onBlur(() =>
-    check(async (now) => {
-      for (const tty of shown)
-        if (!now.has(tty)) {
-          await options.clear(tty).catch(() => {});
-          cleared = true;
-        }
-    }),
-  );
-  options.onFocus(() =>
-    check(() => {
-      if (!cleared) return;
-      cleared = false;
-      options.repaint();
-    }),
-  );
-  return check(() => {});
+  options.onBlur(check);
+  options.onFocus(check);
+  setInterval(() => {
+    if (!pending && options.hasImages()) void check();
+  }, options.pollMs ?? 250).unref();
+  return check();
 }
 
 /** Ttys of the tmux clients whose current window holds `pane`. */

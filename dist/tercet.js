@@ -84440,31 +84440,33 @@ function clearKittyBeforeSwitch(out, repaint, onFocus) {
 }
 var kittyDeletePlacements = (images) => [...images].map((i) => `\x1B_Ga=d,d=i,i=${i},q=2\x1B\\`).join("");
 function clearKittyWhenHidden(options) {
-  let shown = new Set;
-  let cleared = false;
+  let shown;
+  let pending = 0;
   let queue = Promise.resolve();
-  const check = (step) => {
+  const check = () => {
+    pending++;
     queue = queue.then(async () => {
-      const now = new Set(await options.showing().catch(() => [...shown]));
-      await step(now);
+      const before = shown;
+      const now = await options.showing().then((ttys) => new Set(ttys), () => before);
+      pending--;
       shown = now;
+      if (!before || !now)
+        return;
+      const left = [...before].filter((tty) => !now.has(tty));
+      for (const tty of left)
+        await options.clear(tty).catch(() => {});
+      if (now.size && (left.length || [...now].some((tty) => !before.has(tty))))
+        options.repaint();
     });
     return queue;
   };
-  options.onBlur(() => check(async (now) => {
-    for (const tty of shown)
-      if (!now.has(tty)) {
-        await options.clear(tty).catch(() => {});
-        cleared = true;
-      }
-  }));
-  options.onFocus(() => check(() => {
-    if (!cleared)
-      return;
-    cleared = false;
-    options.repaint();
-  }));
-  return check(() => {});
+  options.onBlur(check);
+  options.onFocus(check);
+  setInterval(() => {
+    if (!pending && options.hasImages())
+      check();
+  }, options.pollMs ?? 250).unref();
+  return check();
 }
 async function tmuxClientsShowing(pane, output) {
   const [window2, ...clients] = (await output([
@@ -165332,7 +165334,8 @@ ${lines.join(`
         },
         repaint,
         onFocus: (listener) => renderer.on("focus", listener),
-        onBlur: (listener) => renderer.on("blur", listener)
+        onBlur: (listener) => renderer.on("blur", listener),
+        hasImages: () => kittyImages.size > 0
       });
     for (const name of ["shell", "editor", "tmux", "run"]) {
       const action = effects[name];

@@ -474,3 +474,10 @@ P10 release/publication gates remain paused.
 - Batches sit inside the outer work group as one unit; the outer "N work items" count stays per
   item. A batch with a failed tool or an html-render page is shown on its own (like a failed tool
   today), marked `· FAILED`.
+
+## Images and several tmux clients (2026-11-28)
+
+- tmux keeps a pane focused while any client shows it, so a second client (a desktop plus an SSH
+  session) can switch away with no focus-out, leaving images drawn over the next window.
+- While images exist tercet polls `list-clients` every 250 ms. tmux hooks would have meant
+  changing the user's tmux server; a control-mode client would have joined their client list.

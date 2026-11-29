@@ -62,6 +62,7 @@ await clearKittyWhenHidden({
   showing: () => tmuxClientsShowing(process.env.TMUX_PANE!, output),
   clear: (tty) => appendFile(tty, kittyDeletePlacements(["7"])),
   repaint: place,
+  hasImages: () => true,
   onFocus: (f) => focus.push(f),
   onBlur: (f) => blur.push(f),
 });
@@ -140,6 +141,42 @@ test.skipIf(!ready)(
     const again = count(await log(), PLACE);
     await tm(inner, "select-window", "-t", "A:0");
     expect(await waitFor(async () => count(await log(), PLACE) > again)).toBe(true);
+  },
+  30_000,
+);
+
+test.skipIf(!ready)(
+  "with a second client still on tercet, the one that switches away is cleared on its own tty",
+  async () => {
+    const ttys = async () =>
+      (await tm(inner, "list-clients", "-F", "#{client_tty}")).trim().split("\n").filter(Boolean);
+    const first = (await ttys())[0]!;
+    const secondLog = async () =>
+      (await readFile(join(dir, "second.log")).catch(() => "")).toString("latin1");
+    const placed = count(await log(), PLACE);
+    // No focus event fires for any of this: tmux keeps the pane focused while one client shows it.
+    await tm(
+      outer,
+      "new-window",
+      "-d",
+      `${script} -qfc 'TMUX= ${tmux} -L ${inner} attach -t A' ${join(dir, "second.log")}`,
+    );
+    expect(await waitFor(async () => (await ttys()).length === 2)).toBe(true);
+    // The newcomer gets the images drawn.
+    expect(await waitFor(async () => count(await log(), PLACE) > placed)).toBe(true);
+    const second = (await ttys()).find((tty) => tty !== first)!;
+    const deletes = count(await log(), DELETE);
+    const places = count(await log(), PLACE);
+
+    await tm(inner, "switch-client", "-c", second, "-t", "B");
+    expect(await waitFor(async () => count(await secondLog(), DELETE) === 1)).toBe(true);
+    // The client still on tercet keeps (or redraws) its images and gets no delete.
+    expect(await waitFor(async () => count(await log(), PLACE) > places)).toBe(true);
+    expect(count(await log(), DELETE)).toBe(deletes);
+
+    const back = count(await secondLog(), PLACE);
+    await tm(inner, "switch-client", "-c", second, "-t", "A");
+    expect(await waitFor(async () => count(await secondLog(), PLACE) > back)).toBe(true);
   },
   30_000,
 );

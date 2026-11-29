@@ -258,6 +258,7 @@ try {
         repaint,
         onFocus: (listener) => renderer.on("focus", listener),
         onBlur: (listener) => renderer.on("blur", listener),
+        hasImages: () => kittyImages.size > 0,
       });
     for (const name of ["shell", "editor", "tmux", "run"] as const) {
       const action = effects[name] as ((input: never) => Promise<unknown>) | undefined;

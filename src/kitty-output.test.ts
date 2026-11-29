@@ -92,6 +92,7 @@ test("hidden by a tmux switch: clears on the clients that stopped showing tercet
     repaint: () => events.push("repaint"),
     onFocus: (f) => (focus = f),
     onBlur: (f) => (blur = f),
+    hasImages: () => false,
   });
   // The terminal window lost focus; both clients still show tercet, so nothing is cleared.
   blur();
@@ -103,12 +104,35 @@ test("hidden by a tmux switch: clears on the clients that stopped showing tercet
   showing = ["/dev/pts/1"];
   blur();
   await settle();
-  expect(events).toEqual(["clear /dev/pts/2"]);
+  // Client 1 still shows tercet, so it is redrawn.
+  expect(events).toEqual(["clear /dev/pts/2", "repaint"]);
+  events.length = 0;
   showing = ["/dev/pts/1", "/dev/pts/2"];
   focus();
   focus();
   await settle();
+  expect(events).toEqual(["repaint"]);
+});
+test("a client that leaves without any focus event is found by polling while images exist", async () => {
+  const events: string[] = [];
+  let showing = ["/dev/pts/1", "/dev/pts/2"];
+  let images = false;
+  await clearKittyWhenHidden({
+    showing: async () => showing,
+    clear: async (tty) => void events.push("clear " + tty),
+    repaint: () => events.push("repaint"),
+    onFocus: () => {},
+    onBlur: () => {},
+    hasImages: () => images,
+    pollMs: 5,
+  });
+  showing = ["/dev/pts/1"];
+  await Bun.sleep(30);
+  expect(events).toEqual([]);
+  images = true;
+  await Bun.sleep(30);
   expect(events).toEqual(["clear /dev/pts/2", "repaint"]);
+  images = false;
 });
 test("tmuxClientsShowing keeps the clients whose current window is the pane's", async () => {
   let asked: string[] = [];
