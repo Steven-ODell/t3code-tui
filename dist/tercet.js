@@ -66975,7 +66975,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         var isArray2 = Array.isArray;
         const src_isArray = isArray2;
         var process2 = __webpack_require__(169);
-        function ownKeys(e, r) {
+        function ownKeys2(e, r) {
           var t = Object.keys(e);
           if (Object.getOwnPropertySymbols) {
             var o = Object.getOwnPropertySymbols(e);
@@ -66988,9 +66988,9 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         function _objectSpread(e) {
           for (var r = 1;r < arguments.length; r++) {
             var t = arguments[r] != null ? arguments[r] : {};
-            r % 2 ? ownKeys(Object(t), true).forEach(function(r2) {
+            r % 2 ? ownKeys2(Object(t), true).forEach(function(r2) {
               utils_defineProperty(e, r2, t[r2]);
-            }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys(Object(t)).forEach(function(r2) {
+            }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys2(Object(t)).forEach(function(r2) {
               Object.defineProperty(e, r2, Object.getOwnPropertyDescriptor(t, r2));
             });
           }
@@ -84925,33 +84925,41 @@ function memoizeIdempotent(f) {
 }
 
 // node_modules/effect/dist/internal/equal.js
+var errorSiteKeys = ["line", "column", "sourceURL", "originalLine", "originalColumn"];
+var ownKeys = (obj) => {
+  const names = Object.getOwnPropertyNames(obj);
+  const syms = Object.getOwnPropertySymbols(obj);
+  return syms.length > 0 ? [...names, ...syms] : names;
+};
 var getAllObjectKeys = (obj) => {
-  const keys = new Set(Reflect.ownKeys(obj));
-  if (obj.constructor === Object)
-    return keys;
+  const own = ownKeys(obj);
+  const proto = Object.getPrototypeOf(obj);
+  if (proto === Object.prototype || proto === null)
+    return own;
+  const keys = new Set(own);
   if (obj instanceof Error) {
     keys.delete("stack");
+    for (const key of errorSiteKeys) {
+      if (!Object.prototype.propertyIsEnumerable.call(obj, key))
+        keys.delete(key);
+    }
   }
-  const proto = Object.getPrototypeOf(obj);
   let current2 = proto;
   while (current2 !== null && current2 !== Object.prototype) {
-    const ownKeys = Reflect.ownKeys(current2);
-    for (let i = 0;i < ownKeys.length; i++) {
-      keys.add(ownKeys[i]);
-    }
+    for (const key of ownKeys(current2))
+      keys.add(key);
     current2 = Object.getPrototypeOf(current2);
   }
-  if (keys.has("constructor") && typeof obj.constructor === "function" && proto === obj.constructor.prototype) {
+  if (typeof obj.constructor === "function" && proto === obj.constructor.prototype) {
     keys.delete("constructor");
   }
   return keys;
 };
 var byReferenceInstances = /* @__PURE__ */ new WeakSet;
-var viewBytes = (view) => new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
-var isArrayBufferLike = (u) => u instanceof ArrayBuffer || typeof SharedArrayBuffer !== "undefined" && u instanceof SharedArrayBuffer;
-var bufferBytes = (buffer) => {
+var objectKind = (u) => Array.isArray(u) ? 5 : ArrayBuffer.isView(u) ? u instanceof DataView ? 7 : 6 : Object.getPrototypeOf(u) === Object.prototype ? 0 : u instanceof Date ? 1 : u instanceof RegExp ? 2 : u instanceof Map ? 3 : u instanceof Set ? 4 : u instanceof ArrayBuffer ? 8 : typeof SharedArrayBuffer !== "undefined" && u instanceof SharedArrayBuffer ? 9 : 0;
+var toBytes = (u, kind) => {
   try {
-    return new Uint8Array(buffer);
+    return kind === 7 ? new Uint8Array(u.buffer, u.byteOffset, u.byteLength) : new Uint8Array(u);
   } catch {
     return;
   }
@@ -84962,6 +84970,39 @@ var backEdges = 0;
 var addBackEdge = () => {
   backEdges++;
 };
+var hashCache = /* @__PURE__ */ new WeakMap;
+
+// node_modules/effect/dist/internal/record.js
+function ownEnumerableKeys(self2) {
+  const keys = Object.keys(self2);
+  for (const key of Object.getOwnPropertySymbols(self2)) {
+    if (Object.prototype.propertyIsEnumerable.call(self2, key)) {
+      keys.push(key);
+    }
+  }
+  return keys;
+}
+function assignProperty(self2, key, value) {
+  if (key === "__proto__") {
+    Object.defineProperty(self2, key, {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true
+    });
+  } else {
+    self2[key] = value;
+  }
+}
+function assignProperties(self2, source) {
+  if (!Object.hasOwn(source, "__proto__")) {
+    Object.assign(self2, source);
+    return;
+  }
+  for (const key of ownEnumerableKeys(source)) {
+    assignProperty(self2, key, source[key]);
+  }
+}
 
 // node_modules/effect/dist/Predicate.js
 function isString(input) {
@@ -85027,12 +85068,14 @@ var hash = (self2) => {
     case "object": {
       if (self2 === null) {
         break;
-      } else if (self2 instanceof Date) {
+      }
+      const kind = objectKind(self2);
+      if (kind === 1) {
         if (Number.isNaN(self2.getTime())) {
           return string("Invalid Date");
         }
         return string(self2.toISOString());
-      } else if (self2 instanceof RegExp) {
+      } else if (kind === 2) {
         return string(self2.toString());
       } else {
         if (byReferenceInstances.has(self2)) {
@@ -85054,16 +85097,14 @@ var hash = (self2) => {
             h = self2[symbol]();
           } else if (typeof self2 === "function") {
             h = random(self2);
-          } else if (isArrayBufferLike(self2)) {
-            const bytes = bufferBytes(self2);
-            h = bytes === undefined ? random(self2) : array(bytes);
-          } else if (self2 instanceof DataView) {
-            h = array(viewBytes(self2));
-          } else if (Array.isArray(self2) || ArrayBuffer.isView(self2)) {
-            h = array(self2);
-          } else if (self2 instanceof Map) {
+          } else if (kind >= 7) {
+            const bytes = toBytes(self2, kind);
+            h = bytes === undefined ? random(self2) : hashIndexed(bytes);
+          } else if (kind >= 5) {
+            h = hashIndexed(self2);
+          } else if (kind === 3) {
             h = hashMap(self2);
-          } else if (self2 instanceof Set) {
+          } else if (kind === 4) {
             h = hashSet(self2);
           } else {
             h = structure(self2);
@@ -85081,10 +85122,11 @@ var hash = (self2) => {
   return optimize(mix2(string(String(self2))));
 };
 var random = (self2) => {
-  if (!randomHashCache.has(self2)) {
-    randomHashCache.set(self2, optimize(Math.random() * 4294967296 | 0));
+  let h = randomHashCache.get(self2);
+  if (h === undefined) {
+    randomHashCache.set(self2, h = optimize(Math.random() * 4294967296 | 0));
   }
-  return randomHashCache.get(self2);
+  return h;
 };
 var mix2 = (h) => {
   h ^= h >>> 16;
@@ -85134,11 +85176,17 @@ var array = (arr) => {
   }
   return optimize(h);
 };
+var hashIndexed = (arr) => {
+  let h = 6151;
+  for (let i = 0;i < arr.length; i++) {
+    h = combine(h, hash(arr[i]));
+  }
+  return optimize(h);
+};
 var hashMap = /* @__PURE__ */ unordered(/* @__PURE__ */ string("Map"), ([k, v]) => combine(hash(k), hash(v)));
 var setSeed = /* @__PURE__ */ string("Set");
 var hashSet = /* @__PURE__ */ unordered(setSeed, (element) => combine(setSeed, hash(element)));
 var randomHashCache = /* @__PURE__ */ new WeakMap;
-var hashCache = /* @__PURE__ */ new WeakMap;
 var visitedObjects = /* @__PURE__ */ new WeakSet;
 
 // node_modules/effect/dist/Equal.js
@@ -85150,106 +85198,122 @@ function equals() {
   return compareBoth(arguments[0], arguments[1]);
 }
 function compareBoth(self2, that) {
-  if (self2 === that)
-    return true;
   if (self2 == null || that == null)
-    return false;
+    return self2 === that;
   const selfType = typeof self2;
-  if (selfType !== typeof that) {
-    return false;
+  if (selfType !== "object" && selfType !== "function") {
+    return self2 === that || self2 !== self2 && that !== that;
   }
-  if (selfType === "number" && self2 !== self2 && that !== that) {
+  if (self2 === that) {
+    if (pathLeft.length > 0 && !hashCache.has(self2))
+      hash(self2);
     return true;
   }
-  if (selfType !== "object" && selfType !== "function") {
-    return false;
-  }
-  if (byReferenceInstances.has(self2) || byReferenceInstances.has(that)) {
+  if (selfType !== typeof that || byReferenceInstances.has(self2) || byReferenceInstances.has(that)) {
     return false;
   }
   return compareObjects(self2, that);
 }
 function compareObjects(self2, that) {
   const depth = pathLeft.length;
-  for (let i = depth;i-- > 0; ) {
-    if (pathLeft[i] === self2 && pathRight[i] === that)
-      return true;
+  const prev = seen.get(self2);
+  if (prev === that)
+    return true;
+  let known;
+  if (!depth || prev !== undefined) {
+    known = results.get(self2);
+    const cached = known?.get(that);
+    if (cached !== undefined)
+      return cached;
   }
-  if (depth)
-    return compareOnPath(self2, that);
-  let known = results.get(self2);
-  if (!known)
-    results.set(self2, known = new WeakMap);
-  let result = known.get(that);
-  if (result === undefined)
-    known.set(that, result = compareOnPath(self2, that));
-  return result;
-}
-function compareOnPath(self2, that) {
+  let revisited = false;
+  for (let i = depth;i-- > 0; ) {
+    const sameLeft = pathLeft[i] === self2;
+    if (sameLeft || pathRight[i] === that) {
+      addBackEdge();
+      if (sameLeft && pathRight[i] === that)
+        return true;
+      revisited = true;
+    }
+  }
+  if (revisited && hash(self2) !== hash(that))
+    return false;
+  const seenBack = backEdges;
   pathLeft.push(self2);
   pathRight.push(that);
+  let result;
   try {
-    return compareStructure(self2, that);
+    result = compareStructure(self2, that);
   } finally {
     pathLeft.pop();
     pathRight.pop();
+    if (!depth)
+      seen.clear();
   }
+  if (seenBack !== backEdges)
+    return result && hash(self2) === hash(that);
+  if (depth && prev === undefined) {
+    if (result)
+      seen.set(self2, that);
+  } else {
+    if (!known)
+      results.set(self2, known = new WeakMap);
+    known.set(that, result);
+  }
+  return result;
 }
 var pathLeft = [];
 var pathRight = [];
+var seen = /* @__PURE__ */ new Map;
 var results = /* @__PURE__ */ new WeakMap;
 function compareStructure(self2, that) {
-  if (hash(self2) !== hash(that)) {
+  const selfHash = hashCache.get(self2);
+  if (selfHash !== undefined && selfHash !== (hashCache.get(that) ?? selfHash))
     return false;
-  } else if (self2 instanceof Date) {
-    if (!(that instanceof Date))
+  const kind = objectKind(self2);
+  if (kind === 1 || kind === 2) {
+    if (objectKind(that) !== kind)
       return false;
-    const selfTime = self2.getTime();
-    const thatTime = that.getTime();
-    return selfTime === thatTime || Number.isNaN(selfTime) && Number.isNaN(thatTime);
-  } else if (self2 instanceof RegExp) {
-    return that instanceof RegExp && self2.toString() === that.toString();
+    if (kind === 2)
+      return self2.toString() === that.toString();
+    if (hash(self2) !== hash(that))
+      return false;
+    const a = self2.getTime();
+    const b = that.getTime();
+    return a === b || a !== a && b !== b;
   }
   const bothEquals = isEqual(self2);
   if (bothEquals !== isEqual(that) || typeof self2 === "function" && !bothEquals) {
     return false;
-  } else if (bothEquals) {
+  }
+  if ((bothEquals || isHash(self2) || isHash(that)) && hash(self2) !== hash(that)) {
+    return false;
+  }
+  if (bothEquals) {
     return self2[symbol2](that);
-  } else if (Array.isArray(self2)) {
-    if (!Array.isArray(that) || self2.length !== that.length) {
-      return false;
-    }
-    return compareArrays(self2, that);
-  } else if (isArrayBufferLike(self2)) {
-    if (!isArrayBufferLike(that) || self2 instanceof ArrayBuffer !== that instanceof ArrayBuffer) {
-      return false;
-    }
-    const selfBytes = bufferBytes(self2);
-    const thatBytes = bufferBytes(that);
+  }
+  if (kind !== objectKind(that)) {
+    return false;
+  }
+  if (kind >= 7) {
+    const selfBytes = toBytes(self2, kind);
+    const thatBytes = toBytes(that, kind);
     return selfBytes !== undefined && thatBytes !== undefined && compareTypedArrays(selfBytes, thatBytes);
-  } else if (ArrayBuffer.isView(self2)) {
-    const selfIsDataView = self2 instanceof DataView;
-    if (!ArrayBuffer.isView(that) || self2.byteLength !== that.byteLength || selfIsDataView !== that instanceof DataView) {
-      return false;
-    }
-    if (selfIsDataView) {
-      return compareTypedArrays(viewBytes(self2), viewBytes(that));
-    }
-    return compareTypedArrays(self2, that);
-  } else if (self2 instanceof Map) {
-    if (!(that instanceof Map) || self2.size !== that.size) {
-      return false;
-    }
-    return compareHashed(self2, that, entryHash, equalEntries);
-  } else if (self2 instanceof Set) {
-    if (!(that instanceof Set) || self2.size !== that.size) {
-      return false;
-    }
-    return compareHashed(self2, that, hash, compareBoth);
+  } else if (kind === 5) {
+    return compareArrays(self2, that);
+  } else if (kind === 6) {
+    return self2.byteLength === that.byteLength && compareTypedArrays(self2, that);
+  } else if (kind === 3) {
+    return self2.size === that.size && compareHashed(self2, that, entryHash, equalEntries);
+  } else if (kind === 4) {
+    return self2.size === that.size && compareHashed(self2, that, hash, compareBoth);
   }
   return compareRecords(self2, that);
 }
 function compareArrays(self2, that) {
+  if (self2.length !== that.length) {
+    return false;
+  }
   for (let i = 0;i < self2.length; i++) {
     if (!compareBoth(self2[i], that[i])) {
       return false;
@@ -85271,11 +85335,12 @@ function compareTypedArrays(self2, that) {
 function compareRecords(self2, that) {
   const selfKeys = getAllObjectKeys(self2);
   const thatKeys = getAllObjectKeys(that);
-  if (selfKeys.size !== thatKeys.size) {
+  const thatIsSet = thatKeys instanceof Set;
+  if ((selfKeys instanceof Set ? selfKeys.size : selfKeys.length) !== (thatIsSet ? thatKeys.size : thatKeys.length)) {
     return false;
   }
   for (const key of selfKeys) {
-    if (!thatKeys.has(key) || !compareBoth(self2[key], that[key])) {
+    if (!(thatIsSet ? thatKeys.has(key) : Object.hasOwn(that, key)) || !compareBoth(self2[key], that[key])) {
       return false;
     }
   }
@@ -85361,7 +85426,7 @@ function format(input, options) {
     const ctor = v?.constructor;
     return ctor && ctor !== Object.prototype.constructor && ctor.name ? `${ctor.name}(${body})` : body;
   };
-  const ownKeys = (o) => {
+  const ownKeys2 = (o) => {
     try {
       return Reflect.ownKeys(o);
     } catch {
@@ -85404,7 +85469,7 @@ ${ind(d)}]`;
       } else if (Symbol.iterator in v) {
         output = `${v.constructor.name}(${recur(Array.from(v), d)})`;
       } else {
-        const keys = ownKeys(v);
+        const keys = ownKeys2(v);
         if (!gap || keys.length <= 1) {
           const body = `{${keys.map((k) => `${formatPropertyKey(k)}:${recur(safeGet(v, k), d)}`).join(",")}}`;
           output = wrap(v, body);
@@ -85630,31 +85695,6 @@ var pickInternalCall = () => {
 };
 var internalCall = /* @__PURE__ */ pickInternalCall();
 
-// node_modules/effect/dist/internal/record.js
-function assignProperty(self2, key, value) {
-  if (key === "__proto__") {
-    Object.defineProperty(self2, key, {
-      value,
-      writable: true,
-      enumerable: true,
-      configurable: true
-    });
-  } else {
-    self2[key] = value;
-  }
-}
-function assignProperties(self2, source) {
-  if (!Object.hasOwn(source, "__proto__")) {
-    Object.assign(self2, source);
-    return;
-  }
-  for (const key of Reflect.ownKeys(source)) {
-    if (Object.prototype.propertyIsEnumerable.call(source, key)) {
-      assignProperty(self2, key, source[key]);
-    }
-  }
-}
-
 // node_modules/effect/dist/internal/core.js
 var EffectTypeId = `~effect/Effect`;
 var ExitTypeId = `~effect/Exit`;
@@ -85691,15 +85731,14 @@ var PipeInspectableProto = {
 };
 var StructuralProto = {
   [symbol]() {
-    return structureKeys(this, Object.keys(this));
+    return structureKeys(this, ownEnumerableKeys(this));
   },
   [symbol2](that) {
-    const selfKeys = Object.keys(this);
-    const thatKeys = Object.keys(that);
-    if (selfKeys.length !== thatKeys.length)
+    const selfKeys = ownEnumerableKeys(this);
+    if (selfKeys.length !== ownEnumerableKeys(that).length)
       return false;
-    for (let i = 0;i < selfKeys.length; i++) {
-      if (selfKeys[i] !== thatKeys[i] || !equals(this[selfKeys[i]], that[selfKeys[i]])) {
+    for (const key of selfKeys) {
+      if (!Object.prototype.propertyIsEnumerable.call(that, key) || !equals(this[key], that[key])) {
         return false;
       }
     }
@@ -86210,7 +86249,7 @@ var SuccessProto = /* @__PURE__ */ Object.assign(/* @__PURE__ */ Object.create(C
     return {
       _id: "Result",
       _tag: this._tag,
-      value: toJson(this.success)
+      success: toJson(this.success)
     };
   }
 });
@@ -87397,58 +87436,68 @@ var random32 = () => {
   return String.fromCharCode(hexCharCodes[a >>> 28], hexCharCodes[a >>> 24 & 15], hexCharCodes[a >>> 20 & 15], hexCharCodes[a >>> 16 & 15], hexCharCodes[a >>> 12 & 15], hexCharCodes[a >>> 8 & 15], hexCharCodes[a >>> 4 & 15], hexCharCodes[a & 15], hexCharCodes[b >>> 28], hexCharCodes[b >>> 24 & 15], hexCharCodes[b >>> 20 & 15], hexCharCodes[b >>> 16 & 15], hexCharCodes[b >>> 12 & 15], hexCharCodes[b >>> 8 & 15], hexCharCodes[b >>> 4 & 15], hexCharCodes[b & 15], hexCharCodes[c2 >>> 28], hexCharCodes[c2 >>> 24 & 15], hexCharCodes[c2 >>> 20 & 15], hexCharCodes[c2 >>> 16 & 15], hexCharCodes[c2 >>> 12 & 15], hexCharCodes[c2 >>> 8 & 15], hexCharCodes[c2 >>> 4 & 15], hexCharCodes[c2 & 15], hexCharCodes[d >>> 28], hexCharCodes[d >>> 24 & 15], hexCharCodes[d >>> 20 & 15], hexCharCodes[d >>> 16 & 15], hexCharCodes[d >>> 12 & 15], hexCharCodes[d >>> 8 & 15], hexCharCodes[d >>> 4 & 15], hexCharCodes[d & 15]);
 };
 var decode2 = (str) => {
-  const bytes = new TextEncoder().encode(str);
-  if (bytes.length % 2 !== 0) {
-    return fail2(new EncodingError({
-      module: "Hex",
-      kind: "Decode",
-      input: str,
-      message: `Length must be a multiple of 2, but is ${bytes.length}`
-    }));
+  const length = str.length;
+  const NativeUint8Array = Uint8Array;
+  if (length > 128 && typeof NativeUint8Array.fromHex === "function") {
+    try {
+      return succeed2(NativeUint8Array.fromHex(str));
+    } catch {
+      return decodeFailure(str);
+    }
   }
-  try {
-    const length = bytes.length / 2;
-    const result = new Uint8Array(length);
-    for (let i = 0;i < length; i++) {
-      const a = fromHexChar(bytes[i * 2]);
-      const b = fromHexChar(bytes[i * 2 + 1]);
+  if (length % 2 !== 0)
+    return decodeFailure(str);
+  const result = new Uint8Array(length / 2);
+  if (length <= 1024) {
+    for (let i = 0, j = 0;j < length; i++, j += 2) {
+      const a = hexCode(str.charCodeAt(j));
+      const b = hexCode(str.charCodeAt(j + 1));
+      if ((a | b) > 15)
+        return decodeFailure(str);
       result[i] = a << 4 | b;
     }
     return succeed2(result);
-  } catch (e) {
-    return fail2(new EncodingError({
-      module: "Hex",
-      kind: "Decode",
-      input: str,
-      message: e instanceof Error ? e.message : "Invalid input"
-    }));
   }
+  const bytes = encoder.encode(str);
+  for (let i = 0, j = 0;j < length; i++, j += 2) {
+    const a = hexCodes[bytes[j]];
+    const b = hexCodes[bytes[j + 1]];
+    if ((a | b) > 15)
+      return decodeFailure(str, bytes.length);
+    result[i] = a << 4 | b;
+  }
+  return succeed2(result);
 };
+var decodeFailure = (str, byteLength = encoder.encode(str).length) => fail2(new EncodingError({
+  module: "Hex",
+  kind: "Decode",
+  input: str,
+  message: byteLength % 2 !== 0 ? `Length must be a multiple of 2, but is ${byteLength}` : "Invalid input"
+}));
 var decodeString = (str) => map2(decode2(str), (_) => decoder.decode(_));
 var encoder = /* @__PURE__ */ new TextEncoder;
-var decoder = /* @__PURE__ */ new TextDecoder;
+var decoder = /* @__PURE__ */ new TextDecoder("utf-8", {
+  ignoreBOM: true
+});
 var byteToHex = /* @__PURE__ */ Array.from({
   length: 256
 }, (_, i) => i.toString(16).padStart(2, "0"));
 var hexEncodeUint8Array = (bytes) => {
+  const toHex2 = Uint8Array.prototype.toHex;
+  if (bytes.length >= 6 && typeof toHex2 === "function")
+    return toHex2.call(bytes);
   let result = "";
   for (let i = 0;i < bytes.length; i++) {
     result += byteToHex[bytes[i]];
   }
   return result;
 };
-var fromHexChar = (byte) => {
-  if (48 <= byte && byte <= 57) {
-    return byte - 48;
-  }
-  if (97 <= byte && byte <= 102) {
-    return byte - 97 + 10;
-  }
-  if (65 <= byte && byte <= 70) {
-    return byte - 65 + 10;
-  }
-  throw new TypeError("Invalid input");
-};
+var hexCodes = /* @__PURE__ */ new Uint8Array(256).fill(255);
+for (let i = 0;i < 16; i++) {
+  hexCodes[/* @__PURE__ */ "0123456789abcdef".charCodeAt(i)] = i;
+  hexCodes[/* @__PURE__ */ "0123456789ABCDEF".charCodeAt(i)] = i;
+}
+var hexCode = (charCode) => charCode < 256 ? hexCodes[charCode] : 255;
 
 // node_modules/effect/dist/Tracer.js
 var ParentSpanKey = "effect/Tracer/ParentSpan";
@@ -87458,6 +87507,13 @@ class ParentSpan extends (/* @__PURE__ */ Service()(ParentSpanKey, {
 })) {
 }
 var make5 = (options) => options;
+var externalSpan = (options) => ({
+  _tag: "ExternalSpan",
+  spanId: options.spanId,
+  traceId: options.traceId,
+  sampled: options.sampled ?? true,
+  annotations: options.annotations ?? empty()
+});
 var DisablePropagation = /* @__PURE__ */ Reference("effect/Tracer/DisablePropagation", {
   defaultValue: constFalse
 });
@@ -87741,14 +87797,14 @@ var causePrettyErrors = (self2, options) => {
   }
   return errors;
 };
-var causePrettyError = (original, annotations, options, seen = new Set) => {
+var causePrettyError = (original, annotations, options, seen2 = new Set) => {
   const kind = typeof original;
   let error;
   if (original && kind === "object") {
-    seen.add(original);
+    seen2.add(original);
     const cause = original.cause;
     error = new globalThis.Error(causePrettyMessage(original), {
-      cause: cause !== undefined && !seen.has(cause) ? causePrettyError(cause, undefined, undefined, seen) : undefined
+      cause: cause !== undefined && !seen2.has(cause) ? causePrettyError(cause, undefined, undefined, seen2) : undefined
     });
     if (typeof original.name === "string") {
       error.name = original.name;
@@ -87895,6 +87951,7 @@ class FiberImpl {
     this._children = undefined;
     this._interruptedCause = undefined;
     this._yielded = undefined;
+    this._autoYielded = false;
     this._running = false;
     this._deferredInterrupt = false;
     this._parent = undefined;
@@ -87976,6 +88033,7 @@ class FiberImpl {
     }
     const interruptChildren = fiberMiddleware.interruptChildren && fiberMiddleware.interruptChildren(this);
     if (interruptChildren !== undefined) {
+      this.interruptible = false;
       return this.evaluate(flatMap3(interruptChildren, () => exit));
     }
     this._exit = exit;
@@ -88009,8 +88067,10 @@ class FiberImpl {
     const prevRunning = this._running;
     this._running = true;
     let yielding = false;
+    let resuming = this._autoYielded;
+    this._autoYielded = false;
     let current2 = effect;
-    this.currentOpCount = 0;
+    this.currentOpCount = resuming ? 1 : 0;
     try {
       while (true) {
         try {
@@ -88020,12 +88080,13 @@ class FiberImpl {
           }
           this.currentOpCount++;
           const cache2 = this.cache;
-          if (!yielding && !cache2.preventYield && cache2.scheduler.shouldYield(this)) {
+          if (!resuming && !yielding && !cache2.preventYield && cache2.scheduler.shouldYield(this)) {
             yielding = true;
-            const prev = current2;
-            current2 = flatMap3(yieldNow, () => prev);
+            current2 = this.yieldNow(current2, 0, true);
+          } else {
+            resuming = false;
+            current2 = cache2.tracerContext ? cache2.tracerContext(current2, this) : current2[evaluate](this);
           }
-          current2 = cache2.tracerContext ? cache2.tracerContext(current2, this) : current2[evaluate](this);
           if (current2 === Yield) {
             const yielded = this._yielded;
             if (ExitTypeId in yielded) {
@@ -88082,6 +88143,18 @@ class FiberImpl {
   yieldWith(value) {
     this._yielded = value;
     return Yield;
+  }
+  yieldNow(effect, priority = 0, automatic = false) {
+    let resumed = false;
+    this.currentDispatcher.scheduleTask(() => {
+      if (resumed)
+        return;
+      this._autoYielded = automatic;
+      this.evaluate(effect);
+    }, priority);
+    return this.yieldWith(() => {
+      resumed = true;
+    });
   }
   children() {
     return this._children ??= new Set;
@@ -88269,15 +88342,7 @@ var fromResult = /* @__PURE__ */ match3({
 var yieldNowWith = /* @__PURE__ */ makePrimitive({
   op: "Yield",
   [evaluate](fiber) {
-    let resumed = false;
-    fiber.currentDispatcher.scheduleTask(() => {
-      if (resumed)
-        return;
-      fiber.evaluate(exitVoid);
-    }, this[args] ?? 0);
-    return fiber.yieldWith(() => {
-      resumed = true;
-    });
+    return fiber.yieldNow(exitVoid, this[args] ?? 0);
   }
 });
 var yieldNow = /* @__PURE__ */ yieldNowWith(0);
@@ -88603,8 +88668,9 @@ var raceAll = (all, options) => withFiber((parent) => {
       const isWinner = !done2;
       done2 = true;
       resume(exit);
-      if (isWinner && options?.onWinner) {
-        options.onWinner({
+      if (isWinner) {
+        interruptRaceLosers(fibers, parent);
+        options?.onWinner?.({
           fiber,
           index: i,
           parentFiber: parent
@@ -88612,12 +88678,16 @@ var raceAll = (all, options) => withFiber((parent) => {
       }
     };
     for (let i = 0;i < len; i++) {
-      const fiber = forkUnsafe(parent, effects[i], true, true, false);
+      const fiber = new FiberImpl(parent.context);
       fibers.add(fiber);
       fiber.addObserver((exit) => {
         fibers.delete(fiber);
         onExit(exit, fiber, i);
       });
+      if (done2)
+        fiber.interruptUnsafe(parent.id, fiberStackAnnotations(parent));
+      else
+        fiber.evaluate(effects[i]);
       if (done2)
         break;
     }
@@ -88633,24 +88703,37 @@ var raceAllFirst = (all, options) => withFiber((parent) => {
       if (done2)
         break;
       const index2 = i++;
-      const fiber = forkUnsafe(parent, effect, true, true, false);
+      const fiber = new FiberImpl(parent.context);
       fibers.add(fiber);
       fiber.addObserver((exit) => {
         fibers.delete(fiber);
         const isWinner = !done2;
         done2 = true;
         resume(exit);
-        if (isWinner && options?.onWinner) {
-          options.onWinner({
+        if (isWinner) {
+          interruptRaceLosers(fibers, parent);
+          options?.onWinner?.({
             fiber,
             index: index2,
             parentFiber: parent
           });
         }
       });
+      if (done2)
+        fiber.interruptUnsafe(parent.id, fiberStackAnnotations(parent));
+      else
+        fiber.evaluate(effect);
+      if (done2)
+        break;
     }
   });
 });
+var interruptRaceLosers = (fibers, parent) => {
+  const annotations = fiberStackAnnotations(parent);
+  for (const fiber of fibers) {
+    fiber.interruptUnsafe(parent.id, annotations);
+  }
+};
 var race = /* @__PURE__ */ dual((args2) => isEffect(args2[1]), (self2, that, options) => raceAll([self2, that], options));
 var raceFirst = /* @__PURE__ */ dual((args2) => isEffect(args2[1]), (self2, that, options) => raceAllFirst([self2, that], options));
 var flatMap3 = /* @__PURE__ */ dual(2, (self2, f) => new ContImpl(self2, andThenCont, f));
@@ -88742,6 +88825,7 @@ var provideService = function() {
   return dual(3, (self2, service2, impl) => provideServiceImpl(self2, service2, impl)).apply(this, arguments);
 };
 var provideServiceImpl = (self2, service2, implementation) => updateContext(self2, add(service2, implementation));
+var provideServiceEffect = /* @__PURE__ */ dual(3, (self2, service2, acquire) => flatMap3(acquire, (implementation) => provideService(self2, service2, implementation)));
 var filterOrFail = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self2, predicate, orFailWith) => filterOrElse(self2, predicate, orFailWith ? (a) => fail3(orFailWith(a)) : () => fail3(new NoSuchElementError)));
 var when = /* @__PURE__ */ dual(2, (self2, condition) => flatMap3(condition, (pass) => pass ? asSome(self2) : succeedNone));
 var replicate = /* @__PURE__ */ dual(2, (self2, n) => Array.from({
@@ -89252,10 +89336,13 @@ var uninterruptibleMask = (f) => withFiber((fiber) => {
 var all = (arg, options) => {
   if (isIterable(arg)) {
     return options?.mode === "result" ? forEach(arg, result, options) : forEach(arg, identity, options);
-  } else if (options?.discard) {
-    return options.mode === "result" ? forEach(Object.values(arg), result, options) : forEach(Object.values(arg), identity, options);
   }
-  return suspend(() => map5(forEach(Object.entries(arg), ([key, effect]) => map5(options?.mode === "result" ? result(effect) : effect, (value) => [key, value]), {
+  const fields = arg;
+  if (options?.discard) {
+    const effects = ownEnumerableKeys(fields).map((key) => fields[key]);
+    return options.mode === "result" ? forEach(effects, result, options) : forEach(effects, identity, options);
+  }
+  return suspend(() => map5(forEach(ownEnumerableKeys(fields).map((key) => [key, fields[key]]), ([key, effect]) => map5(options?.mode === "result" ? result(effect) : effect, (value) => [key, value]), {
     concurrency: options?.concurrency
   }), Object.fromEntries));
 };
@@ -89475,7 +89562,15 @@ var forkUnsafe = (parent, effect, immediate = false, daemon = false, uninterrupt
     child.evaluate(effect);
   } else {
     child._asyncContext = captureAsyncContext();
-    parentRuntime.currentDispatcher.scheduleTask(() => child.evaluate(effect), 0);
+    let resumed = false;
+    child.yieldWith(() => {
+      resumed = true;
+    });
+    parentRuntime.currentDispatcher.scheduleTask(() => {
+      if (resumed)
+        return;
+      child.evaluate(effect);
+    }, 0);
   }
   return child;
 };
@@ -89672,6 +89767,7 @@ class Latch {
 }
 var makeLatchUnsafe = (open2) => new Latch(open2 ?? false);
 var makeLatch = (open2) => sync(() => makeLatchUnsafe(open2));
+var withTracerEnabled = /* @__PURE__ */ provideService(TracerEnabled);
 var bigint02 = /* @__PURE__ */ BigInt(0);
 var NoopSpanProto = {
   _tag: "Span",
@@ -90178,6 +90274,7 @@ var doneUnsafe = (self2, effect) => {
 
 // node_modules/effect/dist/References.js
 var CurrentLogAnnotations2 = CurrentLogAnnotations;
+var TracerEnabled2 = TracerEnabled;
 var TracerTimingEnabled2 = TracerTimingEnabled;
 
 // node_modules/effect/dist/Scope.js
@@ -90401,10 +90498,10 @@ var ProtoTimeZoneNamed = {
   ...ProtoTimeZone,
   _tag: "Named",
   [symbol]() {
-    return string(`Named:${this.id}`);
+    return string(`Named:${this.resolvedId}`);
   },
   [symbol2](that) {
-    return isTimeZone(that) && that._tag === "Named" && this.id === that.id;
+    return isTimeZone(that) && that._tag === "Named" && this.resolvedId === (that.resolvedId ?? that.id);
   },
   toString() {
     return `TimeZone.Named(${this.id})`;
@@ -90510,12 +90607,41 @@ var makeUnsafe4 = (input) => {
     const date = new Date(0);
     setPartsDate(date, input);
     return fromDateUnsafe(date);
-  } else if (typeof input === "string" && !hasZone(input)) {
+  } else if (typeof input === "string" && !hasZone(input) && !dateOnlyRegExp.test(input)) {
     return fromDateUnsafe(new Date(input + "Z"));
   }
   return fromDateUnsafe(new Date(input));
 };
-var hasZone = (input) => /Z|GMT|[+-]\d{2}$|[+-]\d{2}:?\d{2}$|\]$/.test(input) || /z$|gmt$/i.test(input);
+var dateOnlyRegExp = /^(?:[+-]\d{6}|\d{4})(?:-\d{2}(?:-\d{2})?)?$/;
+var withoutComments = (input) => {
+  const first = input.indexOf("(");
+  if (first === -1)
+    return input;
+  let result2 = input.slice(0, first) + " ";
+  let depth = 1;
+  for (let i = first + 1;i < input.length; i++) {
+    const c2 = input[i];
+    if (c2 === "(") {
+      if (depth++ === 0)
+        result2 += " ";
+    } else if (depth === 0)
+      result2 += c2;
+    else if (c2 === ")")
+      depth--;
+  }
+  return result2;
+};
+var offsetSignRegExp = /\+|(?<![a-z\d])-|[ap]m-|\d:\D*\d+(?:\.\d+)?-/i;
+var hasZone = (input) => {
+  const text3 = withoutComments(input).trimEnd();
+  if (text3.endsWith("]"))
+    return true;
+  const firstNumber = text3.search(/\d/);
+  if (firstNumber === -1)
+    return false;
+  const date = text3.slice(firstNumber);
+  return offsetSignRegExp.test(date) || /(?:^|[^a-z])(?:z|gmt|utc?|[ecmp][sd]t)(?![a-z])/i.test(date);
+};
 var minEpochMillis = -8640000000000000 + 12 * 60 * 60 * 1000;
 var maxEpochMillis = 8640000000000000 - 14 * 60 * 60 * 1000;
 var makeZonedUnsafe = (input, options) => {
@@ -90550,7 +90676,13 @@ var makeZonedUnsafe = (input, options) => {
   }
   return makeZonedFromAdjusted(self2.epochMilliseconds, zone, options?.disambiguation ?? "compatible");
 };
-var makeZoned = /* @__PURE__ */ liftThrowable(makeZonedUnsafe);
+var makeZoned = (input, options) => {
+  try {
+    return some2(makeZonedUnsafe(input, options));
+  } catch {
+    return none2();
+  }
+};
 var make7 = /* @__PURE__ */ liftThrowable(makeUnsafe4);
 var zonedStringRegExp = /^(.{17,35})\[(.+)\]$/;
 var makeZonedFromString = (input) => {
@@ -90580,16 +90712,16 @@ var formatOptions = {
   fractionalSecondDigits: 3,
   hourCycle: "h23"
 };
-var zoneMakeIntl = (format3) => {
-  const zoneId = format3.resolvedOptions().timeZone;
-  const cached2 = validZoneCache.get(zoneId);
+var zoneMakeIntl = (format3, resolvedId, id = resolvedId) => {
+  const cached2 = validZoneCache.get(id);
   if (cached2 !== undefined) {
     return cached2;
   }
   const zone = Object.create(ProtoTimeZoneNamed);
-  zone.id = zoneId;
+  zone.id = id;
+  zone.resolvedId = resolvedId;
   zone.format = format3;
-  validZoneCache.set(zoneId, zone);
+  validZoneCache.set(id, zone);
   return zone;
 };
 var zoneMakeNamedUnsafe = (zoneId) => {
@@ -90598,10 +90730,12 @@ var zoneMakeNamedUnsafe = (zoneId) => {
     return cached2;
   }
   try {
-    const zone = zoneMakeIntl(new Intl.DateTimeFormat("en-US", {
+    const format3 = new Intl.DateTimeFormat("en-US", {
       ...formatOptions,
       timeZone: zoneId
-    }));
+    });
+    const resolvedId = format3.resolvedOptions().timeZone;
+    const zone = zoneMakeIntl(format3, resolvedId, resolvedId.toLowerCase() === zoneId.toLowerCase() ? resolvedId : zoneId);
     validZoneCache.set(zoneId, zone);
     return zone;
   } catch {
@@ -90613,7 +90747,13 @@ var zoneMakeOffset = (offset) => {
   zone.offset = offset;
   return zone;
 };
-var zoneMakeNamed = /* @__PURE__ */ liftThrowable(zoneMakeNamedUnsafe);
+var zoneMakeNamed = (zoneId) => {
+  try {
+    return some2(zoneMakeNamedUnsafe(zoneId));
+  } catch {
+    return none2();
+  }
+};
 var offsetZoneRegExp = /^(?:GMT)?[+-]/;
 var zoneFromString = (zone) => {
   if (offsetZoneRegExp.test(zone)) {
@@ -90806,6 +90946,11 @@ var nextPow2 = (n) => {
 var String3 = globalThis.String;
 var toLowerCase = (self2) => self2.toLowerCase();
 var trim = (self2) => self2.trim();
+var isNonEmpty = (self2) => self2.length > 0;
+var loneSurrogate = /[\uD800-\uDFFF]/u;
+var loneSurrogates = /[\uD800-\uDFFF]/gu;
+var isWellFormed = (self2) => self2.isWellFormed?.() ?? !loneSurrogate.test(self2);
+var toWellFormed = (self2) => self2.toWellFormed?.() ?? (isWellFormed(self2) ? self2 : self2.replace(loneSurrogates, "\uFFFD"));
 var CR = 13;
 var LF = 10;
 class LinesIterator {
@@ -90847,7 +90992,7 @@ class LinesIterator {
     };
   }
   [Symbol.iterator]() {
-    return new LinesIterator(this.s, this.stripped);
+    return this;
   }
   get done() {
     return this.index >= this.length;
@@ -91271,6 +91416,7 @@ var serviceOption2 = serviceOption;
 var updateContext2 = updateContext;
 var updateService2 = updateService;
 var provideService2 = provideService;
+var provideServiceEffect2 = provideServiceEffect;
 var scope2 = scope;
 var scoped2 = scoped;
 var scopedWith2 = scopedWith;
@@ -91290,6 +91436,7 @@ var uninterruptibleMask2 = uninterruptibleMask;
 var forever3 = forever;
 var repeat2 = repeat;
 var replicateEffect2 = replicateEffect;
+var withTracerEnabled2 = withTracerEnabled;
 var annotateCurrentSpan2 = annotateCurrentSpan;
 var currentSpan2 = currentSpan;
 var currentParentSpan2 = currentParentSpan;
@@ -92534,6 +92681,7 @@ __export(exports_Schema, {
   KeyWrapPrivateKeyFromFormat: () => KeyWrapPrivateKeyFromFormat,
   KeyWrapPublicKey: () => KeyWrapPublicKey,
   KeyWrapPublicKeyFromFormat: () => KeyWrapPublicKeyFromFormat,
+  LinkHeaderFromString: () => LinkHeaderFromString,
   Literal: () => Literal2,
   Literals: () => Literals,
   MacAddress: () => MacAddress,
@@ -92572,6 +92720,8 @@ __export(exports_Schema, {
   OptionFromUndefinedOr: () => OptionFromUndefinedOr,
   Port: () => Port,
   PropertyKey: () => PropertyKey,
+  Rational: () => Rational,
+  RationalFromString: () => RationalFromString,
   ReadonlyMap: () => ReadonlyMap,
   ReadonlySet: () => ReadonlySet,
   Record: () => Record,
@@ -92736,7 +92886,7 @@ __export(exports_Schema, {
   isMinProperties: () => isMinProperties,
   isMinSize: () => isMinSize,
   isMultipleOf: () => isMultipleOf,
-  isNonEmpty: () => isNonEmpty,
+  isNonEmpty: () => isNonEmpty2,
   isPattern: () => isPattern2,
   isPropertyNames: () => isPropertyNames,
   isSchema: () => isSchema,
@@ -92755,7 +92905,7 @@ __export(exports_Schema, {
   isUppercased: () => isUppercased,
   link: () => link,
   linkDecoding: () => linkDecoding,
-  make: () => make24,
+  make: () => make25,
   makeClassTrusted: () => makeClassTrusted,
   makeFilter: () => makeFilter2,
   makeFilterGroup: () => makeFilterGroup,
@@ -92983,6 +93133,16 @@ var isZero2 = (n) => n.value === bigint03;
 
 // node_modules/effect/dist/BigInt.js
 var BigInt3 = globalThis.BigInt;
+var bigint04 = /* @__PURE__ */ BigInt3(0);
+var abs2 = (n) => n < bigint04 ? -n : n;
+var gcd = /* @__PURE__ */ dual(2, (self2, that) => {
+  while (that !== bigint04) {
+    const t = that;
+    that = self2 % that;
+    self2 = t;
+  }
+  return abs2(self2);
+});
 var toNumber = (b) => {
   if (b > BigInt3(Number.MAX_SAFE_INTEGER) || b < BigInt3(Number.MIN_SAFE_INTEGER)) {
     return none2();
@@ -92991,7 +93151,7 @@ var toNumber = (b) => {
 };
 
 // node_modules/effect/dist/ByteSize.js
-var bigint04 = /* @__PURE__ */ BigInt(0);
+var bigint05 = /* @__PURE__ */ BigInt(0);
 var bigint13 = /* @__PURE__ */ BigInt(1);
 var decimalBase = /* @__PURE__ */ BigInt(1000);
 var binaryBase = /* @__PURE__ */ BigInt(1024);
@@ -93096,7 +93256,7 @@ var scaleDecimal = (quantity, factor) => {
   if (shift >= 0)
     return numerator * BigInt(10) ** BigInt(shift);
   const scale = BigInt(10) ** BigInt(-shift);
-  return numerator % scale === bigint04 ? numerator / scale : undefined;
+  return numerator % scale === bigint05 ? numerator / scale : undefined;
 };
 var fromStringUnsafe = (input) => {
   const match6 = /^\s*(\d+(?:\.\d+)?)\s*([A-Za-z]+)\s*$/.exec(input);
@@ -93114,7 +93274,7 @@ var fromString2 = /* @__PURE__ */ liftThrowable(fromStringUnsafe);
 var fromInputUnsafe2 = (input) => {
   switch (typeof input) {
     case "bigint":
-      if (input < bigint04)
+      if (input < bigint05)
         return invalid2(`expected a non-negative bigint, received ${input}`);
       return make9(input);
     case "number":
@@ -93126,7 +93286,7 @@ var fromInputUnsafe2 = (input) => {
 };
 var fromInput2 = /* @__PURE__ */ liftThrowable(fromInputUnsafe2);
 var bytes = (value) => typeof value === "bigint" ? fromInputUnsafe2(value) : fromNumber(value);
-var isByteSize = (input) => typeof input === "bigint" && input >= bigint04;
+var isByteSize = (input) => typeof input === "bigint" && input >= bigint05;
 var toBigInt = (self2) => self2;
 var toNumber2 = toNumber;
 var toNumberUnsafe = (self2) => getOrThrowWith(toNumber2(self2), () => new Error(`ByteSize exceeds Number.MAX_SAFE_INTEGER: ${self2}`));
@@ -93244,7 +93404,6 @@ var of2 = (a) => makeChunk({
   _tag: "ISingleton",
   a
 });
-var fromIterable2 = (self2) => isChunk(self2) ? self2 : fromArrayUnsafe(fromIterable(self2));
 var copyToArray = (self2, array2, initial) => {
   switch (self2.backing._tag) {
     case "IArray": {
@@ -93307,7 +93466,7 @@ __export(exports_Aead, {
   key: () => key,
   layerWebCrypto: () => layerWebCrypto,
   layerWebCryptoWith: () => layerWebCryptoWith,
-  toBytes: () => toBytes2,
+  toBytes: () => toBytes3,
   xchacha20Poly1305: () => xchacha20Poly13052
 });
 
@@ -94212,7 +94371,7 @@ var fromCryptoKey = (module, method, proto, algorithm, cryptoKey, expected) => s
   })) : invalidKey(module, method, problem);
 });
 var exportRaw = async (subtle, cryptoKey) => new Uint8Array(await subtle.exportKey("raw", cryptoKey));
-var toBytes = (module, key, exportKey) => suspend2(() => {
+var toBytes2 = (module, key, exportKey) => suspend2(() => {
   const stored = material(key);
   if (stored._tag === "Bytes")
     return succeed7(copyBytes2(stored.bytes));
@@ -94354,7 +94513,7 @@ var fromCryptoKey2 = (algorithm, cryptoKey) => algorithm.implementation !== unde
   usagePolicy: "all",
   check: checkAesLength("AES-GCM", algorithm.keyLength)
 });
-var toBytes2 = (key2) => toBytes("Aead", key2, exportRaw);
+var toBytes3 = (key2) => toBytes2("Aead", key2, exportRaw);
 
 // node_modules/effect/dist/crypto/Cipher.js
 var exports_Cipher = {};
@@ -94368,7 +94527,7 @@ __export(exports_Cipher, {
   isKey: () => isKey2,
   key: () => key2,
   layerWebCrypto: () => layerWebCrypto2,
-  toBytes: () => toBytes3
+  toBytes: () => toBytes4
 });
 var TypeId14 = "~effect/crypto/Cipher/Key";
 var aes128Ctr = {
@@ -94436,7 +94595,7 @@ var fromCryptoKey3 = (algorithm, cryptoKey) => fromCryptoKey("Cipher", "fromCryp
   usagePolicy: "all",
   check: checkAesLength(algorithm.mode, algorithm.keyLength)
 });
-var toBytes3 = (key3) => toBytes("Cipher", key3, exportRaw);
+var toBytes4 = (key3) => toBytes2("Cipher", key3, exportRaw);
 
 // node_modules/effect/dist/crypto/internal/asymmetric.js
 var seedPrefix = (oid) => Uint8Array.of(48, 46, 2, 1, 0, 48, 5, 6, 3, 43, 101, oid, 4, 34, 4, 32);
@@ -94492,7 +94651,7 @@ var exportPrivate = async (subtle, cryptoKey, spec) => {
 };
 var exportPublic = async (subtle, cryptoKey, spec) => new Uint8Array(await subtle.exportKey(spec.publicFormat, cryptoKey));
 var exportKey = (subtle, cryptoKey, spec, role) => role === "private" ? exportPrivate(subtle, cryptoKey, spec) : exportPublic(subtle, cryptoKey, spec);
-var toBytes4 = (family, key3) => toBytes(family.module, key3, (subtle, cryptoKey) => exportKey(subtle, cryptoKey, family.specOf(key3.algorithm), family.isPrivateKey(key3) ? "private" : "public"));
+var toBytes5 = (family, key3) => toBytes2(family.module, key3, (subtle, cryptoKey) => exportKey(subtle, cryptoKey, family.specOf(key3.algorithm), family.isPrivateKey(key3) ? "private" : "public"));
 
 // node_modules/effect/dist/crypto/KeyAgreement.js
 var PrivateKeyTypeId = "~effect/crypto/KeyAgreement/PrivateKey";
@@ -94531,11 +94690,193 @@ var family = {
 };
 var privateKey = (algorithm, bytes2) => fromBytes("KeyAgreement", "privateKey", PrivateKeyProto, algorithm, bytes2, checkSeedLength("X25519", "private"));
 var publicKey = (algorithm, bytes2) => fromBytes("KeyAgreement", "publicKey", PublicKeyProto, algorithm, bytes2, algorithm._tag === "Ecdh" ? checkPoint(algorithm.namedCurve) : checkSeedLength("X25519", "public"));
-var toBytes5 = (key3) => toBytes4(family, key3);
+var toBytes6 = (key3) => toBytes5(family, key3);
+
+// node_modules/effect/dist/internal/base64.js
+var decodeNative = (str, decodedLength, options) => {
+  if (str.length < 128)
+    return;
+  const NativeUint8Array = Uint8Array;
+  if (typeof NativeUint8Array.fromBase64 !== "function") {
+    const Buffer2 = getBuffer();
+    if (Buffer2 === undefined)
+      return;
+    const encoding = options?.alphabet ?? "base64";
+    const bytes2 = new Uint8Array(decodedLength);
+    const buffer = Buffer2.from(bytes2.buffer);
+    const canonical = options !== undefined && str.endsWith("=") ? str.slice(0, str.indexOf("=")) : str;
+    return buffer.write(str, encoding) === decodedLength && buffer.toString(encoding) === canonical ? bytes2 : null;
+  }
+  try {
+    const bytes2 = NativeUint8Array.fromBase64(str, options);
+    return bytes2.length === decodedLength ? bytes2 : null;
+  } catch {
+    return null;
+  }
+};
+var typedArrayPrototype = /* @__PURE__ */ Object.getPrototypeOf(Uint8Array.prototype);
+var typedArrayBuffer = Object.getOwnPropertyDescriptor(typedArrayPrototype, "buffer").get;
+var typedArrayByteOffset = Object.getOwnPropertyDescriptor(typedArrayPrototype, "byteOffset").get;
+var typedArrayByteLength = Object.getOwnPropertyDescriptor(typedArrayPrototype, "byteLength").get;
+var getBuffer = () => {
+  const global = globalThis;
+  return typeof global.process?.versions?.node === "string" && typeof global.Buffer === "function" ? global.Buffer : undefined;
+};
+var encodeBuffer = (bytes2, encoding) => {
+  const Buffer2 = getBuffer();
+  if (Buffer2 === undefined)
+    return;
+  const byteLength = typedArrayByteLength.call(bytes2);
+  if (byteLength < 32)
+    return;
+  return Buffer2.from(typedArrayBuffer.call(bytes2), typedArrayByteOffset.call(bytes2), byteLength).toString(encoding);
+};
+var stripCrlf = (str) => str.indexOf(`
+`) === -1 && str.indexOf("\r") === -1 ? str : str.replace(/[\n\r]/g, "");
+
+// node_modules/effect/dist/encoding/Base64Url.js
+var encode2 = (input) => encodeBytes(toBytes7(input), false);
+var encodePadded = (input) => encodeBytes(toBytes7(input), true);
+var decode3 = (str) => {
+  const stripped = stripCrlf(str);
+  const length = stripped.length;
+  const padded = stripped.endsWith("=");
+  if (padded ? length % 4 !== 0 : length % 4 === 1) {
+    return fail2(new EncodingError({
+      module: "Base64Url",
+      kind: "Decode",
+      input: stripped,
+      message: padded ? `Padded length should be a multiple of 4, but is ${length}` : `Unpadded length should not be 1 more than a multiple of 4, but is ${length}`
+    }));
+  }
+  const end = !padded ? length : stripped.charCodeAt(length - 2) === 61 ? length - 2 : length - 1;
+  const decodedLength = Math.floor(end * 3 / 4);
+  const native = decodeNative(stripped, decodedLength, nativeDecodeOptions);
+  if (native)
+    return succeed2(native);
+  if (!/^[-_A-Z0-9]*?={0,2}$/i.test(stripped)) {
+    return fail2(new EncodingError({
+      module: "Base64Url",
+      kind: "Decode",
+      input: stripped,
+      message: "Invalid input"
+    }));
+  }
+  const fullEnd = end & ~3;
+  const result3 = new Uint8Array(decodedLength);
+  let j = 0;
+  for (let i = 0;i < fullEnd; i += 4) {
+    const a = codes[stripped.charCodeAt(i)];
+    const b = codes[stripped.charCodeAt(i + 1)];
+    const c2 = codes[stripped.charCodeAt(i + 2)];
+    const d = codes[stripped.charCodeAt(i + 3)];
+    result3[j++] = a << 2 | b >> 4;
+    result3[j++] = b << 4 | c2 >> 2;
+    result3[j++] = c2 << 6 | d;
+  }
+  if (end > fullEnd) {
+    const a = codes[stripped.charCodeAt(fullEnd)];
+    const b = codes[stripped.charCodeAt(fullEnd + 1)];
+    result3[j++] = a << 2 | b >> 4;
+    if (end - fullEnd === 3)
+      result3[j] = b << 4 | codes[stripped.charCodeAt(fullEnd + 2)] >> 2;
+  }
+  return succeed2(result3);
+};
+var encoder2 = /* @__PURE__ */ new TextEncoder;
+var toBytes7 = (input) => typeof input === "string" ? encoder2.encode(input) : input;
+var unpaddedOptions = {
+  alphabet: "base64url",
+  omitPadding: true
+};
+var paddedOptions = {
+  alphabet: "base64url",
+  omitPadding: false
+};
+var encodeBytes = (bytes2, pad) => {
+  const length = bytes2.length;
+  const toBase64 = Uint8Array.prototype.toBase64;
+  if (length >= 32) {
+    if (typeof toBase64 === "function")
+      return toBase64.call(bytes2, pad ? paddedOptions : unpaddedOptions);
+    const encoded = encodeBuffer(bytes2, "base64url");
+    if (encoded !== undefined)
+      return pad ? encoded + padding[encoded.length & 3] : encoded;
+  }
+  return length < 128 ? encodeShort(bytes2, pad) : encodeLong(bytes2, pad);
+};
+var encodeShort = (bytes2, pad) => {
+  const length = bytes2.length;
+  let result3 = "";
+  let i;
+  for (i = 2;i < length; i += 3) {
+    result3 += alphabet[bytes2[i - 2] >> 2];
+    result3 += alphabet[(bytes2[i - 2] & 3) << 4 | bytes2[i - 1] >> 4];
+    result3 += alphabet[(bytes2[i - 1] & 15) << 2 | bytes2[i] >> 6];
+    result3 += alphabet[bytes2[i] & 63];
+  }
+  if (i === length + 1) {
+    result3 += alphabet[bytes2[i - 2] >> 2];
+    result3 += alphabet[(bytes2[i - 2] & 3) << 4];
+    if (pad)
+      result3 += "==";
+  }
+  if (i === length) {
+    result3 += alphabet[bytes2[i - 2] >> 2];
+    result3 += alphabet[(bytes2[i - 2] & 3) << 4 | bytes2[i - 1] >> 4];
+    result3 += alphabet[(bytes2[i - 1] & 15) << 2];
+    if (pad)
+      result3 += "=";
+  }
+  return result3;
+};
+var encodeLong = (bytes2, pad) => {
+  const length = bytes2.length;
+  const rest = length % 3;
+  const result3 = new Uint8Array((length - rest) / 3 * 4 + (rest === 0 ? 0 : pad ? 4 : rest + 1));
+  let i;
+  let j = 0;
+  for (i = 2;i < length; i += 3, j += 4) {
+    result3[j] = alphabetCodes[bytes2[i - 2] >> 2];
+    result3[j + 1] = alphabetCodes[(bytes2[i - 2] & 3) << 4 | bytes2[i - 1] >> 4];
+    result3[j + 2] = alphabetCodes[(bytes2[i - 1] & 15) << 2 | bytes2[i] >> 6];
+    result3[j + 3] = alphabetCodes[bytes2[i] & 63];
+  }
+  if (i === length + 1) {
+    result3[j] = alphabetCodes[bytes2[i - 2] >> 2];
+    result3[j + 1] = alphabetCodes[(bytes2[i - 2] & 3) << 4];
+    if (pad) {
+      result3[j + 2] = paddingCode;
+      result3[j + 3] = paddingCode;
+    }
+  }
+  if (i === length) {
+    result3[j] = alphabetCodes[bytes2[i - 2] >> 2];
+    result3[j + 1] = alphabetCodes[(bytes2[i - 2] & 3) << 4 | bytes2[i - 1] >> 4];
+    result3[j + 2] = alphabetCodes[(bytes2[i - 1] & 15) << 2];
+    if (pad)
+      result3[j + 3] = paddingCode;
+  }
+  return decoder2.decode(result3);
+};
+var nativeDecodeOptions = {
+  alphabet: "base64url"
+};
+var alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+var alphabetCodes = /* @__PURE__ */ encoder2.encode(alphabet);
+var paddingCode = 61;
+var padding = ["", "", "==", "="];
+var codes = /* @__PURE__ */ new Uint8Array(128);
+for (let i = 0;i < alphabet.length; i++)
+  codes[/* @__PURE__ */ alphabet.charCodeAt(i)] = i;
+var decodeString2 = (str) => map2(decode3(str), (_) => decoder2.decode(_));
+var decoder2 = /* @__PURE__ */ new TextDecoder("utf-8", {
+  ignoreBOM: true
+});
 
 // node_modules/effect/dist/encoding/Base64.js
-var encode2 = (input) => encodeBytes(typeof input === "string" ? encoder2.encode(input) : input);
-var decode3 = (str) => {
+var encode3 = (input) => encodeBytes2(typeof input === "string" ? encoder3.encode(input) : input);
+var decode4 = (str) => {
   const stripped = stripCrlf(str);
   const length = stripped.length;
   if (length % 4 !== 0) {
@@ -94555,9 +94896,24 @@ var decode3 = (str) => {
       message: "Found a '=' character, but it is not at the end"
     }));
   }
+  const missingOctets = stripped.endsWith("==") ? 2 : stripped.endsWith("=") ? 1 : 0;
+  const decodedLength = 3 * (length / 4) - missingOctets;
+  const native = decodeNative(stripped, decodedLength, undefined);
+  if (native)
+    return succeed2(native);
+  if (native === null) {
+    const invalid3 = invalidCharacter.exec(stripped);
+    if (invalid3 !== null) {
+      return fail2(new EncodingError({
+        kind: "Decode",
+        module: "Base64",
+        input: stripped,
+        message: `Invalid character ${invalid3[0]}`
+      }));
+    }
+  }
   try {
-    const missingOctets = stripped.endsWith("==") ? 2 : stripped.endsWith("=") ? 1 : 0;
-    const result3 = new Uint8Array(3 * (length / 4) - missingOctets);
+    const result3 = new Uint8Array(decodedLength);
     for (let i = 0, j = 0;i < length; i += 4, j += 3) {
       const buffer = getCode(stripped.charCodeAt(i)) << 18 | getCode(stripped.charCodeAt(i + 1)) << 12 | getCode(stripped.charCodeAt(i + 2)) << 6 | getCode(stripped.charCodeAt(i + 3));
       result3[j] = buffer >> 16;
@@ -94574,130 +94930,85 @@ var decode3 = (str) => {
     }));
   }
 };
-var decodeString2 = (str) => map2(decode3(str), (_) => decoder2.decode(_));
-var encodeBytes = (bytes2) => {
+var decodeString3 = (str) => map2(decode4(str), (_) => decoder3.decode(_));
+var encodeBytes2 = (bytes2) => {
   const length = bytes2.length;
   const toBase64 = Uint8Array.prototype.toBase64;
-  if (length >= 32 && typeof toBase64 === "function")
-    return toBase64.call(bytes2);
-  return length < 128 ? encodeShort(bytes2) : encodeLong(bytes2);
+  if (length >= 32) {
+    if (typeof toBase64 === "function")
+      return toBase64.call(bytes2);
+    const encoded = encodeBuffer(bytes2, "base64");
+    if (encoded !== undefined)
+      return encoded;
+  }
+  return length < 128 ? encodeShort2(bytes2) : encodeLong2(bytes2);
 };
-var encodeShort = (bytes2) => {
+var encodeShort2 = (bytes2) => {
   const length = bytes2.length;
   let result3 = "";
   let i;
   for (i = 2;i < length; i += 3) {
-    result3 += alphabet[bytes2[i - 2] >> 2];
-    result3 += alphabet[(bytes2[i - 2] & 3) << 4 | bytes2[i - 1] >> 4];
-    result3 += alphabet[(bytes2[i - 1] & 15) << 2 | bytes2[i] >> 6];
-    result3 += alphabet[bytes2[i] & 63];
+    result3 += alphabet2[bytes2[i - 2] >> 2];
+    result3 += alphabet2[(bytes2[i - 2] & 3) << 4 | bytes2[i - 1] >> 4];
+    result3 += alphabet2[(bytes2[i - 1] & 15) << 2 | bytes2[i] >> 6];
+    result3 += alphabet2[bytes2[i] & 63];
   }
   if (i === length + 1) {
-    result3 += alphabet[bytes2[i - 2] >> 2];
-    result3 += alphabet[(bytes2[i - 2] & 3) << 4];
+    result3 += alphabet2[bytes2[i - 2] >> 2];
+    result3 += alphabet2[(bytes2[i - 2] & 3) << 4];
     result3 += "==";
   }
   if (i === length) {
-    result3 += alphabet[bytes2[i - 2] >> 2];
-    result3 += alphabet[(bytes2[i - 2] & 3) << 4 | bytes2[i - 1] >> 4];
-    result3 += alphabet[(bytes2[i - 1] & 15) << 2];
+    result3 += alphabet2[bytes2[i - 2] >> 2];
+    result3 += alphabet2[(bytes2[i - 2] & 3) << 4 | bytes2[i - 1] >> 4];
+    result3 += alphabet2[(bytes2[i - 1] & 15) << 2];
     result3 += "=";
   }
   return result3;
 };
-var encodeLong = (bytes2) => {
+var encodeLong2 = (bytes2) => {
   const length = bytes2.length;
   const result3 = new Uint8Array(Math.ceil(length / 3) * 4);
   let i;
   let j = 0;
   for (i = 2;i < length; i += 3, j += 4) {
-    result3[j] = alphabetCodes[bytes2[i - 2] >> 2];
-    result3[j + 1] = alphabetCodes[(bytes2[i - 2] & 3) << 4 | bytes2[i - 1] >> 4];
-    result3[j + 2] = alphabetCodes[(bytes2[i - 1] & 15) << 2 | bytes2[i] >> 6];
-    result3[j + 3] = alphabetCodes[bytes2[i] & 63];
+    result3[j] = alphabetCodes2[bytes2[i - 2] >> 2];
+    result3[j + 1] = alphabetCodes2[(bytes2[i - 2] & 3) << 4 | bytes2[i - 1] >> 4];
+    result3[j + 2] = alphabetCodes2[(bytes2[i - 1] & 15) << 2 | bytes2[i] >> 6];
+    result3[j + 3] = alphabetCodes2[bytes2[i] & 63];
   }
   if (i === length + 1) {
-    result3[j] = alphabetCodes[bytes2[i - 2] >> 2];
-    result3[j + 1] = alphabetCodes[(bytes2[i - 2] & 3) << 4];
-    result3[j + 2] = paddingCode;
-    result3[j + 3] = paddingCode;
+    result3[j] = alphabetCodes2[bytes2[i - 2] >> 2];
+    result3[j + 1] = alphabetCodes2[(bytes2[i - 2] & 3) << 4];
+    result3[j + 2] = paddingCode2;
+    result3[j + 3] = paddingCode2;
   }
   if (i === length) {
-    result3[j] = alphabetCodes[bytes2[i - 2] >> 2];
-    result3[j + 1] = alphabetCodes[(bytes2[i - 2] & 3) << 4 | bytes2[i - 1] >> 4];
-    result3[j + 2] = alphabetCodes[(bytes2[i - 1] & 15) << 2];
-    result3[j + 3] = paddingCode;
+    result3[j] = alphabetCodes2[bytes2[i - 2] >> 2];
+    result3[j + 1] = alphabetCodes2[(bytes2[i - 2] & 3) << 4 | bytes2[i - 1] >> 4];
+    result3[j + 2] = alphabetCodes2[(bytes2[i - 1] & 15) << 2];
+    result3[j + 3] = paddingCode2;
   }
-  return decoder2.decode(result3);
+  return decoder3.decode(result3);
 };
-var encoder2 = /* @__PURE__ */ new TextEncoder;
-var decoder2 = /* @__PURE__ */ new TextDecoder;
-var stripCrlf = (str) => str.replace(/[\n\r]/g, "");
-var alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-var alphabetCodes = /* @__PURE__ */ encoder2.encode(alphabet);
-var paddingCode = 61;
-var codes = /* @__PURE__ */ new Uint8Array(123).fill(255);
-for (let i = 0;i < alphabet.length; i++)
-  codes[/* @__PURE__ */ alphabet.charCodeAt(i)] = i;
-codes[61] = 0;
-var getCode = (charCode) => {
-  if (charCode >= codes.length || codes[charCode] === 255) {
-    throw new TypeError(`Invalid character ${String.fromCharCode(charCode)}`);
-  }
-  return codes[charCode];
-};
-
-// node_modules/effect/dist/encoding/Base64Url.js
-var encode3 = (input) => encode2(input).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-var encodePadded = (input) => encode2(input).replace(/\+/g, "-").replace(/\//g, "_");
-var decode4 = (str) => {
-  const stripped = str.replace(/[\n\r]/g, "");
-  const length = stripped.length;
-  const padded = stripped.endsWith("=");
-  if (padded ? length % 4 !== 0 : length % 4 === 1) {
-    return fail2(new EncodingError({
-      module: "Base64Url",
-      kind: "Decode",
-      input: stripped,
-      message: padded ? `Padded length should be a multiple of 4, but is ${length}` : `Unpadded length should not be 1 more than a multiple of 4, but is ${length}`
-    }));
-  }
-  if (!/^[-_A-Z0-9]*?={0,2}$/i.test(stripped)) {
-    return fail2(new EncodingError({
-      module: "Base64Url",
-      kind: "Decode",
-      input: stripped,
-      message: "Invalid input"
-    }));
-  }
-  const end = !padded ? length : stripped.charCodeAt(length - 2) === 61 ? length - 2 : length - 1;
-  const fullEnd = end & ~3;
-  const result3 = new Uint8Array(Math.floor(end * 3 / 4));
-  let j = 0;
-  for (let i = 0;i < fullEnd; i += 4) {
-    const a = codes2[stripped.charCodeAt(i)];
-    const b = codes2[stripped.charCodeAt(i + 1)];
-    const c2 = codes2[stripped.charCodeAt(i + 2)];
-    const d = codes2[stripped.charCodeAt(i + 3)];
-    result3[j++] = a << 2 | b >> 4;
-    result3[j++] = b << 4 | c2 >> 2;
-    result3[j++] = c2 << 6 | d;
-  }
-  if (end > fullEnd) {
-    const a = codes2[stripped.charCodeAt(fullEnd)];
-    const b = codes2[stripped.charCodeAt(fullEnd + 1)];
-    result3[j++] = a << 2 | b >> 4;
-    if (end - fullEnd === 3)
-      result3[j] = b << 4 | codes2[stripped.charCodeAt(fullEnd + 2)] >> 2;
-  }
-  return succeed2(result3);
-};
-var alphabet2 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-var codes2 = /* @__PURE__ */ new Uint8Array(128);
+var encoder3 = /* @__PURE__ */ new TextEncoder;
+var decoder3 = /* @__PURE__ */ new TextDecoder("utf-8", {
+  ignoreBOM: true
+});
+var alphabet2 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+var alphabetCodes2 = /* @__PURE__ */ encoder3.encode(alphabet2);
+var paddingCode2 = 61;
+var invalidCharacter = /[^A-Za-z0-9+/=]/;
+var codes2 = /* @__PURE__ */ new Uint8Array(123).fill(255);
 for (let i = 0;i < alphabet2.length; i++)
   codes2[/* @__PURE__ */ alphabet2.charCodeAt(i)] = i;
-var decodeString3 = (str) => map2(decode4(str), (_) => decoder3.decode(_));
-var decoder3 = /* @__PURE__ */ new TextDecoder;
+codes2[61] = 0;
+var getCode = (charCode) => {
+  if (charCode >= codes2.length || codes2[charCode] === 255) {
+    throw new TypeError(`Invalid character ${String.fromCharCode(charCode)}`);
+  }
+  return codes2[charCode];
+};
 
 // node_modules/effect/dist/crypto/internal/der.js
 var read = (bytes2, offset, end = bytes2.length) => {
@@ -94795,7 +95106,7 @@ __export(exports_Mac, {
   layerWebCrypto: () => layerWebCrypto3,
   layerWebCryptoWith: () => layerWebCryptoWith2,
   timingSafeEqual: () => timingSafeEqual,
-  toBytes: () => toBytes6
+  toBytes: () => toBytes8
 });
 var TypeId15 = "~effect/crypto/Mac/Key";
 var hmacSha1 = {
@@ -94865,14 +95176,14 @@ var fromCryptoKey5 = (algorithm, cryptoKey) => fromCryptoKey("Mac", "fromCryptoK
     return hash2 === algorithm.hash.name ? undefined : `Expected an HMAC key for ${algorithm.hash.name}, not ${hash2}`;
   }
 });
-var toBytes6 = (key4) => toBytes("Mac", key4, exportRaw);
+var toBytes8 = (key4) => toBytes2("Mac", key4, exportRaw);
 var timingSafeEqual = (a, b) => {
   if (a.length !== b.length)
     return false;
-  let difference2 = 0;
+  let difference = 0;
   for (let i = 0;i < a.length; i++)
-    difference2 |= a[i] ^ b[i];
-  return difference2 === 0;
+    difference |= a[i] ^ b[i];
+  return difference === 0;
 };
 
 // node_modules/effect/dist/crypto/KeyWrap.js
@@ -94906,10 +95217,10 @@ var family2 = {
 };
 var secretFamily = (algorithm) => ("nonceLength" in algorithm) ? exports_Aead : ("mode" in algorithm) ? exports_Cipher : ("_tag" in algorithm) ? {
   key: key4,
-  toBytes: toBytes7
+  toBytes: toBytes9
 } : exports_Mac;
 var key4 = (algorithm, bytes2) => fromBytes("KeyWrap", "key", KeyProto4, algorithm, bytes2, checkKeyLength(algorithm));
-var toBytes7 = (key5) => isKey4(key5) ? toBytes("KeyWrap", key5, exportRaw) : toBytes4(family2, key5);
+var toBytes9 = (key5) => isKey4(key5) ? toBytes2("KeyWrap", key5, exportRaw) : toBytes5(family2, key5);
 
 // node_modules/effect/dist/crypto/Signature.js
 var PrivateKeyTypeId3 = "~effect/crypto/Signature/PrivateKey";
@@ -95009,7 +95320,7 @@ class Signature extends (/* @__PURE__ */ Service()("effect/crypto/Signature")) {
 }
 var privateKey2 = (algorithm, bytes2) => fromBytes("Signature", "privateKey", PrivateKeyProto3, algorithm, bytes2, checkSeedLength("Ed25519", "private"));
 var publicKey2 = (algorithm, bytes2) => fromBytes("Signature", "publicKey", PublicKeyProto3, algorithm, bytes2, algorithm._tag === "Ecdsa" ? checkPoint(algorithm.namedCurve) : checkSeedLength("Ed25519", "public"));
-var toBytes8 = (key5) => toBytes4(family3, key5);
+var toBytes10 = (key5) => toBytes5(family3, key5);
 
 // node_modules/effect/dist/crypto/KeyFormat.js
 var spki = {
@@ -95061,11 +95372,11 @@ var fromPem = (label, text3) => {
   if (match6 === null || match6[1] !== label || match6[3] !== label) {
     return `Expected exactly one PEM block labelled ${label}`;
   }
-  const der = decode3(match6[2].replace(/\r?\n/g, ""));
+  const der = decode4(match6[2].replace(/\r?\n/g, ""));
   return isSuccess2(der) ? der.success : `The ${label} PEM block is not valid base64`;
 };
 var toPem = (label, der) => {
-  const base64 = encode2(der);
+  const base64 = encode3(der);
   const lines = [];
   for (let i = 0;i < base64.length; i += 64)
     lines.push(base64.slice(i, i + 64));
@@ -95327,7 +95638,7 @@ var decodeSecret = (format4, algorithm, data) => suspend2(() => {
   const checked = checkJwk(data, algorithm, "secret");
   if (typeof checked === "string")
     return invalidKey2("decodeSecret", checked);
-  const bytes2 = decode4(checked.k);
+  const bytes2 = decode3(checked.k);
   if (isFailure2(bytes2))
     return invalidKey2("decodeSecret", "The JWK k member is not valid base64url");
   return secretFamily(algorithm).key(algorithm, bytes2.success).pipe(catch_2(rehome("KeyFormat", "decodeSecret")));
@@ -95361,7 +95672,7 @@ var encode5 = (format4, key5) => {
   const family4 = familyOf(key5.algorithm);
   const encoded = family4 !== undefined ? encodeAsymmetric(generic, key5, family4) : generic._tag !== "jwk" ? invalidKey2("encode", "Secret keys are only written as JWK") : secretFamily(key5.algorithm).toBytes(key5).pipe(catch_2(rehome("KeyFormat", "encode")), map7((bytes2) => ({
     kty: "oct",
-    k: encode3(bytes2)
+    k: encode2(bytes2)
   })));
   return generic.pem ? map7(encoded, (der) => toPem(labels[generic._tag], der)) : encoded;
 };
@@ -95437,9 +95748,9 @@ class Node2 {
   subtreeHash() {
     let h = this._hash;
     if (h === undefined) {
-      const seen = backEdges;
+      const seen2 = backEdges;
       h = this.computeHash();
-      if (seen === backEdges) {
+      if (seen2 === backEdges) {
         this._hash = h;
       }
     }
@@ -95990,14 +96301,14 @@ class HashMapImpl {
 var emptyNode = /* @__PURE__ */ new EmptyNode;
 var isHashMap = (u) => hasProperty(u, HashMapTypeId);
 var empty6 = () => new HashMapImpl(false, 0, emptyNode, 0);
-var fromIterable3 = (entries) => {
+var fromIterable2 = (entries) => {
   let root = emptyNode;
   let size2 = 0;
   const added = {
     value: false
   };
   for (const [key5, value] of entries) {
-    const hash2 = hash(key5);
+    const hash2 = hash(key5) | 0;
     added.value = false;
     root = root.set(NaN, 0, hash2, key5, value, added);
     if (added.value) {
@@ -96008,11 +96319,11 @@ var fromIterable3 = (entries) => {
 };
 var get3 = /* @__PURE__ */ dual(2, (self2, key5) => {
   const impl = self2;
-  return impl._root.get(0, hash(key5), key5);
+  return impl._root.get(0, hash(key5) | 0, key5);
 });
 var has2 = /* @__PURE__ */ dual(2, (self2, key5) => {
   const impl = self2;
-  return impl._root.has(0, hash(key5), key5);
+  return impl._root.has(0, hash(key5) | 0, key5);
 });
 var setHash = (self2, key5, hash2, value) => {
   const impl = self2;
@@ -96020,7 +96331,7 @@ var setHash = (self2, key5, hash2, value) => {
     value: false
   };
   const edit = impl._editable ? impl._edit : NaN;
-  const newRoot = impl._root.set(edit, 0, hash2, key5, value, added);
+  const newRoot = impl._root.set(edit, 0, hash2 | 0, key5, value, added);
   if (impl._editable) {
     impl._root = newRoot;
     if (added.value) {
@@ -96042,7 +96353,7 @@ var size2 = (self2) => self2.size;
 
 // node_modules/effect/dist/HashMap.js
 var isHashMap2 = isHashMap;
-var fromIterable4 = fromIterable3;
+var fromIterable3 = fromIterable2;
 var entries2 = entries;
 var toEntries = (self2) => Array.from(entries2(self2));
 var size3 = size2;
@@ -96084,7 +96395,7 @@ var makeImpl2 = (keyMap) => {
 };
 var isHashSet = (u) => hasProperty(u, HashSetTypeId);
 var keyMap = (self2) => self2.keyMap;
-var fromIterable5 = (values2) => {
+var fromIterable4 = (values2) => {
   let map9 = empty6();
   for (const value of values2) {
     map9 = set2(map9, value, true);
@@ -96103,7 +96414,7 @@ var every2 = (self2, predicate) => {
 };
 
 // node_modules/effect/dist/HashSet.js
-var fromIterable6 = fromIterable5;
+var fromIterable5 = fromIterable4;
 var isHashSet2 = isHashSet;
 var size5 = size4;
 
@@ -96149,7 +96460,7 @@ var fromReadonlyRecord = (cookies) => {
   self2.cookies = cookies;
   return self2;
 };
-var fromIterable7 = (cookies) => {
+var fromIterable6 = (cookies) => {
   const record2 = {};
   for (const cookie of cookies) {
     assignProperty(record2, cookie.name, cookie);
@@ -96165,7 +96476,7 @@ var fromSetCookie = (headers) => {
       cookies.push(cookie);
     }
   }
-  return fromIterable7(cookies);
+  return fromIterable6(cookies);
 };
 function parseSetCookie(header) {
   const parts2 = header.split(";").map((_) => _.trim()).filter((_) => _ !== "");
@@ -96287,7 +96598,7 @@ function parseSetCookie(header) {
     options: Object.keys(options).length > 0 ? options : undefined
   });
 }
-var empty8 = /* @__PURE__ */ fromIterable7([]);
+var empty8 = /* @__PURE__ */ fromIterable6([]);
 var fieldContentRegExp = /^[\u0009\u0020-\u007e\u0080-\u00ff]+$/;
 var cookieNameRegExp = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 var cookieWhitespaceRegExp = /^[\t ]+|[\t ]+$/g;
@@ -96545,6 +96856,32 @@ var Proto4 = {
 var value2 = value;
 var makeEquivalence5 = (isEquivalent) => make((x, y) => isEquivalent(value2(x), value2(y)));
 
+// node_modules/effect/dist/http/MultipartParser/internal/contentType.js
+var defaultContentType = {
+  value: "",
+  parameters: /* @__PURE__ */ Object.create(null)
+};
+var extValueRE = /^(utf-8|iso-8859-1)'[a-z0-9-]*'((?:%[0-9a-f]{2}|[!#$&+.^_`|~\w-])*)$/i;
+var pctEncodedRE = /%([0-9a-f]{2})/gi;
+function decodeExtValue(value3) {
+  const match7 = extValueRE.exec(value3);
+  if (match7 === null) {
+    return;
+  }
+  if (match7[1].toLowerCase() === "iso-8859-1") {
+    return match7[2].replace(pctEncodedRE, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  }
+  try {
+    return decodeURIComponent(match7[2]);
+  } catch {
+    return;
+  }
+}
+var defaultContentDisposition = {
+  ...defaultContentType,
+  filename: undefined
+};
+
 // node_modules/effect/dist/http/Headers.js
 var TypeId18 = /* @__PURE__ */ Symbol.for("~effect/http/Headers");
 var isHeaders = (u) => hasProperty(u, TypeId18);
@@ -96588,7 +96925,8 @@ var fromInput3 = (input) => {
   } else if (Symbol.iterator in input) {
     const out2 = Object.create(Proto5);
     for (const [k, v] of input) {
-      out2[k.toLowerCase()] = v;
+      const key5 = k.toLowerCase();
+      out2[key5] = key5 in out2 ? `${out2[key5]}, ${v}` : v;
     }
     return out2;
   }
@@ -96617,7 +96955,7 @@ var merge2 = /* @__PURE__ */ dual(2, (self2, headers) => {
   Object.assign(out, headers);
   return out;
 });
-var remove6 = /* @__PURE__ */ dual(2, (self2, key5) => {
+var remove5 = /* @__PURE__ */ dual(2, (self2, key5) => {
   const out = make15(self2);
   delete out[key5.toLowerCase()];
   return out;
@@ -96626,7 +96964,7 @@ var redact2 = /* @__PURE__ */ dual(2, (self2, key5) => {
   const out = {
     ...self2
   };
-  const modify3 = (key6) => {
+  const modify2 = (key6) => {
     if (typeof key6 === "string") {
       const k = key6.toLowerCase();
       if (k in self2) {
@@ -96642,10 +96980,10 @@ var redact2 = /* @__PURE__ */ dual(2, (self2, key5) => {
   };
   if (Array.isArray(key5)) {
     for (let i = 0;i < key5.length; i++) {
-      modify3(key5[i]);
+      modify2(key5[i]);
     }
   } else {
-    modify3(key5);
+    modify2(key5);
   }
   return out;
 });
@@ -96743,13 +97081,129 @@ var parseRetryAfter = (input) => {
 };
 var formatRetryAfter = (self2) => self2._tag === "Duration" ? String((toNanosUnsafe(self2.duration) + nanosPerSecond - BigInt(1)) / nanosPerSecond) : formatHttpDate(self2.dateTime);
 var retryAfterDelay = (self2, now2) => self2._tag === "Duration" ? self2.duration : millis(Math.max(0, toEpochMillis2(self2.dateTime) - now2));
+var isLinkWhitespace = (char) => char === " " || char === "\t";
+var parseLink = (input) => {
+  const links = [];
+  const length2 = input.length;
+  let i = 0;
+  const skipWhitespace = () => {
+    while (isLinkWhitespace(input[i]))
+      i++;
+  };
+  while (true) {
+    while (isLinkWhitespace(input[i]) || input[i] === ",")
+      i++;
+    if (input[i] !== "<")
+      break;
+    const end = input.indexOf(">", i + 1);
+    if (end === -1)
+      break;
+    const target2 = input.slice(i + 1, end);
+    i = end + 1;
+    const plain = new Map;
+    const extended = new Map;
+    while (true) {
+      skipWhitespace();
+      if (input[i] !== ";")
+        break;
+      i++;
+      skipWhitespace();
+      const nameStart = i;
+      while (i < length2 && input[i] !== "=" && input[i] !== ";" && input[i] !== "," && !isLinkWhitespace(input[i]))
+        i++;
+      const name = input.slice(nameStart, i).toLowerCase();
+      skipWhitespace();
+      let paramValue = "";
+      if (input[i] === "=") {
+        i++;
+        skipWhitespace();
+        if (input[i] === '"') {
+          i++;
+          while (i < length2 && input[i] !== '"') {
+            if (input[i] === "\\")
+              i++;
+            paramValue += input.charAt(i);
+            i++;
+          }
+          i++;
+        } else {
+          const valueStart = i;
+          while (i < length2 && input[i] !== ";" && input[i] !== ",")
+            i++;
+          paramValue = input.slice(valueStart, i).trim();
+        }
+      }
+      if (name.length > 1 && name.endsWith("*")) {
+        const baseName = name.slice(0, -1);
+        if (!extended.has(baseName))
+          extended.set(baseName, decodeExtValue(paramValue));
+      } else if (name !== "" && !plain.has(name)) {
+        plain.set(name, paramValue);
+      }
+    }
+    const rel = plain.get("rel");
+    for (const [name, decoded] of extended) {
+      if (decoded !== undefined)
+        plain.set(name, decoded);
+    }
+    plain.delete("rel");
+    links.push({
+      target: target2,
+      rel: rel?.toLowerCase().split(/[ \t]+/).filter(isNonEmpty) ?? [],
+      params: Object.fromEntries(plain)
+    });
+  }
+  return links;
+};
+var quotableParamValue = /^[\t\x20-\x7e]*$/;
+var formatRelationType = (type) => toWellFormed(type).replace(/[^\x21\x23-\x5b\x5d-\x7e]/gu, encodeURIComponent);
+var formatLinkParam = (name, value3) => {
+  if (value3 === "")
+    return name;
+  if (quotableParamValue.test(value3))
+    return `${name}="${value3.replace(/["\\]/g, "\\$&")}"`;
+  const encoded = encodeURIComponent(toWellFormed(value3)).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `${name}*=UTF-8''${encoded}`;
+};
+var formatLink = (links) => Array.from(links, (link) => {
+  let out = `<${link.target}>`;
+  if (link.rel.length > 0)
+    out += `; rel="${link.rel.map(formatRelationType).join(" ")}"`;
+  for (const [name, value3] of Object.entries(link.params ?? {})) {
+    if (name.toLowerCase() !== "rel")
+      out += `; ${formatLinkParam(name, value3)}`;
+  }
+  return out;
+}).join(", ");
 
 // node_modules/effect/dist/http/internal/urlParams.js
 var unwrap = (value3) => typeof value3 === "string" ? value3 : value2(value3);
+var stripSearchAndHash = (url) => {
+  const queryIndex = url.indexOf("?");
+  const hashIndex = url.indexOf("#");
+  if (queryIndex === -1) {
+    return hashIndex === -1 ? url : url.slice(0, hashIndex);
+  }
+  if (hashIndex === -1) {
+    return url.slice(0, queryIndex);
+  }
+  return url.slice(0, Math.min(queryIndex, hashIndex));
+};
 var bodyDecoder = /* @__PURE__ */ new TextDecoder("utf-8", {
   ignoreBOM: true
 });
 var fromBody = (bytes2) => new URLSearchParams(bodyDecoder.decode(bytes2).replace(/^\?/, "%3F"));
+var originForm = /^\/(?![/\\])/;
+var toPath = (url) => {
+  if (url === "*" || originForm.test(url)) {
+    return stripSearchAndHash(url);
+  }
+  try {
+    return new URL(url, "http://localhost").pathname;
+  } catch {
+    return "<invalid URL>";
+  }
+};
 
 // node_modules/effect/dist/http/UrlParams.js
 var TypeId19 = "~effect/http/UrlParams";
@@ -97063,10 +97517,13 @@ var getExpected = /* @__PURE__ */ memoize((ast) => {
 var annotationExcludedKeys = /* @__PURE__ */ new Set([SENTINELS_ANNOTATION_KEY, STRUCTURAL_ANNOTATION_KEY, "representation", "arbitraryConstraint", "toJsonSchema", "toCode", "toEquivalence", "toFormatter", "toCodec", "toCodecJson", "toCodecStringTree", "toCodecIso", "toCodecArbitrary"]);
 
 // node_modules/effect/dist/internal/schema/parser.js
-var missing = /* @__PURE__ */ Symbol();
+var missing = /* @__PURE__ */ Symbol.for("effect/schema/parser/missing");
 var succeed8 = succeed4;
 var missingExit = /* @__PURE__ */ succeed8(missing);
-var sameExit = /* @__PURE__ */ succeed8(missing);
+var sameExit = /* @__PURE__ */ Object.assign(/* @__PURE__ */ succeed8(missing), {
+  [missing]: true
+});
+var isSameExit = (result3) => result3[missing] === true;
 var toOption2 = (value3) => value3 === missing ? none2() : some2(value3);
 var fromOptionExit = (option3) => option3._tag === "None" ? missingExit : succeed8(option3.value);
 
@@ -97531,22 +97988,27 @@ function stringifyJson(options) {
     }, input, parseOptions)
   }));
 }
+function encodeWithWellFormedString(encode6) {
+  return transformEffect((input, options) => typeof input === "string" && !isWellFormed(input) ? fail7(new InvalidValue({
+    expected: "a well-formed Unicode string"
+  }, input, options)) : succeed7(encode6(input)));
+}
 function encodeBase64() {
-  return transform2(encode2);
+  return encodeWithWellFormedString(encode3);
 }
 function encodeBase64Url(options) {
-  return transform2(options?.padding ? encodePadded : encode3);
+  return encodeWithWellFormedString(options?.padding ? encodePadded : encode2);
 }
 function encodeHex() {
-  return transform2(encode);
+  return encodeWithWellFormedString(encode);
 }
 function decodeBase64() {
-  return transformEffect((input, options) => mapErrorEager2(fromResult2(decode3(input)), () => new InvalidValue({
+  return transformEffect((input, options) => mapErrorEager2(fromResult2(decode4(input)), () => new InvalidValue({
     expected: "a valid Base64 string"
   }, input, options)));
 }
 function decodeBase64String() {
-  return transformEffect((input, options) => match3(decodeString2(input), {
+  return transformEffect((input, options) => match3(decodeString3(input), {
     onFailure: () => fail7(new InvalidValue({
       expected: "a valid Base64 string"
     }, input, options)),
@@ -97554,7 +98016,7 @@ function decodeBase64String() {
   }));
 }
 function decodeBase64Url() {
-  return transformEffect((input, options) => match3(decode4(input), {
+  return transformEffect((input, options) => match3(decode3(input), {
     onFailure: () => fail7(new InvalidValue({
       expected: "a valid Base64Url string"
     }, input, options)),
@@ -97562,7 +98024,7 @@ function decodeBase64Url() {
   }));
 }
 function decodeBase64UrlString() {
-  return transformEffect((input, options) => match3(decodeString3(input), {
+  return transformEffect((input, options) => match3(decodeString2(input), {
     onFailure: () => fail7(new InvalidValue({
       expected: "a valid Base64Url string"
     }, input, options)),
@@ -97586,7 +98048,7 @@ function decodeHexString() {
   }));
 }
 function encodeUriComponent() {
-  return transform2(encodeURIComponent);
+  return encodeWithWellFormedString(encodeURIComponent);
 }
 function decodeUriComponent() {
   return transformEffect((input, options) => {
@@ -97797,7 +98259,7 @@ var passthrough_2 = /* @__PURE__ */ new Transformation(/* @__PURE__ */ passthrou
 function passthrough3() {
   return passthrough_2;
 }
-var numberFromString = /* @__PURE__ */ new Transformation(/* @__PURE__ */ Number4(), /* @__PURE__ */ String4());
+var numberFromString = /* @__PURE__ */ new Transformation(/* @__PURE__ */ Number4(), /* @__PURE__ */ transform2((n) => Object.is(n, -0) ? "-0" : globalThis.String(n)));
 var bigintFromString = /* @__PURE__ */ new Transformation(/* @__PURE__ */ BigInt4(), /* @__PURE__ */ String4());
 var dateFromString = /* @__PURE__ */ new Transformation(/* @__PURE__ */ Date3(), /* @__PURE__ */ transform2(formatDate));
 var dateFromMillis = /* @__PURE__ */ new Transformation(/* @__PURE__ */ Date3(), /* @__PURE__ */ transform2((date) => date.getTime()));
@@ -97867,15 +98329,15 @@ var encodeJsonError = (input, options, encodeDefect) => {
   return encoded;
 };
 var makeEncodeDefect = (options) => {
-  const seen = new WeakSet;
+  const seen2 = new WeakSet;
   const encode6 = (input) => {
     if (isError(input)) {
-      if (seen.has(input)) {
+      if (seen2.has(input)) {
         return "[Circular]";
       }
-      seen.add(input);
+      seen2.add(input);
       const encoded = encodeJsonError(input, options, encode6);
-      seen.delete(input);
+      seen2.delete(input);
       return encoded;
     }
     return encodeUnknownAsJson(input);
@@ -98133,6 +98595,9 @@ var Enum = class extends ASTNodeImpl {
     const values2 = new Set(this.enums.map(([, v]) => v));
     return fromRefinement(this, (input) => values2.has(input));
   }
+  matchPart(s, _options) {
+    return this.enums.find(([_, value3]) => globalThis.String(value3) === s)?.[1];
+  }
   toCodecStringTree() {
     if (this.enums.some(([_, v]) => typeof v === "number")) {
       const coercions = Object.fromEntries(this.enums.map(([_, v]) => [globalThis.String(v), v]));
@@ -98161,6 +98626,7 @@ function isTemplateLiteralPart(ast, path, validated) {
       valid = true;
       break;
     case "Literal":
+    case "Enum":
       valid = !ast.checks;
       break;
     case "TemplateLiteral": {
@@ -98546,7 +99012,7 @@ function stepArray(s, item, exit3, i) {
   if (exit3._tag === "Failure") {
     return wrapPropertyKeyIssue(s, s.ast, i, exit3);
   }
-  const value3 = exit3 === sameExit ? item : exit3[args];
+  const value3 = isSameExit(exit3) ? item : exit3[args];
   if (value3 !== missing) {
     s.output[i] = value3;
   } else {
@@ -98689,7 +99155,8 @@ var Objects = class extends ASTNodeImpl {
         properties = ast.propertySignatures.map((ps) => ({
           parser: compileField(ps.type),
           name: ps.name,
-          type: ps.type
+          type: ps.type,
+          ownOnly: requiresOwnProperty(ps.name)
         }));
         indexes = indexCount ? ast.indexSignatures.map((is) => ({
           is,
@@ -98705,7 +99172,7 @@ var Objects = class extends ASTNodeImpl {
         if (exitValue._tag === "Failure") {
           return wrapPropertyKeyIssue(s, ast, key5, exitValue) ?? void_2;
         }
-        const value3 = exitValue === sameExit ? inputValue : exitValue[args];
+        const value3 = isSameExit(exitValue) ? inputValue : exitValue[args];
         if (k2 !== missing && value3 !== missing) {
           if (hasProperties && (expectedKeys.has(key5) || expectedKeys.has(typeof k2 === "number" ? globalThis.String(k2) : k2)))
             return void_2;
@@ -98724,7 +99191,7 @@ var Objects = class extends ASTNodeImpl {
         if (exitKey._tag === "Failure") {
           return wrapPropertyKeyIssue(s, ast, key5, exitKey) ?? void_2;
         }
-        const k2 = exitKey === sameExit ? key5 : exitKey[args];
+        const k2 = isSameExit(exitKey) ? key5 : exitKey[args];
         const inputValue = s.input[key5];
         const result3 = index3.parserValue(inputValue, s.options);
         return effectIsExit(result3) ? finishIndex(s, key5, k2, inputValue, result3) : flatMap4(exit2(result3), (exit3) => finishIndex(s, key5, k2, inputValue, exit3));
@@ -98767,10 +99234,10 @@ var Objects = class extends ASTNodeImpl {
                 coveredKeys.add(key5);
             }
           }
-          const inputKeys = Reflect.ownKeys(record2);
+          const inputKeys = ownEnumerableKeys(record2);
           for (let i = 0;i < inputKeys.length; i++) {
             const key5 = inputKeys[i];
-            if (!coveredKeys.has(key5) && Object.prototype.propertyIsEnumerable.call(record2, key5)) {
+            if (!coveredKeys.has(key5)) {
               const unexpected = new UnexpectedKey(ast, record2[key5], options);
               const issue = new Pointer([key5], unexpected);
               if (errorsAllOption) {
@@ -98870,13 +99337,13 @@ var Objects = class extends ASTNodeImpl {
         for (let index3 = 0;index3 < props.length; index3++) {
           const property = props[index3];
           const name = property.name;
-          const hasKey = hasPropertySignature(record2, name);
+          const hasKey = property.ownOnly ? Object.hasOwn(record2, name) : (name in record2);
           const value3 = hasKey ? record2[name] : missing;
           const exit3 = property.parser(value3, options);
           if (!effectIsExit(exit3)) {
             return resume(state, index3, exit3);
           }
-          if (exit3 === sameExit) {
+          if (isSameExit(exit3)) {
             if (hasKey)
               assignProperty(out, name, value3);
             continue;
@@ -98919,7 +99386,7 @@ function stepProperty(s, p, exit3) {
   if (exit3._tag === "Failure") {
     return wrapPropertyKeyIssue(s, s.ast, p.name, exit3);
   }
-  if (exit3 === sameExit)
+  if (isSameExit(exit3))
     return;
   const value3 = exit3[args];
   if (value3 !== missing) {
@@ -98942,7 +99409,7 @@ function stepProperty(s, p, exit3) {
 }
 var parsePropertiesOptions = {
   onItem(s, p) {
-    if (!hasPropertySignature(s.input, p.name)) {
+    if (!(p.ownOnly ? Object.hasOwn(s.input, p.name) : (p.name in s.input))) {
       return p.parser(missing, s.options);
     }
     const value3 = s.input[p.name];
@@ -98961,7 +99428,7 @@ function combineChecks(a, b) {
   return [...a, ...b];
 }
 function struct2(fields, checks, annotations) {
-  return new Objects(Reflect.ownKeys(fields).map((key5) => {
+  return new Objects(ownEnumerableKeys(fields).map((key5) => {
     return new PropertySignature(key5, fields[key5].ast);
   }), [], annotations, checks);
 }
@@ -98971,7 +99438,7 @@ function getAST(self2) {
 function tuple(elements, checks = undefined) {
   return new Arrays(false, elements.map((e) => e.ast), [], undefined, checks);
 }
-function union4(members, options, checks) {
+function union3(members, options, checks) {
   return new Union(members.map(getAST), options, undefined, checks);
 }
 function structWithRest(ast, records) {
@@ -99110,7 +99577,9 @@ function collectSentinels(ast) {
 var candidateIndexCache = /* @__PURE__ */ new WeakMap;
 var emptyCandidates = /* @__PURE__ */ Object.freeze([]);
 var getRuntimeType = (input) => input === null ? "null" : Array.isArray(input) ? "array" : typeof input;
-var hasPropertySignature = (input, key5) => key5 === "__proto__" ? Object.hasOwn(input, key5) : (key5 in input);
+var objectPrototypeKeys = /* @__PURE__ */ new Set(Reflect.ownKeys(Object.prototype)).add("__proto__");
+var requiresOwnProperty = (key5) => objectPrototypeKeys.has(typeof key5 === "number" ? globalThis.String(key5) : key5);
+var hasPropertySignature = (input, key5) => Object.hasOwn(input, key5) || (key5 in input) && !requiresOwnProperty(key5);
 function getCandidateIndex(types) {
   let index3 = candidateIndexCache.get(types);
   if (index3)
@@ -99367,10 +99836,8 @@ function parseUnionCandidates(ast, parser, candidates, input, options) {
 }
 function resumeUnion(eff, state) {
   return flatMapEager2(eff, (_) => {
-    if (state.out === sameExit)
-      return succeed7(state.input);
     if (state.out)
-      return state.out;
+      return isSameExit(state.out) ? succeed7(state.input) : state.out;
     return fail7(new AnyOf(state.ast, state.issues ?? [], state.input, state.options));
   });
 }
@@ -99489,9 +99956,6 @@ function isFinite3(annotations) {
     },
     toJsonSchema: () => ({
       type: "number"
-    }),
-    toCode: () => ({
-      runtime: "Schema.isFinite()"
     }),
     arbitraryConstraint: {
       number: "finite"
@@ -99761,7 +100225,7 @@ var toType = /* @__PURE__ */ memoizeIdempotent((ast) => {
     const checks = canPreserveEncodingChecks(ast) ? type.encodingChecks : isArrays(type) || isObjects(type) || isDeclaration(type) && type.typeParameters.length > 0 ? extractStructuralChecks(type.encodingChecks) : undefined;
     return copy2(type, {
       encodingChecks: undefined,
-      checks: combineChecks(type.checks, checks)
+      checks: combineChecks(checks, type.checks)
     });
   }
   return type;
@@ -99893,6 +100357,7 @@ var partFromString = /* @__PURE__ */ applyToSelfOrLastLinkEncodingIdempotent((as
       return ast;
     case "Number":
     case "Literal":
+    case "Enum":
     case "BigInt":
       return ast.toCodecStringTree();
     case "Union":
@@ -100092,7 +100557,7 @@ var StringTree = /* @__PURE__ */ new Declaration([], () => (input, ast, options)
 var unknownToStringTree = /* @__PURE__ */ new Link(StringTree, /* @__PURE__ */ passthrough3());
 
 // node_modules/effect/dist/internal/schema/interpreter.js
-var flatMapTransformation = (result3, current2, f) => result3 === sameExit ? f(current2) : flatMapEager2(result3, f);
+var flatMapTransformation = (result3, current2, f) => isSameExit(result3) ? f(current2) : flatMapEager2(result3, f);
 function compileTransformation(transformation) {
   const apply = compileTransformationUnsafe(transformation);
   return (result3, current2, options) => {
@@ -100106,14 +100571,14 @@ function compileTransformation(transformation) {
 function compileTransformationUnsafe(transformation) {
   if (transformation._tag === "Middleware") {
     return (result3, current2, options) => {
-      const transformed = result3 === sameExit ? transformation.decode(succeed8(toOption2(current2)), options) : transformation.decode(mapEager2(result3, toOption2), options);
+      const transformed = isSameExit(result3) ? transformation.decode(succeed8(toOption2(current2)), options) : transformation.decode(mapEager2(result3, toOption2), options);
       return fromOptionalEffect(transformed);
     };
   }
   const getter = transformation.decode;
   switch (getter._tag) {
     case "Passthrough":
-      return (result3, current2) => result3 === sameExit ? succeed8(current2) : result3;
+      return (result3, current2) => isSameExit(result3) ? succeed8(current2) : result3;
     case "Transform": {
       const transform4 = (value3) => value3 === missing ? missingExit : succeed8(getter.transform(value3));
       return (result3, current2) => flatMapTransformation(result3, current2, transform4);
@@ -100150,11 +100615,11 @@ function withDefault2(ast, parser) {
     const result3 = defaultValue;
     if (effectIsExit(result3) && result3._tag === "Success") {
       const local = parser(result3[args], options);
-      return local === sameExit ? result3 : local;
+      return isSameExit(local) ? result3 : local;
     }
     return flatMapEager2(wrapEncoding(ast, input, options, result3), (value3) => {
       const local = parser(value3, options);
-      return local === sameExit ? succeed8(value3) : local;
+      return isSameExit(local) ? succeed8(value3) : local;
     });
   };
 }
@@ -100183,7 +100648,7 @@ function compile(ast, compile2, compileField2, base, specialize) {
       if (encodingChecks && !options.disableChecks) {
         if (effectIsExit(result3)) {
           if (result3._tag === "Success") {
-            const output = result3 === sameExit ? input : result3[args];
+            const output = isSameExit(result3) ? input : result3[args];
             if (input !== missing && output !== missing) {
               const issues = collectIssues(encodingChecks, input, undefined, ast, options);
               if (issues) {
@@ -100206,7 +100671,7 @@ function compile(ast, compile2, compileField2, base, specialize) {
       if (checks && !options.disableChecks) {
         if (effectIsExit(result3)) {
           if (result3._tag === "Success") {
-            const value3 = result3 === sameExit ? input : result3[args];
+            const value3 = isSameExit(result3) ? input : result3[args];
             if (value3 === missing)
               return result3;
             const issues = collectIssues(checks, value3, undefined, ast, options);
@@ -100249,7 +100714,7 @@ function compile(ast, compile2, compileField2, base, specialize) {
         } else {
           result3 = flatMapEager2(result3, (value3) => {
             const nextResult = next(value3, options);
-            return nextResult === sameExit ? succeed8(value3) : nextResult;
+            return isSameExit(nextResult) ? succeed8(value3) : nextResult;
           });
         }
       }
@@ -100257,12 +100722,12 @@ function compile(ast, compile2, compileField2, base, specialize) {
     if (result3._tag === "Success") {
       const value3 = result3[args];
       const local = parseLocal(value3, options);
-      return local === sameExit ? result3 : local;
+      return isSameExit(local) ? result3 : local;
     }
     result3 = wrapEncoding(ast, input, options, result3);
     return flatMapEager2(result3, (value3) => {
       const local = parseLocal(value3, options);
-      return local === sameExit ? succeed8(value3) : local;
+      return isSameExit(local) ? succeed8(value3) : local;
     });
   };
 }
@@ -100514,7 +100979,7 @@ function run2(ast) {
   return runWithCompiler(normalCompiler, ast);
 }
 function parserResult(result3, input) {
-  if (result3 === sameExit) {
+  if (isSameExit(result3)) {
     return succeed7(input);
   }
   if (!effectIsExit(result3)) {
@@ -100526,7 +100991,7 @@ function runWithCompiler(compiler2, ast) {
   let parser;
   return (input, options) => {
     const result3 = (parser ??= compiler2(ast))(input, options ?? defaultParseOptions);
-    if (result3 === sameExit) {
+    if (isSameExit(result3)) {
       return succeed7(input);
     }
     if (!effectIsExit(result3)) {
@@ -101628,13 +102093,13 @@ function appendJsonSchema(left, right, inlineCheck) {
     allOf: members
   };
 }
-function isExact(exactness, seen = new Set) {
+function isExact(exactness, seen2 = new Set) {
   if (typeof exactness === "boolean")
     return exactness;
-  if (seen.has(exactness))
+  if (seen2.has(exactness))
     return true;
-  seen.add(exactness);
-  return exactness.every((dependency) => isExact(dependency, seen));
+  seen2.add(exactness);
+  return exactness.every((dependency) => isExact(dependency, seen2));
 }
 function isApproximateCheckOutput(output) {
   return Array.isArray(output);
@@ -102185,7 +102650,9 @@ function compileJsonSchema(representations, rootPaths, references, options) {
           return pattern2;
         }
         case "Literal":
-          return escape2(globalThis.String(part.literal));
+          return getLiteralPattern(part.literal);
+        case "Enum":
+          return getAlternationPattern(part.enums.map(([_, value3]) => getLiteralPattern(value3)));
         case "String":
           return STRING_PATTERN;
         case "Number":
@@ -102195,16 +102662,20 @@ function compileJsonSchema(representations, rootPaths, references, options) {
         case "TemplateLiteral":
           return part.parts.map(getPartPattern).join("");
         case "Union":
-          if (part.types.length === 0)
-            return "(?!)";
-          if (part.options?.mode === "oneOf")
+          if (part.types.length > 0 && part.options?.mode === "oneOf")
             exact = false;
-          return `(?:${part.types.map(getPartPattern).join("|")})`;
+          return getAlternationPattern(part.types.map(getPartPattern));
         default:
           throw errorWithPath(`Invalid TemplateLiteral part ${part._tag}`, []);
       }
     }
   }
+}
+function getLiteralPattern(value3) {
+  return escape2(globalThis.String(value3));
+}
+function getAlternationPattern(patterns) {
+  return patterns.length === 0 ? "(?!)" : `(?:${patterns.join("|")})`;
 }
 function isJsonSchemaType(input) {
   return input === "string" || input === "number" || input === "boolean" || input === "array" || input === "object" || input === "null" || input === "integer";
@@ -102873,7 +103344,7 @@ function stringTreeToXml(value3, options) {
   const pretty2 = options.pretty ?? true;
   const indent = options.indent ?? "  ";
   const sortKeys = options.sortKeys ?? true;
-  const seen = new Set;
+  const seen2 = new Set;
   const lines = [];
   recur(rootName, value3, 0);
   return lines.join(pretty2 ? `
@@ -102893,11 +103364,11 @@ function stringTreeToXml(value3, options) {
     } else if (typeof node !== "object" || node === null) {
       push2(depth, `<${safe}${attrs}>${xml.escapeText(format(node))}</${safe}>`);
     } else {
-      if (seen.has(node))
+      if (seen2.has(node))
         throw new globalThis.Error("Cycle detected while serializing to XML.", {
           cause: node
         });
-      seen.add(node);
+      seen2.add(node);
       try {
         if (globalThis.Array.isArray(node)) {
           if (node.length === 0) {
@@ -102924,7 +103395,7 @@ function stringTreeToXml(value3, options) {
         }
         push2(depth, `</${safe}>`);
       } finally {
-        seen.delete(node);
+        seen2.delete(node);
       }
     }
   }
@@ -102964,10 +103435,10 @@ var xml = {
 };
 
 // node_modules/effect/dist/internal/schema/toEquivalence.js
-var toEquivalence = /* @__PURE__ */ memoize((ast) => {
-  return recur(ast);
-});
-function recur(ast) {
+var toEquivalence = (ast) => {
+  return recur(toType(ast));
+};
+var recur = /* @__PURE__ */ memoize((ast) => {
   const annotation = resolve7(ast)?.["toEquivalence"];
   if (annotation) {
     return annotation(isDeclaration(ast) ? ast.typeParameters.map(recur) : []);
@@ -103068,9 +103539,9 @@ function recur(ast) {
       });
     }
     case "Union": {
-      const types = toType(ast).types;
+      const types = ast.types;
       const index3 = getCandidateIndex(types);
-      const compiled = types.map((candidate, i) => [_is(candidate), recur(ast.types[i])]);
+      const compiled = types.map((candidate) => [_is(candidate), recur(candidate)]);
       return make((a, b) => {
         const candidates = index3(a, false);
         for (let i = 0;i < candidates.length; i++) {
@@ -103087,7 +103558,7 @@ function recur(ast) {
       return make((a, b) => (equivalence ??= toEquivalence(ast.thunk()))(a, b));
     }
   }
-}
+});
 function declarationEquivalence(ast) {
   const representation = ast.annotations?.representation;
   if (representation === undefined)
@@ -103171,6 +103642,7 @@ function toFormatter(ast, options) {
   const compiled = new Map;
   return recur2(ast);
   function recur2(ast2) {
+    ast2 = toType(ast2);
     let formatter = compiled.get(ast2);
     if (formatter === undefined) {
       formatter = compile2(ast2);
@@ -103349,9 +103821,9 @@ function toFormatter(ast, options) {
         };
       }
       case "Union": {
-        const types = toType(ast2).types;
+        const types = ast2.types;
         const index3 = getCandidateIndex(types);
-        const compiled2 = types.map((candidate, i) => [_is(candidate), recur2(ast2.types[i])]);
+        const compiled2 = types.map((candidate) => [_is(candidate), recur2(candidate)]);
         return (value3) => {
           const candidates = index3(value3, false);
           for (let i = 0;i < candidates.length; i++) {
@@ -103388,14 +103860,15 @@ var renameKeys = /* @__PURE__ */ dual(2, (self2, mapping) => {
   return buildStruct(self2, (k, v) => [Object.hasOwn(mapping, k) ? mapping[k] : k, v]);
 });
 var lambda = (f) => f;
+var map10 = /* @__PURE__ */ dual(2, (self2, lambda2) => {
+  return buildStruct(self2, (k, v) => [k, lambda2(v)]);
+});
 function hasPropertyKey(keys3, key5) {
   return keys3.some((candidate) => candidate === key5 || typeof candidate === "number" && String(candidate) === key5);
 }
 function buildStruct(source, f) {
   const out = {};
-  for (const k of Reflect.ownKeys(source)) {
-    if (!Object.prototype.propertyIsEnumerable.call(source, k))
-      continue;
+  for (const k of ownEnumerableKeys(source)) {
     const res = f(k, source[k]);
     if (res) {
       const [nk, nv] = res;
@@ -104476,18 +104949,18 @@ var makeRecord = (type, fields) => {
   }
   return succeed2(Object.freeze(self2));
 };
-var encoder3 = /* @__PURE__ */ new TextEncoder;
+var encoder4 = /* @__PURE__ */ new TextEncoder;
 var decimalEscape = (byte) => `\\${byte.toString().padStart(3, "0")}`;
 var quote = (value3) => {
   let out = '"';
-  for (const byte of encoder3.encode(value3)) {
+  for (const byte of encoder4.encode(value3)) {
     out += byte === 34 || byte === 92 ? `\\${String.fromCharCode(byte)}` : byte < 32 || byte > 126 ? decimalEscape(byte) : String.fromCharCode(byte);
   }
   return out + '"';
 };
 var nameSpecials = [34, 36, 40, 41, 59, 64];
 var formatName = (text3) => {
-  const bytes2 = encoder3.encode(text3);
+  const bytes2 = encoder4.encode(text3);
   let out = "";
   for (let i = 0;i < bytes2.length; i++) {
     const byte = bytes2[i];
@@ -104626,7 +105099,7 @@ var fromInterfaceValue = (value3) => {
   });
   return Object.freeze(self2);
 };
-var toBytes9 = (address) => isIpv4Address(address) ? ipv4ToOctets(address) : ipv6ToOctets(address);
+var toBytes11 = (address) => isIpv4Address(address) ? ipv4ToOctets(address) : ipv6ToOctets(address);
 var maskBytes = (bytes2, prefixLength) => {
   const wholeBytes = Math.floor(prefixLength / 8);
   const partialBits = prefixLength % 8;
@@ -104640,7 +105113,7 @@ var maskBytes = (bytes2, prefixLength) => {
 };
 var make22 = (address, prefixLength) => {
   return flatMap2(make21(address, prefixLength), (value3) => {
-    const bytes2 = toBytes9(address);
+    const bytes2 = toBytes11(address);
     const masked = maskBytes(bytes2, prefixLength);
     if (bytes2.some((byte, index3) => byte !== masked[index3])) {
       return fail2(new NetAddressError({
@@ -104668,8 +105141,70 @@ var fromString4 = (input) => {
 };
 var format6 = (self2) => `${formatIp(self2.address)}/${self2.prefixLength}`;
 
+// node_modules/effect/dist/Rational.js
+var TypeId29 = "~effect/Rational";
+var bigint06 = /* @__PURE__ */ BigInt(0);
+var bigint14 = /* @__PURE__ */ BigInt(1);
+var FRACTION_REGEXP = /^([+-]?\d+)(?:\/([+-]?\d+))?$/;
+var RationalProto = {
+  [TypeId29]: TypeId29,
+  [symbol]() {
+    return combine(hash(this.numerator), hash(this.denominator));
+  },
+  [symbol2](that) {
+    return isRational(that) && Equivalence8(this, that);
+  },
+  toString() {
+    return `Rational(${format7(this)})`;
+  },
+  toJSON() {
+    return {
+      _id: "Rational",
+      numerator: String(this.numerator),
+      denominator: String(this.denominator)
+    };
+  },
+  [NodeInspectSymbol]() {
+    return this.toJSON();
+  },
+  pipe() {
+    return pipeArguments(this, arguments);
+  }
+};
+var canonical = (numerator, denominator) => {
+  const rational = Object.create(RationalProto);
+  rational.numerator = numerator;
+  rational.denominator = denominator;
+  return rational;
+};
+var reduce5 = (numerator, denominator) => {
+  if (denominator < bigint06) {
+    numerator = -numerator;
+    denominator = -denominator;
+  }
+  const divisor = gcd(numerator, denominator);
+  return canonical(numerator / divisor, denominator / divisor);
+};
+var isRational = (u) => hasProperty(u, TypeId29);
+var make23 = (numerator, denominator) => denominator === bigint06 ? none2() : some2(reduce5(numerator, denominator));
+var makeUnsafe7 = (numerator, denominator) => {
+  if (denominator === bigint06) {
+    throw new RangeError("Denominator must be non-zero");
+  }
+  return reduce5(numerator, denominator);
+};
+var fromString5 = (s) => {
+  const match7 = FRACTION_REGEXP.exec(s);
+  if (match7 === null) {
+    return none2();
+  }
+  return make23(BigInt(match7[1]), match7[2] === undefined ? bigint14 : BigInt(match7[2]));
+};
+var Equivalence8 = /* @__PURE__ */ make((self2, that) => self2.numerator === that.numerator && self2.denominator === that.denominator);
+var format7 = (n) => `${n.numerator}/${n.denominator}`;
+
 // node_modules/effect/dist/SemVer.js
-var TypeId29 = "~effect/SemVer";
+var TypeId30 = "~effect/SemVer";
 var SemVerErrorTypeId = "~effect/SemVer/SemVerError";
 
 class SemVerError extends (/* @__PURE__ */ TaggedError2("SemVerError")) {
@@ -104723,20 +105258,20 @@ var buildIdentifier = (identifier2) => {
   return identifier2;
 };
 var SemVerProto = {
-  [TypeId29]: TypeId29,
+  [TypeId30]: TypeId30,
   [symbol2](that) {
-    return isSemVer(that) && Equivalence8(this, that);
+    return isSemVer(that) && Equivalence9(this, that);
   },
   [symbol]() {
-    return string(format7(this));
+    return string(format8(this));
   },
   toString() {
-    return `SemVer(${format7(this)})`;
+    return `SemVer(${format8(this)})`;
   },
   toJSON() {
     return {
       _id: "SemVer",
-      value: format7(this)
+      value: format8(this)
     };
   },
   [NodeInspectSymbol]() {
@@ -104755,8 +105290,8 @@ var unchecked = (major, minor, patch, prerelease, build3) => {
   self2.build = build3;
   return self2;
 };
-var isSemVer = (u) => hasProperty(u, TypeId29);
-var make23 = (components) => unchecked(checkComponent(components.major, "major"), checkComponent(components.minor, "minor"), checkComponent(components.patch, "patch"), components.prerelease?.map(prereleaseIdentifier) ?? [], components.build?.map(buildIdentifier) ?? []);
+var isSemVer = (u) => hasProperty(u, TypeId30);
+var make24 = (components) => unchecked(checkComponent(components.major, "major"), checkComponent(components.minor, "minor"), checkComponent(components.patch, "patch"), components.prerelease?.map(prereleaseIdentifier) ?? [], components.build?.map(buildIdentifier) ?? []);
 var parseOrThrow = (input) => {
   let rest = input;
   let build3 = [];
@@ -104777,7 +105312,7 @@ var parseOrThrow = (input) => {
   return unchecked(parseComponent(core[0], "major"), parseComponent(core[1], "minor"), parseComponent(core[2], "patch"), prerelease, build3);
 };
 var parse = (input) => tryParse("SemVer", input, parseOrThrow);
-var format7 = (self2) => {
+var format8 = (self2) => {
   let out = `${self2.major}.${self2.minor}.${self2.patch}`;
   if (self2.prerelease.length > 0)
     out += `-${self2.prerelease.join(".")}`;
@@ -104786,25 +105321,25 @@ var format7 = (self2) => {
   return out;
 };
 var identifiersEqual = /* @__PURE__ */ Array_(/* @__PURE__ */ strictEqual());
-var Equivalence8 = /* @__PURE__ */ make((self2, that) => self2.major === that.major && self2.minor === that.minor && self2.patch === that.patch && identifiersEqual(self2.prerelease, that.prerelease) && identifiersEqual(self2.build, that.build));
+var Equivalence9 = /* @__PURE__ */ make((self2, that) => self2.major === that.major && self2.minor === that.minor && self2.patch === that.patch && identifiersEqual(self2.prerelease, that.prerelease) && identifiersEqual(self2.build, that.build));
 
 // node_modules/effect/dist/SemVerRange.js
-var TypeId30 = "~effect/SemVerRange";
+var TypeId31 = "~effect/SemVerRange";
 var SemVerRangeProto = {
-  [TypeId30]: TypeId30,
+  [TypeId31]: TypeId31,
   [symbol2](that) {
-    return isSemVerRange(that) && format8(this) === format8(that);
+    return isSemVerRange(that) && format9(this) === format9(that);
   },
   [symbol]() {
-    return string(format8(this));
+    return string(format9(this));
   },
   toString() {
-    return `SemVerRange(${format8(this)})`;
+    return `SemVerRange(${format9(this)})`;
   },
   toJSON() {
     return {
       _id: "SemVerRange",
-      value: format8(this)
+      value: format9(this)
     };
   },
   [NodeInspectSymbol]() {
@@ -104814,7 +105349,7 @@ var SemVerRangeProto = {
     return pipeArguments(this, arguments);
   }
 };
-var isSemVerRange = (u) => hasProperty(u, TypeId30);
+var isSemVerRange = (u) => hasProperty(u, TypeId31);
 var wildcard = {
   components: [],
   prerelease: []
@@ -104901,13 +105436,13 @@ var formatPartial = (self2) => {
   return self2.prerelease.length === 0 ? core : `${core}-${self2.prerelease.join(".")}`;
 };
 var formatComparator = (self2) => self2._tag === "Hyphen" ? `${formatPartial(self2.from)} - ${formatPartial(self2.to)}` : `${self2.operator === "=" ? "" : self2.operator}${formatPartial(self2.version)}`;
-var format8 = (self2) => self2.sets.map((set5) => set5.map(formatComparator).join(" ")).join(" || ");
+var format9 = (self2) => self2.sets.map((set5) => set5.map(formatComparator).join(" ")).join(" || ");
 
 // node_modules/effect/dist/Schema.js
-var TypeId31 = TypeId24;
+var TypeId32 = TypeId24;
 function declareConstructor() {
   return (typeParameters, run3, annotations) => {
-    return make24(new Declaration(typeParameters.map(getAST), (typeParameters2) => run3(typeParameters2.map((ast) => make24(ast))), annotations));
+    return make25(new Declaration(typeParameters.map(getAST), (typeParameters2) => run3(typeParameters2.map((ast) => make25(ast))), annotations));
   };
 }
 function declare(is2, annotations) {
@@ -105086,29 +105621,29 @@ function encodeUnknownSync2(schema2, options) {
   };
 }
 var encodeSync2 = encodeUnknownSync2;
-var make24 = make19;
+var make25 = make19;
 function isSchema(u) {
-  return hasProperty(u, TypeId31) && u[TypeId31] === TypeId31;
+  return hasProperty(u, TypeId32) && u[TypeId32] === TypeId32;
 }
-var optionalKey2 = /* @__PURE__ */ lambda((schema2) => make24(optionalKey(schema2.ast), {
+var optionalKey2 = /* @__PURE__ */ lambda((schema2) => make25(optionalKey(schema2.ast), {
   schema: schema2
 }));
 var requiredKey = /* @__PURE__ */ lambda((self2) => self2.schema);
 var optional2 = /* @__PURE__ */ lambda((self2) => {
   const schema2 = UndefinedOr(self2);
-  return make24(optional(self2.ast), {
+  return make25(optional(self2.ast), {
     schema: schema2
   });
 });
 var required = /* @__PURE__ */ lambda((self2) => self2.schema.members[0]);
-var mutableKey2 = /* @__PURE__ */ lambda((schema2) => make24(mutableKey(schema2.ast), {
+var mutableKey2 = /* @__PURE__ */ lambda((schema2) => make25(mutableKey(schema2.ast), {
   schema: schema2
 }));
 var readonlyKey = /* @__PURE__ */ lambda((self2) => self2.schema);
-var toType2 = /* @__PURE__ */ lambda((schema2) => make24(toType(schema2.ast), {
+var toType2 = /* @__PURE__ */ lambda((schema2) => make25(toType(schema2.ast), {
   schema: schema2
 }));
-var toEncoded2 = /* @__PURE__ */ lambda((schema2) => make24(toEncoded(schema2.ast), {
+var toEncoded2 = /* @__PURE__ */ lambda((schema2) => make25(toEncoded(schema2.ast), {
   schema: schema2
 }));
 var FlipTypeId = "~effect/Schema/flip";
@@ -105119,13 +105654,13 @@ function flip3(schema2) {
   if (isFlip$(schema2)) {
     return schema2.schema.rebuild(flip2(schema2.ast));
   }
-  return make24(flip2(schema2.ast), {
+  return make25(flip2(schema2.ast), {
     [FlipTypeId]: FlipTypeId,
     schema: schema2
   });
 }
 function Literal2(literal) {
-  const out = make24(new Literal(literal), {
+  const out = make25(new Literal(literal), {
     literal,
     transform(to) {
       return out.pipe(decodeTo2(Literal2(to), {
@@ -105140,38 +105675,38 @@ function templateLiteralParts(parts2) {
   return parts2.map((part) => isSchema(part) ? part.ast : new Literal(part));
 }
 function TemplateLiteral2(parts2) {
-  return make24(new TemplateLiteral(templateLiteralParts(parts2)), {
+  return make25(new TemplateLiteral(templateLiteralParts(parts2)), {
     parts: parts2
   });
 }
 function TemplateLiteralParser(parts2) {
-  return make24(templateLiteralParser(templateLiteralParts(parts2)), {
+  return make25(templateLiteralParser(templateLiteralParts(parts2)), {
     parts: parts2
   });
 }
 function Enum2(enums) {
-  return make24(new Enum(Object.keys(enums).filter((key5) => typeof enums[enums[key5]] !== "number").map((key5) => [key5, enums[key5]])), {
+  return make25(new Enum(Object.keys(enums).filter((key5) => typeof enums[enums[key5]] !== "number").map((key5) => [key5, enums[key5]])), {
     enums
   });
 }
-var Never2 = /* @__PURE__ */ make24(never3);
-var Any2 = /* @__PURE__ */ make24(any);
-var Unknown2 = /* @__PURE__ */ make24(unknown);
-var Null2 = /* @__PURE__ */ make24(null_);
-var Undefined2 = /* @__PURE__ */ make24(undefined_3);
-var String6 = /* @__PURE__ */ make24(string2);
+var Never2 = /* @__PURE__ */ make25(never3);
+var Any2 = /* @__PURE__ */ make25(any);
+var Unknown2 = /* @__PURE__ */ make25(unknown);
+var Null2 = /* @__PURE__ */ make25(null_);
+var Undefined2 = /* @__PURE__ */ make25(undefined_3);
+var String6 = /* @__PURE__ */ make25(string2);
 var StringForLiteralAutocomplete = String6;
-var Number6 = /* @__PURE__ */ make24(number2);
-var Boolean3 = /* @__PURE__ */ make24(boolean);
-var Symbol3 = /* @__PURE__ */ make24(symbol3);
-var BigInt6 = /* @__PURE__ */ make24(bigInt);
-var Void2 = /* @__PURE__ */ make24(void_4);
-var ObjectKeyword2 = /* @__PURE__ */ make24(objectKeyword);
+var Number6 = /* @__PURE__ */ make25(number2);
+var Boolean3 = /* @__PURE__ */ make25(boolean);
+var Symbol3 = /* @__PURE__ */ make25(symbol3);
+var BigInt6 = /* @__PURE__ */ make25(bigInt);
+var Void2 = /* @__PURE__ */ make25(void_4);
+var ObjectKeyword2 = /* @__PURE__ */ make25(objectKeyword);
 function UniqueSymbol2(symbol4) {
-  return make24(new UniqueSymbol(symbol4));
+  return make25(new UniqueSymbol(symbol4));
 }
 function makeStruct(ast, fields) {
-  return make24(ast, {
+  return make25(ast, {
     fields,
     mapFields(f, options) {
       const fields2 = f(this.fields);
@@ -105192,15 +105727,15 @@ function encodeKeys(mapping) {
     const appliedMapping = Object.create(null);
     const reverseMapping = Object.create(null);
     const seenEncodedKeys = new Set;
-    for (const k of Reflect.ownKeys(self2.fields)) {
+    for (const k of ownEnumerableKeys(self2.fields)) {
       const encoded = toEncoded2(self2.fields[k]);
       const hasMapping = Object.hasOwn(mapping, k);
       const encodedKey = hasMapping ? mapping[k] : k;
-      const canonical = canonicalPropertyKey(encodedKey);
-      if (seenEncodedKeys.has(canonical)) {
+      const canonical2 = canonicalPropertyKey(encodedKey);
+      if (seenEncodedKeys.has(canonical2)) {
         throw new globalThis.Error(`Duplicate encoded keys: ${formatPropertyKey(encodedKey)}`);
       }
-      seenEncodedKeys.add(canonical);
+      seenEncodedKeys.add(canonical2);
       assignProperty(fields, encodedKey, encoded);
       if (hasMapping) {
         appliedMapping[k] = encodedKey;
@@ -105215,17 +105750,18 @@ function encodeKeys(mapping) {
 }
 function extendTo(fields, derive) {
   return (self2) => {
-    const f = map3(self2.fields, toType2);
+    const f = map10(self2.fields, toType2);
     const to = Struct({
       ...f,
       ...fields
     });
+    const keys3 = ownEnumerableKeys(fields);
     return self2.pipe(decodeTo2(to, transform3({
       decode: (input) => {
         const out = {
           ...input
         };
-        for (const k in fields) {
+        for (const k of keys3) {
           const f2 = derive[k];
           const o = f2(input);
           if (isSome2(o)) {
@@ -105238,7 +105774,7 @@ function extendTo(fields, derive) {
         const out = {
           ...input
         };
-        for (const k in fields) {
+        for (const k of keys3) {
           delete out[k];
         }
         return out;
@@ -105247,19 +105783,19 @@ function extendTo(fields, derive) {
   };
 }
 function Record(key5, value3) {
-  return make24(record2(key5.ast, value3.ast), {
+  return make25(record2(key5.ast, value3.ast), {
     key: key5,
     value: value3
   });
 }
 function StructWithRest(schema2, records) {
-  return make24(structWithRest(schema2.ast, records.map(getAST)), {
+  return make25(structWithRest(schema2.ast, records.map(getAST)), {
     schema: schema2,
     records
   });
 }
 function makeTuple(ast, elements) {
-  return make24(ast, {
+  return make25(ast, {
     elements,
     mapElements(f, options) {
       const elements2 = f(this.elements);
@@ -105271,12 +105807,12 @@ function Tuple2(elements) {
   return makeTuple(tuple(elements), elements);
 }
 function TupleWithRest(schema2, rest) {
-  return make24(tupleWithRest(schema2.ast, rest.map(getAST)), {
+  return make25(tupleWithRest(schema2.ast, rest.map(getAST)), {
     schema: schema2,
     rest
   });
 }
-var ArraySchema = /* @__PURE__ */ lambda((schema2) => make24(new Arrays(false, [], [schema2.ast]), {
+var ArraySchema = /* @__PURE__ */ lambda((schema2) => make25(new Arrays(false, [], [schema2.ast]), {
   value: schema2
 }));
 function withArrayLengthConstraints(self2, minimum, maximum) {
@@ -105289,7 +105825,7 @@ function withArrayLengthConstraints(self2, minimum, maximum) {
     return self2.check(isMaxLength(maximum));
   return self2;
 }
-var NonEmptyArray = /* @__PURE__ */ lambda((schema2) => make24(new Arrays(false, [schema2.ast], [schema2.ast]), {
+var NonEmptyArray = /* @__PURE__ */ lambda((schema2) => make25(new Arrays(false, [schema2.ast], [schema2.ast]), {
   value: schema2
 }));
 function ArrayEnsure(schema2) {
@@ -105299,7 +105835,7 @@ function ArrayEnsure(schema2) {
     decode: (value3) => [value3],
     encode: ([value3]) => value3
   }))(schema2);
-  return make24(Union2([one, many]).pipe(decodeTo2(to)).ast, {
+  return make25(Union2([one, many]).pipe(decodeTo2(to)).ast, {
     from: Union2([schema2, many]),
     to
   });
@@ -105307,24 +105843,24 @@ function ArrayEnsure(schema2) {
 function UniqueArray(item) {
   return ArraySchema(item).check(isUnique());
 }
-var mutable2 = /* @__PURE__ */ lambda((schema2) => make24(mutable(schema2.ast), {
+var mutable2 = /* @__PURE__ */ lambda((schema2) => make25(mutable(schema2.ast), {
   schema: schema2
 }));
 function makeUnion(ast, members) {
-  return make24(ast, {
+  return make25(ast, {
     members,
     mapMembers(f, options) {
       const members2 = f(this.members);
-      return makeUnion(union4(members2, this.ast.options, options?.unsafePreserveChecks ? this.ast.checks : undefined), members2);
+      return makeUnion(union3(members2, this.ast.options, options?.unsafePreserveChecks ? this.ast.checks : undefined), members2);
     }
   });
 }
 function Union2(members, options) {
-  return makeUnion(union4(members, options, undefined), members);
+  return makeUnion(union3(members, options, undefined), members);
 }
 function Literals(literals) {
   const members = literals.map(Literal2);
-  return make24(union4(members, undefined, undefined), {
+  return make25(union3(members, undefined, undefined), {
     literals,
     members,
     mapMembers(f) {
@@ -105342,18 +105878,18 @@ var NullOr = /* @__PURE__ */ lambda((self2) => Union2([self2, Null2]));
 var UndefinedOr = /* @__PURE__ */ lambda((self2) => Union2([self2, Undefined2]));
 var NullishOr = /* @__PURE__ */ lambda((self2) => Union2([self2, Null2, Undefined2]));
 function suspend3(f) {
-  return make24(new Suspend(() => f().ast));
+  return make25(new Suspend(() => f().ast));
 }
 function check(...checks) {
   return (self2) => self2.check(...checks);
 }
 function refine(refinement, annotations) {
-  return (schema2) => make24(appendChecks(schema2.ast, [makeFilterByGuard(refinement, annotations)]), {
+  return (schema2) => make25(appendChecks(schema2.ast, [makeFilterByGuard(refinement, annotations)]), {
     schema: schema2
   });
 }
 function brand(identifier2) {
-  return (schema2) => make24(schema2.ast, {
+  return (schema2) => make25(schema2.ast, {
     schema: schema2,
     identifier: identifier2
   });
@@ -105362,12 +105898,12 @@ function fromBrand(identifier2, ctor) {
   return (self2) => (ctor.checks ? self2.check(...ctor.checks) : self2).pipe(brand(identifier2));
 }
 function middlewareDecoding2(decode5) {
-  return (schema2) => make24(middlewareDecoding(schema2.ast, new Middleware(decode5, identity)), {
+  return (schema2) => make25(middlewareDecoding(schema2.ast, new Middleware(decode5, identity)), {
     schema: schema2
   });
 }
 function middlewareEncoding2(encode6) {
-  return (schema2) => make24(middlewareEncoding(schema2.ast, new Middleware(identity, encode6)), {
+  return (schema2) => make25(middlewareEncoding(schema2.ast, new Middleware(identity, encode6)), {
     schema: schema2
   });
 }
@@ -105385,7 +105921,7 @@ function catchEncodingWithContext(f) {
 }
 function decodeTo2(to, transformation) {
   return (from) => {
-    return make24(decodeTo(from.ast, to.ast, transformation ? makeTransformation(transformation) : passthrough3()), {
+    return make25(decodeTo(from.ast, to.ast, transformation ? makeTransformation(transformation) : passthrough3()), {
       from,
       to
     });
@@ -105419,7 +105955,7 @@ function encode6(transformation) {
   };
 }
 function withConstructorDefault2(defaultValue) {
-  return (schema2) => make24(withConstructorDefault(schema2.ast, defaultValue), {
+  return (schema2) => make25(withConstructorDefault(schema2.ast, defaultValue), {
     schema: schema2
   });
 }
@@ -105552,15 +106088,15 @@ function TaggedUnion(casesByTag) {
     assignProperty(cases, key5, member);
     members.push(member);
   }
-  const union5 = Union2(members);
+  const union4 = Union2(members);
   const {
     tag: tag2,
     guards,
     isAnyOf,
     match: match7,
     matchOrElse
-  } = toTaggedUnion("_tag")(union5);
-  return make24(union5.ast, {
+  } = toTaggedUnion("_tag")(union4);
+  return make25(union4.ast, {
     tag: tag2,
     cases,
     isAnyOf,
@@ -105596,9 +106132,6 @@ function isTrimmed(annotations) {
     toJsonSchema: () => ({
       pattern: regExp.source
     }),
-    toCode: () => ({
-      runtime: "Schema.isTrimmed()"
-    }),
     arbitraryConstraint: {
       patterns: [{
         source: TRIMMED_PATTERN,
@@ -105612,40 +106145,21 @@ function isPattern2(regExp, annotations) {
   const source = regExp.source;
   const flags = regExp.flags;
   const canExport = /^[dg]*uy?$/.test(flags);
-  const runtimeRegExp = flags === "" ? `new globalThis.RegExp(${format(source)})` : `new globalThis.RegExp(${format(source)}, ${format(flags)})`;
   return isPattern(regExp, {
     toJsonSchema: () => canExport ? {
       pattern: flags.endsWith("y") ? `^(?:${source})` : source
     } : [{}, true],
-    toCode: () => ({
-      runtime: `Schema.isPattern(${runtimeRegExp})`
-    }),
     ...annotations
   });
 }
 function isStringFinite2(annotations) {
-  return isStringFinite({
-    toCode: () => ({
-      runtime: "Schema.isStringFinite()"
-    }),
-    ...annotations
-  });
+  return isStringFinite(annotations);
 }
 function isStringBigInt2(annotations) {
-  return isStringBigInt({
-    toCode: () => ({
-      runtime: "Schema.isStringBigInt()"
-    }),
-    ...annotations
-  });
+  return isStringBigInt(annotations);
 }
 function isStringSymbol2(annotations) {
-  return isStringSymbol({
-    toCode: () => ({
-      runtime: "Schema.isStringSymbol()"
-    }),
-    ...annotations
-  });
+  return isStringSymbol(annotations);
 }
 var getUUIDRegExp = (version) => {
   if (version) {
@@ -105667,9 +106181,6 @@ function isUUID(version, annotations) {
       pattern: regExp.source,
       format: "uuid"
     }),
-    toCode: () => ({
-      runtime: version === undefined ? "Schema.isUUID()" : `Schema.isUUID(${version})`
-    }),
     ...annotations
   });
 }
@@ -105681,9 +106192,6 @@ function isGUID(annotations) {
       id: "effect/schema/isGUID",
       payload: null
     },
-    toCode: () => ({
-      runtime: "Schema.isGUID()"
-    }),
     ...annotations
   });
 }
@@ -105694,9 +106202,6 @@ function isULID(annotations) {
       id: "effect/schema/isULID",
       payload: null
     },
-    toCode: () => ({
-      runtime: "Schema.isULID()"
-    }),
     ...annotations
   });
 }
@@ -105708,9 +106213,6 @@ function isAscii(annotations) {
       id: "effect/schema/isAscii",
       payload: null
     },
-    toCode: () => ({
-      runtime: "Schema.isAscii()"
-    }),
     ...annotations
   });
 }
@@ -105732,9 +106234,6 @@ function isBase64(annotations) {
         flags: ""
       }]
     },
-    toCode: () => ({
-      runtime: "Schema.isBase64()"
-    }),
     ...annotations
   });
 }
@@ -105756,9 +106255,6 @@ function isBase64Url(annotations) {
         flags: ""
       }]
     },
-    toCode: () => ({
-      runtime: "Schema.isBase64Url()"
-    }),
     ...annotations
   });
 }
@@ -105783,9 +106279,6 @@ function isStartingWith(startsWith, annotations) {
       }
     },
     toJsonSchema: () => literalToJsonSchema(jsonSchemaLiteral, startsWith, `^${escape2(jsonSchemaLiteral)}`),
-    toCode: () => ({
-      runtime: `Schema.isStartingWith(${format(startsWith)})`
-    }),
     arbitraryConstraint: {
       patterns: [{
         source: regExp.source,
@@ -105808,9 +106301,6 @@ function isEndingWith(endsWith, annotations) {
       }
     },
     toJsonSchema: () => literalToJsonSchema(jsonSchemaLiteral, endsWith, `${escape2(jsonSchemaLiteral)}$`),
-    toCode: () => ({
-      runtime: `Schema.isEndingWith(${format(endsWith)})`
-    }),
     arbitraryConstraint: {
       patterns: [{
         source: regExp.source,
@@ -105833,9 +106323,6 @@ function isIncluding(includes, annotations) {
       }
     },
     toJsonSchema: () => literalToJsonSchema(jsonSchemaLiteral, includes, escape2(jsonSchemaLiteral)),
-    toCode: () => ({
-      runtime: `Schema.isIncluding(${format(includes)})`
-    }),
     arbitraryConstraint: {
       patterns: [{
         source: regExp.source,
@@ -105857,9 +106344,6 @@ function isUppercased(annotations) {
     toJsonSchema: () => [{
       pattern: regExp.source
     }, true],
-    toCode: () => ({
-      runtime: "Schema.isUppercased()"
-    }),
     arbitraryConstraint: {
       patterns: [{
         source: UPPERCASED_PATTERN,
@@ -105881,9 +106365,6 @@ function isLowercased(annotations) {
     toJsonSchema: () => [{
       pattern: regExp.source
     }, true],
-    toCode: () => ({
-      runtime: "Schema.isLowercased()"
-    }),
     arbitraryConstraint: {
       patterns: [{
         source: LOWERCASED_PATTERN,
@@ -105907,9 +106388,6 @@ function isCapitalized(annotations) {
     toJsonSchema: () => [{
       pattern: CAPITALIZED_PATTERN
     }, true],
-    toCode: () => ({
-      runtime: "Schema.isCapitalized()"
-    }),
     arbitraryConstraint: {
       patterns: [{
         source: CAPITALIZED_PATTERN,
@@ -105933,9 +106411,6 @@ function isUncapitalized(annotations) {
     toJsonSchema: () => [{
       pattern: UNCAPITALIZED_PATTERN
     }, true],
-    toCode: () => ({
-      runtime: "Schema.isUncapitalized()"
-    }),
     arbitraryConstraint: {
       patterns: [{
         source: UNCAPITALIZED_PATTERN,
@@ -105945,7 +106420,7 @@ function isUncapitalized(annotations) {
     ...annotations
   });
 }
-var Finite = /* @__PURE__ */ make24(finite);
+var Finite = /* @__PURE__ */ make25(finite);
 var isFinite4 = isFinite3;
 function makeIsGreaterThan(options) {
   const gt = isGreaterThan(options.order);
@@ -106063,9 +106538,6 @@ var isGreaterThan4 = /* @__PURE__ */ makeIsGreaterThan({
     },
     toJsonSchema: () => ({
       exclusiveMinimum
-    }),
-    toCode: () => ({
-      runtime: `Schema.isGreaterThan(${format(exclusiveMinimum)})`
     })
   })
 });
@@ -106080,9 +106552,6 @@ var isGreaterThanOrEqualTo4 = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
     },
     toJsonSchema: () => ({
       minimum
-    }),
-    toCode: () => ({
-      runtime: `Schema.isGreaterThanOrEqualTo(${format(minimum)})`
     })
   })
 });
@@ -106097,9 +106566,6 @@ var isLessThan4 = /* @__PURE__ */ makeIsLessThan({
     },
     toJsonSchema: () => ({
       exclusiveMaximum
-    }),
-    toCode: () => ({
-      runtime: `Schema.isLessThan(${format(exclusiveMaximum)})`
     })
   })
 });
@@ -106114,9 +106580,6 @@ var isLessThanOrEqualTo5 = /* @__PURE__ */ makeIsLessThanOrEqualTo({
     },
     toJsonSchema: () => ({
       maximum
-    }),
-    toCode: () => ({
-      runtime: `Schema.isLessThanOrEqualTo(${format(maximum)})`
     })
   })
 });
@@ -106143,9 +106606,6 @@ var isBetween2 = /* @__PURE__ */ makeIsBetween({
       toJsonSchema: () => ({
         [exclusiveMinimum ? "exclusiveMinimum" : "minimum"]: options.minimum,
         [exclusiveMaximum ? "exclusiveMaximum" : "maximum"]: options.maximum
-      }),
-      toCode: () => ({
-        runtime: `Schema.isBetween({ minimum: ${format(options.minimum)}, maximum: ${format(options.maximum)}, exclusiveMinimum: ${format(exclusiveMinimum)}, exclusiveMaximum: ${format(exclusiveMaximum)} })`
       })
     };
   }
@@ -106166,9 +106626,6 @@ function isMultipleOf(divisor, annotations) {
     toJsonSchema: () => ({
       multipleOf: divisor
     }),
-    toCode: () => ({
-      runtime: `Schema.isMultipleOf(${format(divisor)})`
-    }),
     ...annotations
   });
 }
@@ -106183,9 +106640,6 @@ function isInt(annotations) {
       type: "integer",
       minimum: globalThis.Number.MIN_SAFE_INTEGER,
       maximum: globalThis.Number.MAX_SAFE_INTEGER
-    }),
-    toCode: () => ({
-      runtime: "Schema.isInt()"
     }),
     arbitraryConstraint: {
       number: "integer"
@@ -106219,9 +106673,6 @@ function encodeDatePayload(date) {
   }
   return date.toISOString();
 }
-function formatDateRuntime(date) {
-  return `new globalThis.Date(${format(date.getTime())})`;
-}
 var isGreaterThanDate = /* @__PURE__ */ makeIsGreaterThan({
   order: Date2,
   annotate: (exclusiveMinimum) => {
@@ -106233,10 +106684,7 @@ var isGreaterThanDate = /* @__PURE__ */ makeIsGreaterThan({
           exclusiveMinimum: encoded
         }
       },
-      toJsonSchema: () => [{}, true],
-      toCode: () => ({
-        runtime: `Schema.isGreaterThanDate(${formatDateRuntime(exclusiveMinimum)})`
-      })
+      toJsonSchema: () => [{}, true]
     };
   }
 });
@@ -106251,10 +106699,7 @@ var isGreaterThanOrEqualToDate = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
           minimum: encoded
         }
       },
-      toJsonSchema: () => [{}, true],
-      toCode: () => ({
-        runtime: `Schema.isGreaterThanOrEqualToDate(${formatDateRuntime(minimum)})`
-      })
+      toJsonSchema: () => [{}, true]
     };
   }
 });
@@ -106269,10 +106714,7 @@ var isLessThanDate = /* @__PURE__ */ makeIsLessThan({
           exclusiveMaximum: encoded
         }
       },
-      toJsonSchema: () => [{}, true],
-      toCode: () => ({
-        runtime: `Schema.isLessThanDate(${formatDateRuntime(exclusiveMaximum)})`
-      })
+      toJsonSchema: () => [{}, true]
     };
   }
 });
@@ -106287,10 +106729,7 @@ var isLessThanOrEqualToDate = /* @__PURE__ */ makeIsLessThanOrEqualTo({
           maximum: encoded
         }
       },
-      toJsonSchema: () => [{}, true],
-      toCode: () => ({
-        runtime: `Schema.isLessThanOrEqualToDate(${formatDateRuntime(maximum)})`
-      })
+      toJsonSchema: () => [{}, true]
     };
   }
 });
@@ -106314,10 +106753,7 @@ var isBetweenDate = /* @__PURE__ */ makeIsBetween({
         id: "effect/schema/isBetweenDate",
         payload
       },
-      toJsonSchema: () => [{}, true],
-      toCode: () => ({
-        runtime: `Schema.isBetweenDate({ minimum: ${formatDateRuntime(options.minimum)}, maximum: ${formatDateRuntime(options.maximum)}, exclusiveMinimum: ${format(exclusiveMinimum)}, exclusiveMaximum: ${format(exclusiveMaximum)} })`
-      })
+      toJsonSchema: () => [{}, true]
     };
   }
 });
@@ -106332,10 +106768,7 @@ var isGreaterThanBigInt = /* @__PURE__ */ makeIsGreaterThan({
           exclusiveMinimum: encoded
         }
       },
-      toJsonSchema: () => [{}, true],
-      toCode: () => ({
-        runtime: `Schema.isGreaterThanBigInt(${format(exclusiveMinimum)})`
-      })
+      toJsonSchema: () => [{}, true]
     };
   }
 });
@@ -106350,10 +106783,7 @@ var isGreaterThanOrEqualToBigInt = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
           minimum: encoded
         }
       },
-      toJsonSchema: () => [{}, true],
-      toCode: () => ({
-        runtime: `Schema.isGreaterThanOrEqualToBigInt(${format(minimum)})`
-      })
+      toJsonSchema: () => [{}, true]
     };
   }
 });
@@ -106368,10 +106798,7 @@ var isLessThanBigInt = /* @__PURE__ */ makeIsLessThan({
           exclusiveMaximum: encoded
         }
       },
-      toJsonSchema: () => [{}, true],
-      toCode: () => ({
-        runtime: `Schema.isLessThanBigInt(${format(exclusiveMaximum)})`
-      })
+      toJsonSchema: () => [{}, true]
     };
   }
 });
@@ -106386,10 +106813,7 @@ var isLessThanOrEqualToBigInt = /* @__PURE__ */ makeIsLessThanOrEqualTo({
           maximum: encoded
         }
       },
-      toJsonSchema: () => [{}, true],
-      toCode: () => ({
-        runtime: `Schema.isLessThanOrEqualToBigInt(${format(maximum)})`
-      })
+      toJsonSchema: () => [{}, true]
     };
   }
 });
@@ -106413,10 +106837,7 @@ var isBetweenBigInt = /* @__PURE__ */ makeIsBetween({
         id: "effect/schema/isBetweenBigInt",
         payload
       },
-      toJsonSchema: () => [{}, true],
-      toCode: () => ({
-        runtime: `Schema.isBetweenBigInt({ minimum: ${format(options.minimum)}, maximum: ${format(options.maximum)}, exclusiveMinimum: ${format(exclusiveMinimum)}, exclusiveMaximum: ${format(exclusiveMaximum)} })`
-      })
+      toJsonSchema: () => [{}, true]
     };
   }
 });
@@ -106445,9 +106866,6 @@ function makeIsMinLength(minLength, minCodePoints, annotations) {
       minLength: minCodePoints,
       minItems: minLength
     }, true] : [{}, true],
-    toCode: () => ({
-      runtime: `Schema.isMinLength(${minLength})`
-    }),
     [STRUCTURAL_ANNOTATION_KEY]: true,
     arbitraryConstraint: {
       minLength
@@ -106455,7 +106873,7 @@ function makeIsMinLength(minLength, minCodePoints, annotations) {
     ...annotations
   });
 }
-function isNonEmpty(annotations) {
+function isNonEmpty2(annotations) {
   return makeIsMinLength(1, 1, annotations);
 }
 function isMaxLength(maxLength, annotations) {
@@ -106480,9 +106898,6 @@ function isMaxLength(maxLength, annotations) {
       maxLength,
       maxItems: maxLength
     }, true] : [{}, true],
-    toCode: () => ({
-      runtime: `Schema.isMaxLength(${maxLength})`
-    }),
     [STRUCTURAL_ANNOTATION_KEY]: true,
     arbitraryConstraint: {
       maxLength
@@ -106519,9 +106934,6 @@ function isBetweenLength(minimum, maximum, annotations) {
       minItems: minimum,
       maxItems: maximum
     }, true] : [{}, true],
-    toCode: () => ({
-      runtime: `Schema.isBetweenLength(${minimum}, ${maximum})`
-    }),
     [STRUCTURAL_ANNOTATION_KEY]: true,
     arbitraryConstraint: {
       minLength: minimum,
@@ -106543,9 +106955,6 @@ function isMinCodePoints(minCodePoints, annotations) {
     toJsonSchema: () => ({
       minLength: minCodePoints
     }),
-    toCode: () => ({
-      runtime: `Schema.isMinCodePoints(${minCodePoints})`
-    }),
     arbitraryConstraint: {
       minCodePoints
     },
@@ -106564,9 +106973,6 @@ function isMaxCodePoints(maxCodePoints, annotations) {
     },
     toJsonSchema: () => ({
       maxLength: maxCodePoints
-    }),
-    toCode: () => ({
-      runtime: `Schema.isMaxCodePoints(${maxCodePoints})`
     }),
     arbitraryConstraint: {
       maxCodePoints
@@ -106595,9 +107001,6 @@ function isBetweenCodePoints(minimum, maximum, annotations) {
       }, {
         maxLength: maximum
       }]
-    }),
-    toCode: () => ({
-      runtime: `Schema.isBetweenCodePoints(${minimum}, ${maximum})`
     }),
     arbitraryConstraint: {
       minCodePoints: minimum,
@@ -106633,9 +107036,6 @@ function isMinSize(minSize, annotations) {
       }
     },
     toJsonSchema: () => [{}, true],
-    toCode: () => ({
-      runtime: `Schema.isMinSize(${minSize})`
-    }),
     [STRUCTURAL_ANNOTATION_KEY]: true,
     arbitraryConstraint: {
       minSize
@@ -106654,9 +107054,6 @@ function isMaxSize(maxSize, annotations) {
       }
     },
     toJsonSchema: () => [{}, true],
-    toCode: () => ({
-      runtime: `Schema.isMaxSize(${maxSize})`
-    }),
     [STRUCTURAL_ANNOTATION_KEY]: true,
     arbitraryConstraint: {
       maxSize
@@ -106677,9 +107074,6 @@ function isBetweenSize(minimum, maximum, annotations) {
       }
     },
     toJsonSchema: () => [{}, true],
-    toCode: () => ({
-      runtime: `Schema.isBetweenSize(${minimum}, ${maximum})`
-    }),
     [STRUCTURAL_ANNOTATION_KEY]: true,
     arbitraryConstraint: {
       minSize: minimum,
@@ -106690,7 +107084,7 @@ function isBetweenSize(minimum, maximum, annotations) {
 }
 function isMinProperties(minProperties, annotations) {
   minProperties = normalizeCardinality(minProperties);
-  return makeFilter2((input) => Reflect.ownKeys(input).length >= minProperties, {
+  return makeFilter2((input) => ownEnumerableKeys(input).length >= minProperties, {
     expected: `a value with at least ${minProperties === 1 ? "1 entry" : `${minProperties} entries`}`,
     representation: {
       id: "effect/schema/isMinProperties",
@@ -106705,9 +107099,6 @@ function isMinProperties(minProperties, annotations) {
     } : [{
       minProperties
     }, true],
-    toCode: () => ({
-      runtime: `Schema.isMinProperties(${minProperties})`
-    }),
     [STRUCTURAL_ANNOTATION_KEY]: true,
     arbitraryConstraint: {
       minProperties
@@ -106717,7 +107108,7 @@ function isMinProperties(minProperties, annotations) {
 }
 function isMaxProperties(maxProperties, annotations) {
   maxProperties = normalizeCardinality(maxProperties);
-  return makeFilter2((input) => Reflect.ownKeys(input).length <= maxProperties, {
+  return makeFilter2((input) => ownEnumerableKeys(input).length <= maxProperties, {
     expected: `a value with at most ${maxProperties === 1 ? "1 entry" : `${maxProperties} entries`}`,
     representation: {
       id: "effect/schema/isMaxProperties",
@@ -106732,9 +107123,6 @@ function isMaxProperties(maxProperties, annotations) {
     } : [{
       maxProperties
     }, true],
-    toCode: () => ({
-      runtime: `Schema.isMaxProperties(${maxProperties})`
-    }),
     [STRUCTURAL_ANNOTATION_KEY]: true,
     arbitraryConstraint: {
       maxProperties
@@ -106745,7 +107133,10 @@ function isMaxProperties(maxProperties, annotations) {
 function isBetweenProperties(minimum, maximum, annotations) {
   minimum = normalizeCardinality(minimum);
   maximum = normalizeCardinality(maximum);
-  return makeFilter2((input) => Reflect.ownKeys(input).length >= minimum && Reflect.ownKeys(input).length <= maximum, {
+  return makeFilter2((input) => {
+    const size6 = ownEnumerableKeys(input).length;
+    return size6 >= minimum && size6 <= maximum;
+  }, {
     expected: minimum === maximum ? `a value with exactly ${minimum === 1 ? "1 entry" : `${minimum} entries`}` : `a value with between ${minimum} and ${maximum} entries`,
     representation: {
       id: "effect/schema/isBetweenProperties",
@@ -106763,9 +107154,6 @@ function isBetweenProperties(minimum, maximum, annotations) {
       minProperties: minimum,
       maxProperties: maximum
     }, true],
-    toCode: () => ({
-      runtime: `Schema.isBetweenProperties(${minimum}, ${maximum})`
-    }),
     [STRUCTURAL_ANNOTATION_KEY]: true,
     arbitraryConstraint: {
       minProperties: minimum,
@@ -106778,7 +107166,7 @@ function isPropertyNames(keySchema, annotations) {
   const propertyNames = toEncoded2(keySchema);
   const parser = _issue(propertyNames.ast);
   return makeFilter2((input, ast, options) => {
-    const keys3 = Reflect.ownKeys(input);
+    const keys3 = ownEnumerableKeys(input);
     const issues = [];
     for (const key5 of keys3) {
       const issue = parser(key5, options);
@@ -106807,11 +107195,6 @@ function isPropertyNames(keySchema, annotations) {
     } : [{
       propertyNames: schemas[0]
     }, true],
-    toCode: ({
-      schemas
-    }) => ({
-      runtime: `Schema.isPropertyNames(${schemas[0].runtime})`
-    }),
     [STRUCTURAL_ANNOTATION_KEY]: true,
     ...annotations
   });
@@ -106826,9 +107209,6 @@ function isUnique(annotations) {
     toJsonSchema: () => ({
       uniqueItems: true
     }),
-    toCode: () => ({
-      runtime: "Schema.isUnique()"
-    }),
     arbitraryConstraint: {
       uniqueBy: identity
     },
@@ -106842,16 +107222,13 @@ function isUniqueKey(annotations) {
       id: "effect/schema/isUniqueKey",
       payload: null
     },
-    toCode: () => ({
-      runtime: "Schema.isUniqueKey()"
-    }),
     arbitraryConstraint: {
       uniqueBy: (entry) => entry[0]
     },
     ...annotations
   });
 }
-var NonEmptyString = /* @__PURE__ */ String6.check(/* @__PURE__ */ isNonEmpty());
+var NonEmptyString = /* @__PURE__ */ String6.check(/* @__PURE__ */ isNonEmpty2());
 var Char = /* @__PURE__ */ String6.check(/* @__PURE__ */ isBetweenLength(1, 1));
 var getErrorOptionsKey = (options) => (options?.includeStack === true ? 1 : 0) | (options?.excludeCause === true ? 2 : 0);
 var getErrorOptions = (key5) => {
@@ -106886,10 +107263,6 @@ function ErrorInstance(options) {
       id: "effect/schema/Error",
       payload: normalizedOptions ?? null
     },
-    toCode: () => ({
-      runtime: normalizedOptions !== undefined ? `Schema.ErrorInstance(${format(normalizedOptions)})` : `Schema.ErrorInstance()`,
-      Type: `globalThis.Error`
-    }),
     expected: "Error",
     toCodecJson: () => link()(JsonError, errorFromJsonError(normalizedOptions))
   });
@@ -106924,19 +107297,13 @@ function ReadonlyMap(key5, value3) {
       id: "effect/schema/ReadonlyMap",
       payload: null
     },
-    toCode: ({
-      typeParameters
-    }) => ({
-      runtime: `Schema.ReadonlyMap(${typeParameters[0].runtime}, ${typeParameters[1].runtime})`,
-      Type: `globalThis.ReadonlyMap<${typeParameters[0].Type}, ${typeParameters[1].Type}>`
-    }),
     expected: "ReadonlyMap",
     toCodec: ([key6, value4]) => link()(ArraySchema(Tuple2([key6, value4])), transform3({
       decode: (entries3) => new globalThis.Map(entries3),
-      encode: (map10) => [...map10.entries()]
+      encode: (map11) => [...map11.entries()]
     }))
   });
-  return make24(schema2.ast, {
+  return make25(schema2.ast, {
     key: key5,
     value: value3
   });
@@ -106958,19 +107325,13 @@ function ReadonlySet(value3) {
       id: "effect/schema/ReadonlySet",
       payload: null
     },
-    toCode: ({
-      typeParameters
-    }) => ({
-      runtime: `Schema.ReadonlySet(${typeParameters[0].runtime})`,
-      Type: `globalThis.ReadonlySet<${typeParameters[0].Type}>`
-    }),
     expected: "ReadonlySet",
     toCodec: ([value4]) => link()(ArraySchema(value4), transform3({
       decode: (values2) => new globalThis.Set(values2),
       encode: (set5) => [...set5.values()]
     }))
   });
-  return make24(schema2.ast, {
+  return make25(schema2.ast, {
     value: value3
   });
 }
@@ -106979,10 +107340,6 @@ var RegExp3 = /* @__PURE__ */ instanceOf(globalThis.RegExp, {
     id: "effect/schema/RegExp",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.RegExp`,
-    Type: `globalThis.RegExp`
-  }),
   expected: "RegExp",
   toCodecJson: () => link()(Struct({
     source: String6,
@@ -107008,10 +107365,6 @@ var URL2 = /* @__PURE__ */ instanceOf(globalThis.URL, {
     id: "effect/schema/URL",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.URL`,
-    Type: `globalThis.URL`
-  }),
   expected: "URL",
   toCodecJson: () => link()(URLString, urlFromString)
 });
@@ -107024,10 +107377,6 @@ var Date4 = /* @__PURE__ */ declare((input) => input instanceof globalThis.Date 
     id: "effect/schema/Date",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.Date`,
-    Type: `globalThis.Date`
-  }),
   expected: "a valid Date",
   toCodecJson: () => link()(DateString, dateFromString)
 });
@@ -107045,10 +107394,6 @@ var File = /* @__PURE__ */ instanceOf(globalThis.File, {
     id: "effect/schema/File",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.File`,
-    Type: `globalThis.File`
-  }),
   expected: "File",
   toCodecJson: () => link()(Struct({
     data: String6.check(isBase64()),
@@ -107056,7 +107401,7 @@ var File = /* @__PURE__ */ instanceOf(globalThis.File, {
     name: String6,
     lastModified: Int
   }), transformEffect2({
-    decode: (e, options) => match3(decode3(e.data), {
+    decode: (e, options) => match3(decode4(e.data), {
       onFailure: () => fail7(new InvalidValue({
         expected: "a valid Base64 string"
       }, e.data, options)),
@@ -107072,7 +107417,7 @@ var File = /* @__PURE__ */ instanceOf(globalThis.File, {
       try: async () => {
         const bytes2 = new globalThis.Uint8Array(await file.arrayBuffer());
         return {
-          data: encode2(bytes2),
+          data: encode3(bytes2),
           type: file.type,
           name: file.name,
           lastModified: file.lastModified
@@ -107089,10 +107434,6 @@ var FormData2 = /* @__PURE__ */ declare((u) => u instanceof globalThis.FormData,
     id: "effect/schema/FormData",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.FormData`,
-    Type: `globalThis.FormData`
-  }),
   expected: "FormData",
   toCodecJson: () => link()(ArraySchema(Tuple2([String6, Union2([Struct({
     _tag: tag("String"),
@@ -107133,10 +107474,6 @@ var URLSearchParams2 = /* @__PURE__ */ instanceOf(globalThis.URLSearchParams, {
     id: "effect/schema/URLSearchParams",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.URLSearchParams`,
-    Type: `globalThis.URLSearchParams`
-  }),
   expected: "URLSearchParams",
   toCodecJson: () => link()(String6.annotate({
     expected: "a query string that will be decoded as URLSearchParams"
@@ -107154,7 +107491,7 @@ var NumberFromString = /* @__PURE__ */ String6.annotate({
 var FiniteFromString = /* @__PURE__ */ String6.annotate({
   expected: "a string that will be decoded as a finite number"
 }).pipe(/* @__PURE__ */ decodeTo2(Finite, numberFromString));
-var BigIntFromString = /* @__PURE__ */ make24(bigIntString).pipe(/* @__PURE__ */ decodeTo2(BigInt6, bigintFromString));
+var BigIntFromString = /* @__PURE__ */ make25(bigIntString).pipe(/* @__PURE__ */ decodeTo2(BigInt6, bigintFromString));
 var Trimmed = /* @__PURE__ */ String6.check(/* @__PURE__ */ isTrimmed());
 var Trim = /* @__PURE__ */ String6.annotate({
   expected: "a string that will be decoded as a trimmed string"
@@ -107194,10 +107531,6 @@ var Uint8Array2 = /* @__PURE__ */ instanceOf(globalThis.Uint8Array, {
     id: "effect/schema/Uint8Array",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.Uint8Array`,
-    Type: `globalThis.Uint8Array`
-  }),
   expected: "Uint8Array",
   toCodecJson: () => link()(Base64String, uint8ArrayFromBase64String)
 });
@@ -107251,26 +107584,45 @@ var BigDecimal = /* @__PURE__ */ declare(isBigDecimal, {
     id: "effect/schema/BigDecimal",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.BigDecimal`,
-    Type: `BigDecimal.BigDecimal`,
-    importDeclarations: [`import * as BigDecimal from "effect/BigDecimal"`]
-  }),
   expected: "BigDecimal",
   toCodecJson: () => link()(BigDecimalString, bigDecimalFromString),
   toFormatter: () => (bd) => format3(bd)
 });
 var BigDecimalFromString = /* @__PURE__ */ BigDecimalString.pipe(/* @__PURE__ */ decodeTo2(BigDecimal, bigDecimalFromString));
+var rationalFromString = /* @__PURE__ */ transformEffect2({
+  decode: (s, options) => {
+    const result3 = fromString5(s);
+    return isNone2(result3) ? fail7(new InvalidValue({
+      expected: "a valid Rational string"
+    }, s, options)) : succeed7(result3.value);
+  },
+  encode: (rational) => succeed7(format7(rational))
+});
+var RationalString = /* @__PURE__ */ String6.annotate({
+  expected: "a string that will be decoded as a Rational"
+});
+var Rational = /* @__PURE__ */ declare(isRational, {
+  representation: {
+    id: "effect/schema/Rational",
+    payload: null
+  },
+  expected: "Rational",
+  toCodecArbitrary: () => linkDecoding()(Struct({
+    numerator: BigInt6,
+    denominator: BigInt6.check(isGreaterThanOrEqualToBigInt(globalThis.BigInt(1)))
+  }), transform2(({
+    denominator,
+    numerator
+  }) => makeUnsafe7(numerator, denominator))),
+  toCodecJson: () => link()(RationalString, rationalFromString),
+  toFormatter: () => format7
+});
+var RationalFromString = /* @__PURE__ */ RationalString.pipe(/* @__PURE__ */ decodeTo2(Rational, rationalFromString));
 var ByteSize = /* @__PURE__ */ declare(isByteSize, {
   representation: {
     id: "effect/schema/ByteSize",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.ByteSize`,
-    Type: `ByteSize.ByteSize`,
-    importDeclarations: [`import * as ByteSize from "effect/ByteSize"`]
-  }),
   expected: "ByteSize",
   toCodecJson: () => link()(BigInt6.check(isGreaterThanOrEqualToBigInt(globalThis.BigInt(0))), transform3({
     decode: bytes,
@@ -107308,13 +107660,6 @@ function CauseReason(error, defect) {
       id: "effect/schema/CauseReason",
       payload: null
     },
-    toCode: ({
-      typeParameters
-    }) => ({
-      runtime: `Schema.CauseReason(${typeParameters[0].runtime}, ${typeParameters[1].runtime})`,
-      Type: `Cause.Failure<${typeParameters[0].Type}, ${typeParameters[1].Type}>`,
-      importDeclarations: [`import * as Cause from "effect/Cause"`]
-    }),
     expected: "Cause.Failure",
     toCodec: ([error2, defect2]) => link()(Union2([Struct({
       _tag: Literal2("Fail"),
@@ -107357,7 +107702,7 @@ function CauseReason(error, defect) {
       }
     }))
   });
-  return make24(schema2.ast, {
+  return make25(schema2.ast, {
     error,
     defect
   });
@@ -107379,13 +107724,6 @@ function Cause(error, defect) {
       id: "effect/schema/Cause",
       payload: null
     },
-    toCode: ({
-      typeParameters
-    }) => ({
-      runtime: `Schema.Cause(${typeParameters[0].runtime}, ${typeParameters[1].runtime})`,
-      Type: `Cause.Cause<${typeParameters[0].Type}, ${typeParameters[1].Type}>`,
-      importDeclarations: [`import * as Cause from "effect/Cause"`]
-    }),
     expected: "Cause",
     toCodec: ([error2, defect2]) => link()(ArraySchema(CauseReason(error2, defect2)), transform3({
       decode: fromReasons,
@@ -107394,14 +107732,14 @@ function Cause(error, defect) {
       }) => failures
     }))
   });
-  return make24(schema2.ast, {
+  return make25(schema2.ast, {
     error,
     defect
   });
 }
 function chunkLink(values2) {
   return link()(values2, transform3({
-    decode: fromIterable2,
+    decode: fromArrayUnsafe,
     encode: fromIterable
   }));
 }
@@ -107411,7 +107749,7 @@ function Chunk(value3) {
     return (input, ast, options) => {
       if (isChunk(input)) {
         return mapBothEager2(decodeUnknownEffect(values2)(fromIterable(input), options), {
-          onSuccess: fromIterable2,
+          onSuccess: fromArrayUnsafe,
           onFailure: (issue) => makeCompositeAtKey(ast, "values", issue, input, options)
         });
       }
@@ -107422,12 +107760,6 @@ function Chunk(value3) {
       id: "effect/schema/Chunk",
       payload: null
     },
-    toCode: ({
-      typeParameters
-    }) => ({
-      runtime: `Schema.Chunk(${typeParameters[0].runtime})`,
-      Type: `Chunk.Chunk<${typeParameters[0].Type}>`
-    }),
     expected: "Chunk",
     toCodec: ([value4]) => chunkLink(ArraySchema(value4)),
     toCodecArbitrary: ({
@@ -107436,7 +107768,7 @@ function Chunk(value3) {
     }) => chunkLink(withArrayLengthConstraints(ArraySchema(value4), constraint?.minLength, constraint?.maxLength)),
     toEquivalence: ([value4]) => makeEquivalence4(value4)
   });
-  return make24(schema2.ast, {
+  return make25(schema2.ast, {
     value: value3
   });
 }
@@ -107524,11 +107856,6 @@ var DateTimeUtc = /* @__PURE__ */ declare((u) => isDateTime2(u) && isUtc2(u), {
     id: "effect/schema/DateTimeUtc",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.DateTimeUtc`,
-    Type: `DateTime.Utc`,
-    importDeclarations: [`import * as DateTime from "effect/DateTime"`]
-  }),
   expected: "DateTime.Utc",
   toCodecArbitrary: ({
     constraint
@@ -107567,11 +107894,6 @@ var TimeZoneOffset = /* @__PURE__ */ declare(isTimeZoneOffset2, {
     id: "effect/schema/TimeZoneOffset",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.TimeZoneOffset`,
-    Type: `DateTime.TimeZone.Offset`,
-    importDeclarations: [`import * as DateTime from "effect/DateTime"`]
-  }),
   expected: "DateTime.TimeZone.Offset",
   toCodecJson: () => link()(Int, timeZoneOffsetFromNumber),
   toFormatter: () => (tz) => zoneToString2(tz)
@@ -107584,11 +107906,6 @@ var TimeZoneNamed = /* @__PURE__ */ declare(isTimeZoneNamed2, {
     id: "effect/schema/TimeZoneNamed",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.TimeZoneNamed`,
-    Type: `DateTime.TimeZone.Named`,
-    importDeclarations: [`import * as DateTime from "effect/DateTime"`]
-  }),
   expected: "DateTime.TimeZone.Named",
   toCodecArbitrary: () => linkDecoding()(Literals(arbitraryNamedTimeZones), transform2(zoneMakeNamedUnsafe2)),
   toCodecJson: () => link()(TimeZoneNamedString, timeZoneNamedFromString),
@@ -107603,11 +107920,6 @@ var TimeZone = /* @__PURE__ */ declare(isTimeZone2, {
     id: "effect/schema/TimeZone",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.TimeZone`,
-    Type: `DateTime.TimeZone`,
-    importDeclarations: [`import * as DateTime from "effect/DateTime"`]
-  }),
   expected: "DateTime.TimeZone",
   toCodecArbitrary: () => linkDecoding()(timeZoneArbitrarySchema(), transform2((value3) => typeof value3 === "number" ? zoneMakeOffset2(value3) : zoneMakeNamedUnsafe2(value3))),
   toCodecJson: () => link()(TimeZoneString, timeZoneFromString),
@@ -107622,11 +107934,6 @@ var DateTimeZoned = /* @__PURE__ */ declare((u) => isDateTime2(u) && isZoned2(u)
     id: "effect/schema/DateTimeZoned",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.DateTimeZoned`,
-    Type: `DateTime.Zoned`,
-    importDeclarations: [`import * as DateTime from "effect/DateTime"`]
-  }),
   expected: "DateTime.Zoned",
   toCodecArbitrary: ({
     constraint
@@ -107820,11 +108127,6 @@ var Duration = /* @__PURE__ */ declare(isDuration, {
     id: "effect/schema/Duration",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.Duration`,
-    Type: `Duration.Duration`,
-    importDeclarations: [`import * as Duration from "effect/Duration"`]
-  }),
   expected: "Duration",
   toCodecJson: () => link()(Union2([Struct({
     _tag: Literal2("Infinity")
@@ -107994,16 +108296,6 @@ var DnsRecord = /* @__PURE__ */ Union2([DnsARecord, DnsAaaaRecord, DnsCaaRecord,
   identifier: "DnsRecord"
 });
 var cryptoAlgorithmEquals = (self2, that) => self2 === that || self2.name === that.name && self2.hash?.name === that.hash?.name && self2.saltLength === that.saltLength;
-var cryptoDigestCode = (hash2) => `Digest.${hash2.name.toLowerCase().replace("-", "")}`;
-var cryptoAlgorithmCode = (family4, algorithm) => {
-  if (algorithm.modulusLength === undefined || algorithm.hash === undefined || algorithm._tag === undefined) {
-    const code = `${family4}.${algorithm.name}`;
-    return algorithm.hash === undefined ? code : `{ ...${code}, hash: ${cryptoDigestCode(algorithm.hash)} }`;
-  }
-  const factory = algorithm._tag.charAt(0).toLowerCase() + algorithm._tag.slice(1);
-  const saltLength = algorithm.saltLength === undefined ? "" : `, saltLength: ${algorithm.saltLength}`;
-  return `${family4}.${factory}({ hash: ${cryptoDigestCode(algorithm.hash)}, modulusLength: ${algorithm.modulusLength}${saltLength} })`;
-};
 var cryptoAlgorithmPayload = (algorithm) => {
   const payload = {
     name: algorithm.name
@@ -108017,7 +108309,6 @@ var cryptoAlgorithmPayload = (algorithm) => {
   return payload;
 };
 var declareCryptoKey = (name, family4, type, is3, algorithm) => {
-  const code = cryptoAlgorithmCode(family4, algorithm);
   const forbidden2 = forbidden(() => `Cannot serialize ${family4}.${type} values as JSON, use Schema.${name}FromFormat to read and write keys`);
   return declare((u) => is3(u) && cryptoAlgorithmEquals(u.algorithm, algorithm), {
     expected: `${family4}.${type} for ${algorithm.name}`,
@@ -108025,11 +108316,6 @@ var declareCryptoKey = (name, family4, type, is3, algorithm) => {
       id: `effect/crypto/${name}`,
       payload: cryptoAlgorithmPayload(algorithm)
     },
-    toCode: () => ({
-      runtime: `Schema.${name}(${code})`,
-      Type: `${family4}.${type}`,
-      importDeclarations: [`import * as ${family4} from "effect/crypto/${family4}"`, ...code.includes("Digest.") ? [`import * as Digest from "effect/crypto/Digest"`] : []]
-    }),
     toCodecJson: () => link()(Unknown2, {
       decode: forbidden2,
       encode: forbidden2
@@ -108049,9 +108335,9 @@ var cryptoIssue = (error, input, options) => new InvalidValue({
 var cryptoForbiddenEncode = (name, key5, options) => fail7(new Forbidden({
   message: `Schema.${name} only decodes, pass { allowEncode: true } to encode the key`
 }, key5, options));
-var cryptoKeyFromBytes = (name, to, fromBytes2, toBytes10) => Uint8Array2.pipe(decodeTo2(to, transformEffect2({
+var cryptoKeyFromBytes = (name, to, fromBytes2, toBytes12) => Uint8Array2.pipe(decodeTo2(to, transformEffect2({
   decode: (bytes2, options) => mapError3(fromBytes2(bytes2), (error) => cryptoIssue(error, bytes2, options)),
-  encode: (key5, options) => toBytes10 === undefined ? cryptoForbiddenEncode(name, key5, options) : mapError3(toBytes10(key5), (error) => cryptoIssue(error, key5, options))
+  encode: (key5, options) => toBytes12 === undefined ? cryptoForbiddenEncode(name, key5, options) : mapError3(toBytes12(key5), (error) => cryptoIssue(error, key5, options))
 })));
 var CryptoJsonWebKeyMember = /* @__PURE__ */ optionalKey2(String6);
 var CryptoJsonWebKey = /* @__PURE__ */ Struct({
@@ -108078,42 +108364,42 @@ var CryptoJsonWebKey = /* @__PURE__ */ Struct({
     t: CryptoJsonWebKeyMember
   })))
 });
-var cryptoFormatData = (format9) => format9._tag === "jwk" ? CryptoJsonWebKey : format9.pem ? String6 : Uint8Array2;
-var cryptoKeyFromFormat = (name, to, format9, decode6, canEncode) => {
-  const writable = canEncode && format9._tag !== "pkcs1" && format9._tag !== "sec1";
-  return cryptoFormatData(format9).pipe(decodeTo2(to, transformEffect2({
+var cryptoFormatData = (format10) => format10._tag === "jwk" ? CryptoJsonWebKey : format10.pem ? String6 : Uint8Array2;
+var cryptoKeyFromFormat = (name, to, format10, decode6, canEncode) => {
+  const writable = canEncode && format10._tag !== "pkcs1" && format10._tag !== "sec1";
+  return cryptoFormatData(format10).pipe(decodeTo2(to, transformEffect2({
     decode: (data, options) => flatMap4(promise2(() => Promise.resolve()), () => mapError3(decode6(data), (error) => cryptoIssue(error, data, options))),
-    encode: (key5, options) => writable ? mapError3(encode5(format9, key5), (error) => cryptoIssue(error, key5, options)) : cryptoForbiddenEncode(name, key5, options)
+    encode: (key5, options) => writable ? mapError3(encode5(format10, key5), (error) => cryptoIssue(error, key5, options)) : cryptoForbiddenEncode(name, key5, options)
   })));
 };
 var MacKey = (algorithm) => declareCryptoKey("MacKey", "Mac", "Key", isKey3, algorithm);
-var MacKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("MacKeyFromBytes", MacKey(algorithm), (bytes2) => key3(algorithm, bytes2), options?.allowEncode === true ? toBytes6 : undefined);
-var MacKeyFromFormat = (format9, algorithm, options) => cryptoKeyFromFormat("MacKeyFromFormat", MacKey(algorithm), format9, (data) => decodeSecret(format9, algorithm, data), options?.allowEncode === true);
+var MacKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("MacKeyFromBytes", MacKey(algorithm), (bytes2) => key3(algorithm, bytes2), options?.allowEncode === true ? toBytes8 : undefined);
+var MacKeyFromFormat = (format10, algorithm, options) => cryptoKeyFromFormat("MacKeyFromFormat", MacKey(algorithm), format10, (data) => decodeSecret(format10, algorithm, data), options?.allowEncode === true);
 var AeadKey = (algorithm) => declareCryptoKey("AeadKey", "Aead", "Key", isKey, algorithm);
-var AeadKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("AeadKeyFromBytes", AeadKey(algorithm), (bytes2) => key(algorithm, bytes2), options?.allowEncode === true ? toBytes2 : undefined);
-var AeadKeyFromFormat = (format9, algorithm, options) => cryptoKeyFromFormat("AeadKeyFromFormat", AeadKey(algorithm), format9, (data) => decodeSecret(format9, algorithm, data), options?.allowEncode === true);
+var AeadKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("AeadKeyFromBytes", AeadKey(algorithm), (bytes2) => key(algorithm, bytes2), options?.allowEncode === true ? toBytes3 : undefined);
+var AeadKeyFromFormat = (format10, algorithm, options) => cryptoKeyFromFormat("AeadKeyFromFormat", AeadKey(algorithm), format10, (data) => decodeSecret(format10, algorithm, data), options?.allowEncode === true);
 var CipherKey = (algorithm) => declareCryptoKey("CipherKey", "Cipher", "Key", isKey2, algorithm);
-var CipherKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("CipherKeyFromBytes", CipherKey(algorithm), (bytes2) => key2(algorithm, bytes2), options?.allowEncode === true ? toBytes3 : undefined);
-var CipherKeyFromFormat = (format9, algorithm, options) => cryptoKeyFromFormat("CipherKeyFromFormat", CipherKey(algorithm), format9, (data) => decodeSecret(format9, algorithm, data), options?.allowEncode === true);
+var CipherKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("CipherKeyFromBytes", CipherKey(algorithm), (bytes2) => key2(algorithm, bytes2), options?.allowEncode === true ? toBytes4 : undefined);
+var CipherKeyFromFormat = (format10, algorithm, options) => cryptoKeyFromFormat("CipherKeyFromFormat", CipherKey(algorithm), format10, (data) => decodeSecret(format10, algorithm, data), options?.allowEncode === true);
 var SignaturePublicKey = (algorithm) => declareCryptoKey("SignaturePublicKey", "Signature", "PublicKey", isPublicKey3, algorithm);
-var SignaturePublicKeyFromBytes = (algorithm) => cryptoKeyFromBytes("SignaturePublicKeyFromBytes", SignaturePublicKey(algorithm), (bytes2) => publicKey2(algorithm, bytes2), toBytes8);
-var SignaturePublicKeyFromFormat = (format9, algorithm) => cryptoKeyFromFormat("SignaturePublicKeyFromFormat", SignaturePublicKey(algorithm), format9, (data) => decodePublic(format9, algorithm, data), true);
+var SignaturePublicKeyFromBytes = (algorithm) => cryptoKeyFromBytes("SignaturePublicKeyFromBytes", SignaturePublicKey(algorithm), (bytes2) => publicKey2(algorithm, bytes2), toBytes10);
+var SignaturePublicKeyFromFormat = (format10, algorithm) => cryptoKeyFromFormat("SignaturePublicKeyFromFormat", SignaturePublicKey(algorithm), format10, (data) => decodePublic(format10, algorithm, data), true);
 var SignaturePrivateKey = (algorithm) => declareCryptoKey("SignaturePrivateKey", "Signature", "PrivateKey", isPrivateKey3, algorithm);
-var SignaturePrivateKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("SignaturePrivateKeyFromBytes", SignaturePrivateKey(algorithm), (bytes2) => privateKey2(algorithm, bytes2), options?.allowEncode === true ? toBytes8 : undefined);
-var SignaturePrivateKeyFromFormat = (format9, algorithm, options) => cryptoKeyFromFormat("SignaturePrivateKeyFromFormat", SignaturePrivateKey(algorithm), format9, (data) => decodePrivate(format9, algorithm, data), options?.allowEncode === true);
+var SignaturePrivateKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("SignaturePrivateKeyFromBytes", SignaturePrivateKey(algorithm), (bytes2) => privateKey2(algorithm, bytes2), options?.allowEncode === true ? toBytes10 : undefined);
+var SignaturePrivateKeyFromFormat = (format10, algorithm, options) => cryptoKeyFromFormat("SignaturePrivateKeyFromFormat", SignaturePrivateKey(algorithm), format10, (data) => decodePrivate(format10, algorithm, data), options?.allowEncode === true);
 var KeyAgreementPublicKey = (algorithm) => declareCryptoKey("KeyAgreementPublicKey", "KeyAgreement", "PublicKey", isPublicKey, algorithm);
-var KeyAgreementPublicKeyFromBytes = (algorithm) => cryptoKeyFromBytes("KeyAgreementPublicKeyFromBytes", KeyAgreementPublicKey(algorithm), (bytes2) => publicKey(algorithm, bytes2), toBytes5);
-var KeyAgreementPublicKeyFromFormat = (format9, algorithm) => cryptoKeyFromFormat("KeyAgreementPublicKeyFromFormat", KeyAgreementPublicKey(algorithm), format9, (data) => decodePublic(format9, algorithm, data), true);
+var KeyAgreementPublicKeyFromBytes = (algorithm) => cryptoKeyFromBytes("KeyAgreementPublicKeyFromBytes", KeyAgreementPublicKey(algorithm), (bytes2) => publicKey(algorithm, bytes2), toBytes6);
+var KeyAgreementPublicKeyFromFormat = (format10, algorithm) => cryptoKeyFromFormat("KeyAgreementPublicKeyFromFormat", KeyAgreementPublicKey(algorithm), format10, (data) => decodePublic(format10, algorithm, data), true);
 var KeyAgreementPrivateKey = (algorithm) => declareCryptoKey("KeyAgreementPrivateKey", "KeyAgreement", "PrivateKey", isPrivateKey, algorithm);
-var KeyAgreementPrivateKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("KeyAgreementPrivateKeyFromBytes", KeyAgreementPrivateKey(algorithm), (bytes2) => privateKey(algorithm, bytes2), options?.allowEncode === true ? toBytes5 : undefined);
-var KeyAgreementPrivateKeyFromFormat = (format9, algorithm, options) => cryptoKeyFromFormat("KeyAgreementPrivateKeyFromFormat", KeyAgreementPrivateKey(algorithm), format9, (data) => decodePrivate(format9, algorithm, data), options?.allowEncode === true);
+var KeyAgreementPrivateKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("KeyAgreementPrivateKeyFromBytes", KeyAgreementPrivateKey(algorithm), (bytes2) => privateKey(algorithm, bytes2), options?.allowEncode === true ? toBytes6 : undefined);
+var KeyAgreementPrivateKeyFromFormat = (format10, algorithm, options) => cryptoKeyFromFormat("KeyAgreementPrivateKeyFromFormat", KeyAgreementPrivateKey(algorithm), format10, (data) => decodePrivate(format10, algorithm, data), options?.allowEncode === true);
 var KeyWrapKey = (algorithm) => declareCryptoKey("KeyWrapKey", "KeyWrap", "Key", isKey4, algorithm);
-var KeyWrapKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("KeyWrapKeyFromBytes", KeyWrapKey(algorithm), (bytes2) => key4(algorithm, bytes2), options?.allowEncode === true ? toBytes7 : undefined);
-var KeyWrapKeyFromFormat = (format9, algorithm, options) => cryptoKeyFromFormat("KeyWrapKeyFromFormat", KeyWrapKey(algorithm), format9, (data) => decodeSecret(format9, algorithm, data), options?.allowEncode === true);
+var KeyWrapKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("KeyWrapKeyFromBytes", KeyWrapKey(algorithm), (bytes2) => key4(algorithm, bytes2), options?.allowEncode === true ? toBytes9 : undefined);
+var KeyWrapKeyFromFormat = (format10, algorithm, options) => cryptoKeyFromFormat("KeyWrapKeyFromFormat", KeyWrapKey(algorithm), format10, (data) => decodeSecret(format10, algorithm, data), options?.allowEncode === true);
 var KeyWrapPublicKey = (algorithm) => declareCryptoKey("KeyWrapPublicKey", "KeyWrap", "PublicKey", isPublicKey2, algorithm);
-var KeyWrapPublicKeyFromFormat = (format9, algorithm) => cryptoKeyFromFormat("KeyWrapPublicKeyFromFormat", KeyWrapPublicKey(algorithm), format9, (data) => decodePublic(format9, algorithm, data), true);
+var KeyWrapPublicKeyFromFormat = (format10, algorithm) => cryptoKeyFromFormat("KeyWrapPublicKeyFromFormat", KeyWrapPublicKey(algorithm), format10, (data) => decodePublic(format10, algorithm, data), true);
 var KeyWrapPrivateKey = (algorithm) => declareCryptoKey("KeyWrapPrivateKey", "KeyWrap", "PrivateKey", isPrivateKey2, algorithm);
-var KeyWrapPrivateKeyFromFormat = (format9, algorithm, options) => cryptoKeyFromFormat("KeyWrapPrivateKeyFromFormat", KeyWrapPrivateKey(algorithm), format9, (data) => decodePrivate(format9, algorithm, data), options?.allowEncode === true);
+var KeyWrapPrivateKeyFromFormat = (format10, algorithm, options) => cryptoKeyFromFormat("KeyWrapPrivateKeyFromFormat", KeyWrapPrivateKey(algorithm), format10, (data) => decodePrivate(format10, algorithm, data), options?.allowEncode === true);
 function Exit(value3, error, defect) {
   const schema2 = declareConstructor()([value3, error, defect], ([value4, error2, defect2]) => {
     const cause = Cause(error2, defect2);
@@ -108139,13 +108425,6 @@ function Exit(value3, error, defect) {
       id: "effect/schema/Exit",
       payload: null
     },
-    toCode: ({
-      typeParameters
-    }) => ({
-      runtime: `Schema.Exit(${typeParameters[0].runtime}, ${typeParameters[1].runtime}, ${typeParameters[2].runtime})`,
-      Type: `Exit.Exit<${typeParameters[0].Type}, ${typeParameters[1].Type}, ${typeParameters[2].Type}>`,
-      importDeclarations: [`import * as Exit from "effect/Exit"`]
-    }),
     expected: "Exit",
     toCodec: ([value4, error2, defect2]) => link()(Union2([Struct({
       _tag: Literal2("Success"),
@@ -108164,7 +108443,7 @@ function Exit(value3, error, defect) {
       }
     }))
   });
-  return make24(schema2.ast, {
+  return make25(schema2.ast, {
     value: value3,
     error,
     defect
@@ -108289,13 +108568,6 @@ function Graph(type, node, edge) {
       id: "effect/schema/Graph",
       payload: type
     },
-    toCode: ({
-      typeParameters
-    }) => ({
-      runtime: `Schema.Graph(${format(type)}, ${typeParameters[0].runtime}, ${typeParameters[1].runtime})`,
-      Type: `Graph.Graph<${typeParameters[0].Type}, ${typeParameters[1].Type}, ${format(type)}>`,
-      importDeclarations: [`import * as Graph from "effect/Graph"`]
-    }),
     expected: `an immutable ${type} Graph`,
     toCodec: ([node2, edge2]) => link()(graphEncodedSchema(type, node2, edge2), transformEffect2({
       decode: graphDecode,
@@ -108306,7 +108578,7 @@ function Graph(type, node, edge) {
     }) => graphToArbitrary(type, node2, edge2),
     toEquivalence: ([node2, edge2]) => graphToEquivalence(node2, edge2)
   });
-  return make24(schema2.ast, {
+  return make25(schema2.ast, {
     type,
     node,
     edge
@@ -108314,7 +108586,7 @@ function Graph(type, node, edge) {
 }
 function hashMapLink(entries3) {
   return link()(entries3, transform3({
-    decode: fromIterable4,
+    decode: fromIterable3,
     encode: toEntries
   }));
 }
@@ -108324,7 +108596,7 @@ function HashMap(key5, value3) {
     return (input, ast, options) => {
       if (isHashMap2(input)) {
         return mapBothEager2(decodeUnknownEffect(entries3)(toEntries(input), options), {
-          onSuccess: fromIterable4,
+          onSuccess: fromIterable3,
           onFailure: (issue) => makeCompositeAtKey(ast, "entries", issue, input, options)
         });
       }
@@ -108335,13 +108607,6 @@ function HashMap(key5, value3) {
       id: "effect/schema/HashMap",
       payload: null
     },
-    toCode: ({
-      typeParameters
-    }) => ({
-      runtime: `Schema.HashMap(${typeParameters[0].runtime}, ${typeParameters[1].runtime})`,
-      Type: `HashMap.HashMap<${typeParameters[0].Type}, ${typeParameters[1].Type}>`,
-      importDeclarations: [`import * as HashMap from "effect/HashMap"`]
-    }),
     expected: "HashMap",
     toCodec: ([key6, value4]) => hashMapLink(ArraySchema(Tuple2([key6, value4]))),
     toCodecArbitrary: ({
@@ -108350,14 +108615,14 @@ function HashMap(key5, value3) {
     }) => hashMapLink(withArrayLengthConstraints(ArraySchema(Tuple2([key6, value4])).check(isUniqueKey()), constraint?.minSize, constraint?.maxSize)),
     toEquivalence: ([key6, value4]) => makeCompareMap(key6, value4)
   });
-  return make24(schema2.ast, {
+  return make25(schema2.ast, {
     key: key5,
     value: value3
   });
 }
 function hashSetLink(values2) {
   return link()(values2, transform3({
-    decode: fromIterable6,
+    decode: fromIterable5,
     encode: fromIterable
   }));
 }
@@ -108367,7 +108632,7 @@ function HashSet(value3) {
     return (input, ast, options) => {
       if (isHashSet2(input)) {
         return mapBothEager2(decodeUnknownEffect(values2)(fromIterable(input), options), {
-          onSuccess: fromIterable6,
+          onSuccess: fromIterable5,
           onFailure: (issue) => makeCompositeAtKey(ast, "values", issue, input, options)
         });
       }
@@ -108378,12 +108643,6 @@ function HashSet(value3) {
       id: "effect/schema/HashSet",
       payload: null
     },
-    toCode: ({
-      typeParameters
-    }) => ({
-      runtime: `Schema.HashSet(${typeParameters[0].runtime})`,
-      Type: `HashSet.HashSet<${typeParameters[0].Type}>`
-    }),
     expected: "HashSet",
     toCodec: ([value4]) => hashSetLink(ArraySchema(value4)),
     toCodecArbitrary: ({
@@ -108392,7 +108651,7 @@ function HashSet(value3) {
     }) => hashSetLink(withArrayLengthConstraints(ArraySchema(value4).check(isUnique()), constraint?.minSize, constraint?.maxSize)),
     toEquivalence: ([value4]) => makeCompareSet(value4)
   });
-  return make24(schema2.ast, {
+  return make25(schema2.ast, {
     value: value3
   });
 }
@@ -108413,13 +108672,6 @@ function Option(value3) {
       id: "effect/schema/Option",
       payload: null
     },
-    toCode: ({
-      typeParameters
-    }) => ({
-      runtime: `Schema.Option(${typeParameters[0].runtime})`,
-      Type: `Option.Option<${typeParameters[0].Type}>`,
-      importDeclarations: [`import * as Option from "effect/Option"`]
-    }),
     expected: "Option",
     toCodec: ([value4]) => link()(Union2([Struct({
       _tag: Literal2("Some"),
@@ -108436,7 +108688,7 @@ function Option(value3) {
       }
     }))
   });
-  return make24(schema2.ast, {
+  return make25(schema2.ast, {
     value: value3
   });
 }
@@ -108454,11 +108706,6 @@ var Cookie = /* @__PURE__ */ declare(isCookie, {
     id: "effect/http/Cookie",
     payload: null
   },
-  toCode: () => ({
-    runtime: "Schema.Cookie",
-    Type: "Cookies.Cookie",
-    importDeclarations: [`import * as Cookies from "effect/http/Cookies"`]
-  }),
   expected: "Cookie"
 });
 var Cookies = /* @__PURE__ */ declare(isCookies, {
@@ -108466,11 +108713,6 @@ var Cookies = /* @__PURE__ */ declare(isCookies, {
     id: "effect/http/Cookies",
     payload: null
   },
-  toCode: () => ({
-    runtime: "Schema.Cookies",
-    Type: "Cookies.Cookies",
-    importDeclarations: [`import * as Cookies from "effect/http/Cookies"`]
-  }),
   expected: "Cookies",
   toCodecJson: () => link()(ArraySchema(String6), transform3({
     decode: fromSetCookie,
@@ -108483,18 +108725,13 @@ var Cookies = /* @__PURE__ */ declare(isCookies, {
 });
 var RecordFromCookies = /* @__PURE__ */ Cookies.pipe(/* @__PURE__ */ decodeTo2(/* @__PURE__ */ Record(String6, String6), /* @__PURE__ */ transform3({
   decode: toRecord,
-  encode: (self2) => fromIterable7(globalThis.Object.entries(self2).map(([name, value3]) => makeCookieUnsafe(name, value3)))
+  encode: (self2) => fromIterable6(globalThis.Object.entries(self2).map(([name, value3]) => makeCookieUnsafe(name, value3)))
 })));
 var Headers = /* @__PURE__ */ declare(isHeaders, {
   representation: {
     id: "effect/http/Headers",
     payload: null
   },
-  toCode: () => ({
-    runtime: "Schema.Headers",
-    Type: "Headers.Headers",
-    importDeclarations: [`import * as Headers from "effect/http/Headers"`]
-  }),
   expected: "Headers",
   toEquivalence: () => Equivalence5,
   toCodec: () => link()(Record(String6, String6), transform3({
@@ -108525,16 +108762,21 @@ var retryAfterFromString = /* @__PURE__ */ transformEffect2({
 var RetryAfterFromString = /* @__PURE__ */ String6.annotate({
   expected: "a Retry-After header value"
 }).pipe(/* @__PURE__ */ decodeTo2(RetryAfter, retryAfterFromString));
+var LinkHeaderFromString = /* @__PURE__ */ String6.annotate({
+  expected: "a Link header value"
+}).pipe(/* @__PURE__ */ decodeTo2(/* @__PURE__ */ ArraySchema(/* @__PURE__ */ Struct({
+  target: String6,
+  rel: /* @__PURE__ */ ArraySchema(String6),
+  params: /* @__PURE__ */ Record(String6, String6)
+})), /* @__PURE__ */ transform3({
+  decode: parseLink,
+  encode: formatLink
+})));
 var UrlParams = /* @__PURE__ */ declare(isUrlParams, {
   representation: {
     id: "effect/http/UrlParams",
     payload: null
   },
-  toCode: () => ({
-    runtime: "Schema.UrlParams",
-    Type: "UrlParams.UrlParams",
-    importDeclarations: [`import * as UrlParams from "effect/http/UrlParams"`]
-  }),
   expected: "UrlParams",
   toEquivalence: () => Equivalence6,
   toCodec: () => link()(ArraySchema(Tuple2([String6, String6])), transform3({
@@ -108597,13 +108839,6 @@ function Redacted(value3, options) {
       id: "effect/schema/Redacted",
       payload: normalizedOptions ?? null
     },
-    toCode: ({
-      typeParameters
-    }) => ({
-      runtime: normalizedOptions !== undefined ? `Schema.Redacted(${typeParameters[0].runtime}, ${format(normalizedOptions)})` : `Schema.Redacted(${typeParameters[0].runtime})`,
-      Type: `Redacted.Redacted<${typeParameters[0].Type}>`,
-      importDeclarations: [`import * as Redacted from "effect/Redacted"`]
-    }),
     expected: "Redacted",
     toCodecJson: ([value4]) => link()(value4, {
       decode: transform2((e) => make14(e, {
@@ -108613,7 +108848,7 @@ function Redacted(value3, options) {
     }),
     toEquivalence: ([value4]) => makeEquivalence5(value4)
   });
-  return make24(schema2.ast, {
+  return make25(schema2.ast, {
     value: value3
   });
 }
@@ -108650,13 +108885,6 @@ function Result(success, failure) {
       id: "effect/schema/Result",
       payload: null
     },
-    toCode: ({
-      typeParameters
-    }) => ({
-      runtime: `Schema.Result(${typeParameters[0].runtime}, ${typeParameters[1].runtime})`,
-      Type: `Result.Result<${typeParameters[0].Type}, ${typeParameters[1].Type}>`,
-      importDeclarations: [`import * as Result from "effect/Result"`]
-    }),
     expected: "Result",
     toCodec: ([success2, failure2]) => link()(Union2([Struct({
       _tag: Literal2("Success"),
@@ -108675,16 +108903,16 @@ function Result(success, failure) {
       }
     }))
   });
-  return make24(schema2.ast, {
+  return make25(schema2.ast, {
     success,
     failure
   });
 }
-var semVerStringTransformation = (parse3, format9) => transformEffect2({
+var semVerStringTransformation = (parse3, format10) => transformEffect2({
   decode: (input, options) => mapErrorEager2(fromResult2(parse3(input)), (error) => new InvalidValue({
     message: error.message
   }, input, options)),
-  encode: (value3) => succeed7(format9(value3))
+  encode: (value3) => succeed7(format10(value3))
 });
 var SemVerCoreArbitrary = /* @__PURE__ */ Struct({
   major: Natural,
@@ -108692,7 +108920,7 @@ var SemVerCoreArbitrary = /* @__PURE__ */ Struct({
   patch: Natural,
   prerelease: /* @__PURE__ */ ArraySchema(/* @__PURE__ */ Union2([Natural, /* @__PURE__ */ String6.check(/* @__PURE__ */ isPattern2(/^[0-9]*[A-Za-z-][0-9A-Za-z-]*$/))]))
 });
-var semVerFromString = /* @__PURE__ */ semVerStringTransformation(parse, format7);
+var semVerFromString = /* @__PURE__ */ semVerStringTransformation(parse, format8);
 var SemVerString = /* @__PURE__ */ String6.annotate({
   expected: "a string that will be decoded as a SemVer"
 });
@@ -108701,21 +108929,16 @@ var SemVer = /* @__PURE__ */ declare(isSemVer, {
     id: "effect/schema/SemVer",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.SemVer`,
-    Type: `SemVer.SemVer`,
-    importDeclarations: [`import * as SemVer from "effect/SemVer"`]
-  }),
   expected: "SemVer",
   toCodecArbitrary: () => linkDecoding()(Struct({
     ...SemVerCoreArbitrary.fields,
     build: ArraySchema(String6.check(isPattern2(/^[0-9A-Za-z-]+$/)))
-  }), transform2(make23)),
+  }), transform2(make24)),
   toCodecJson: () => link()(SemVerString, semVerFromString),
-  toFormatter: () => format7
+  toFormatter: () => format8
 });
 var SemVerFromString = /* @__PURE__ */ SemVerString.pipe(/* @__PURE__ */ decodeTo2(SemVer, semVerFromString));
-var semVerRangeFromString = /* @__PURE__ */ semVerStringTransformation(parse2, format8);
+var semVerRangeFromString = /* @__PURE__ */ semVerStringTransformation(parse2, format9);
 var SemVerRangeString = /* @__PURE__ */ String6.annotate({
   expected: "a string that will be decoded as a SemVer range"
 });
@@ -108724,11 +108947,6 @@ var SemVerRange = /* @__PURE__ */ declare(isSemVerRange, {
     id: "effect/schema/SemVerRange",
     payload: null
   },
-  toCode: () => ({
-    runtime: `Schema.SemVerRange`,
-    Type: `SemVerRange.SemVerRange`,
-    importDeclarations: [`import * as SemVerRange from "effect/SemVerRange"`]
-  }),
   expected: "SemVerRange",
   toCodecArbitrary: () => linkDecoding()(ArraySchema(ArraySchema(Struct({
     operator: Literals(["", "=", "<", "<=", ">", ">=", "~", "^"]),
@@ -108736,9 +108954,9 @@ var SemVerRange = /* @__PURE__ */ declare(isSemVerRange, {
   })).check(isMinLength(1))), transform2((sets) => parseUnsafe(sets.map((set5) => set5.map(({
     operator,
     version
-  }) => `${operator}${format7(make23(version))}`).join(" ")).join(" || ")))),
+  }) => `${operator}${format8(make24(version))}`).join(" ")).join(" || ")))),
   toCodecJson: () => link()(SemVerRangeString, semVerRangeFromString),
-  toFormatter: () => format8
+  toFormatter: () => format9
 });
 var SemVerRangeFromString = /* @__PURE__ */ SemVerRangeString.pipe(/* @__PURE__ */ decodeTo2(SemVerRange, semVerRangeFromString));
 var immerable = /* @__PURE__ */ globalThis.Symbol.for("immer-draftable");
@@ -108760,7 +108978,7 @@ function makeClass(Inherited, identifier2, struct3, annotations, proto) {
         }
       });
     }
-    static [TypeId31] = TypeId31;
+    static [TypeId32] = TypeId32;
     get [ClassTypeId]() {
       return ClassTypeId;
     }
@@ -108839,7 +109057,7 @@ function getClassSchemaFactory(from, identifier2, annotations) {
     const ClassTypeId = getClassTypeId(identifier2);
     const isClassValue = (input) => input instanceof self2 || hasProperty(input, ClassTypeId);
     const transformation = getClassTransformation(self2);
-    const to = make24(new Declaration([from.ast], () => (input, ast, options) => {
+    const to = make25(new Declaration([from.ast], () => (input, ast, options) => {
       return isClassValue(input) ? succeed7(input) : fail7(new InvalidType(ast, input, options));
     }, {
       identifier: identifier2,
@@ -108940,7 +109158,7 @@ function toIsoFocus2(schema2) {
 }
 function overrideToCodecIso(to, transformation) {
   return (schema2) => {
-    return make24(annotate(schema2.ast, {
+    return make25(annotate(schema2.ast, {
       toCodecIso: () => new Link(to.ast, makeTransformation(transformation))
     }), {
       schema: schema2
@@ -108955,12 +109173,7 @@ function Tree(node) {
   const Tree2 = Union2([node, ArraySchema(Tree$ref), Record(String6, Tree$ref)]);
   return Tree2;
 }
-var Json2 = /* @__PURE__ */ make24(/* @__PURE__ */ annotate(Json, {
-  toCode: () => ({
-    runtime: "Schema.Json",
-    Type: "Schema.Json"
-  })
-}));
+var Json2 = /* @__PURE__ */ make25(Json);
 var JsonObject = /* @__PURE__ */ Record(String6, Json2);
 var JsonError = /* @__PURE__ */ Struct({
   message: String6,
@@ -108968,12 +109181,7 @@ var JsonError = /* @__PURE__ */ Struct({
   stack: /* @__PURE__ */ optionalKey2(String6),
   cause: /* @__PURE__ */ optionalKey2(Json2)
 });
-var MutableJson2 = /* @__PURE__ */ make24(/* @__PURE__ */ annotate(MutableJson, {
-  toCode: () => ({
-    runtime: "Schema.MutableJson",
-    Type: "Schema.MutableJson"
-  })
-}));
+var MutableJson2 = /* @__PURE__ */ make25(MutableJson);
 function resolveAnnotations(schema2) {
   return resolve7(schema2.ast);
 }
@@ -109137,7 +109345,7 @@ var AssistantCitation = Struct({
   environmentId: EnvironmentId.check(isMaxLength(ASSISTANT_CITATION_MAX_ID_LENGTH)),
   threadId: ThreadId.check(isMaxLength(ASSISTANT_CITATION_MAX_ID_LENGTH)),
   messageId: MessageId.check(isMaxLength(ASSISTANT_CITATION_MAX_ID_LENGTH)),
-  text: String6.check(isNonEmpty(), isMaxLength(ASSISTANT_CITATION_MAX_TEXT_LENGTH)),
+  text: String6.check(isNonEmpty2(), isMaxLength(ASSISTANT_CITATION_MAX_TEXT_LENGTH)),
   comment: optional2(String6.check(isMaxLength(ASSISTANT_CITATION_MAX_COMMENT_LENGTH))),
   start: NonNegativeInt.check(isLessThanOrEqualTo5(Number.MAX_SAFE_INTEGER)),
   end: NonNegativeInt.check(isLessThanOrEqualTo5(Number.MAX_SAFE_INTEGER)),
@@ -110078,13 +110286,13 @@ var getCurrent = getCurrentFiber;
 var runIn = fiberRunIn;
 
 // node_modules/effect/dist/Latch.js
-var makeUnsafe7 = makeLatchUnsafe;
-var make25 = makeLatch;
+var makeUnsafe8 = makeLatchUnsafe;
+var make26 = makeLatch;
 
 // node_modules/effect/dist/MutableRef.js
-var TypeId32 = "~effect/MutableRef";
+var TypeId33 = "~effect/MutableRef";
 var MutableRefProto = {
-  [TypeId32]: TypeId32,
+  [TypeId33]: TypeId33,
   ...PipeInspectableProto,
   toJSON() {
     return {
@@ -110093,7 +110301,7 @@ var MutableRefProto = {
     };
   }
 };
-var make26 = (value3) => {
+var make27 = (value3) => {
   const ref = Object.create(MutableRefProto);
   ref.current = value3;
   return ref;
@@ -110105,7 +110313,7 @@ var set5 = /* @__PURE__ */ dual(2, (self2, value3) => {
 
 // node_modules/effect/dist/MutableList.js
 var Empty = /* @__PURE__ */ Symbol.for("effect/MutableList/Empty");
-var make27 = () => ({
+var make28 = () => ({
   head: undefined,
   tail: undefined,
   length: 0
@@ -110205,6 +110413,32 @@ var takeN = (self2, n) => {
   clear(self2);
   return array2;
 };
+var takeNVoid = (self2, n) => {
+  n = normalize(n);
+  if (n <= 0 || !self2.head)
+    return;
+  n = Math.min(n, self2.length);
+  if (n === self2.length && self2.head?.offset === 0 && !self2.head.next) {
+    clear(self2);
+    return;
+  }
+  let count = 0;
+  let chunk = self2.head;
+  while (chunk) {
+    const size6 = chunk.array.length - chunk.offset;
+    if (count + size6 > n) {
+      chunk.offset += n - count;
+      self2.head = chunk;
+      self2.length -= n;
+      compactHead(self2);
+      return;
+    }
+    count += size6;
+    chunk = chunk.next;
+  }
+  clear(self2);
+  return;
+};
 var takeAll = (self2) => takeN(self2, self2.length);
 var take = (self2) => {
   if (!self2.head)
@@ -110249,17 +110483,17 @@ var filter6 = (self2, f) => {
   };
   self2.length = array2.length;
 };
-var remove7 = (self2, value3) => filter6(self2, (v) => v !== value3);
+var remove6 = (self2, value3) => filter6(self2, (v) => v !== value3);
 
 // node_modules/effect/dist/PubSub.js
-var TypeId33 = "~effect/PubSub";
+var TypeId34 = "~effect/PubSub";
 var SubscriptionTypeId = "~effect/PubSub/Subscription";
-var make28 = (options) => sync2(() => makePubSubUnsafe(options.atomicPubSub(), new Map, makeUnsafe3(), makeUnsafe7(false), make26(false), options.strategy(), make26(none2())));
-var sliding = (capacity) => make28({
+var make29 = (options) => sync2(() => makePubSubUnsafe(options.atomicPubSub(), new Map, makeUnsafe3(), makeUnsafe8(false), make27(false), options.strategy(), make27(none2())));
+var sliding = (capacity) => make29({
   atomicPubSub: () => makeAtomicBounded(capacity),
   strategy: () => new SlidingStrategy
 });
-var unbounded = (options) => make28({
+var unbounded = (options) => make29({
   atomicPubSub: () => makeAtomicUnbounded(options),
   strategy: () => new DroppingStrategy
 });
@@ -110360,7 +110594,7 @@ var pollForItem = (self2) => callback2((resume) => {
   if (deferred.effect)
     return resume(deferred.effect);
   deferred.resumes = [resume];
-  return sync2(() => remove7(self2.pollers, deferred));
+  return sync2(() => remove6(self2.pollers, deferred));
 });
 var AbsentValue = /* @__PURE__ */ Symbol.for("effect/PubSub/AbsentValue");
 var addSubscribers = (subscribers, subscription, pollers) => {
@@ -110380,7 +110614,7 @@ var removeSubscribers = (subscribers, subscription, pollers) => {
     subscribers.delete(subscription);
   }
 };
-var makeSubscriptionUnsafe = (pubsub, subscribers, strategy, ended) => new SubscriptionImpl(pubsub, subscribers, pubsub.subscribe(), make27(), makeUnsafe7(false), make26(false), strategy, pubsub.replayWindow(), ended);
+var makeSubscriptionUnsafe = (pubsub, subscribers, strategy, ended) => new SubscriptionImpl(pubsub, subscribers, pubsub.subscribe(), make28(), makeUnsafe8(false), make27(false), strategy, pubsub.replayWindow(), ended);
 
 class BoundedPubSubArb {
   array;
@@ -111053,7 +111287,7 @@ class SubscriptionImpl {
 }
 
 class PubSubImpl {
-  [TypeId33] = {
+  [TypeId34] = {
     _A: identity
   };
   pubsub;
@@ -111295,7 +111529,7 @@ var emptyReplayWindow = {
 };
 
 // node_modules/effect/dist/Queue.js
-var TypeId34 = "~effect/Queue";
+var TypeId35 = "~effect/Queue";
 var EnqueueTypeId = "~effect/Queue/Enqueue";
 var DequeueTypeId = "~effect/Queue/Dequeue";
 var variance = {
@@ -111303,7 +111537,7 @@ var variance = {
   _E: identity
 };
 var QueueProto = {
-  [TypeId34]: variance,
+  [TypeId35]: variance,
   [EnqueueTypeId]: variance,
   [DequeueTypeId]: variance,
   ...PipeInspectableProto,
@@ -111315,12 +111549,12 @@ var QueueProto = {
     };
   }
 };
-var make29 = (options) => withFiber((fiber2) => {
+var make30 = (options) => withFiber((fiber2) => {
   const self2 = Object.create(QueueProto);
   self2.dispatcher = fiber2.currentDispatcher;
   self2.capacity = options?.capacity ?? Number.POSITIVE_INFINITY;
   self2.strategy = options?.strategy ?? "suspend";
-  self2.messages = make27();
+  self2.messages = make28();
   self2.scheduleRunning = false;
   self2.state = {
     _tag: "Open",
@@ -111330,30 +111564,35 @@ var make29 = (options) => withFiber((fiber2) => {
   };
   return succeed3(self2);
 });
-var bounded = (capacity) => make29({
+var bounded = (capacity) => make30({
   capacity
 });
-var sliding2 = (capacity) => make29({
+var sliding2 = (capacity) => make30({
   capacity,
   strategy: "sliding"
 });
-var dropping = (capacity) => make29({
+var dropping = (capacity) => make30({
   capacity,
   strategy: "dropping"
 });
-var unbounded2 = () => make29();
+var unbounded2 = () => make30();
 var offer = /* @__PURE__ */ dual(2, (self2, message) => suspend(() => offerUnsafe(self2, message) ? exitTrue : self2.state._tag === "Open" && self2.strategy === "suspend" ? offerOrWait(self2, message) : exitFalse));
 var offerUnsafe = (self2, message) => {
   if (self2.state._tag !== "Open") {
     return false;
   } else if (self2.messages.length >= self2.capacity) {
-    if (self2.strategy === "sliding") {
-      take(self2.messages);
+    if (self2.capacity <= 0 && self2.state.takers.size > (self2.strategy === "sliding" ? 0 : self2.messages.length)) {
       append2(self2.messages, message);
-      return true;
-    } else if (self2.capacity <= 0 && self2.state.takers.size > 0) {
-      append2(self2.messages, message);
+      if (self2.strategy === "sliding") {
+        takeNVoid(self2.messages, self2.messages.length - self2.state.takers.size);
+      }
       releaseTakers(self2);
+      return true;
+    } else if (self2.strategy === "sliding") {
+      if (self2.capacity > 0) {
+        take(self2.messages);
+        append2(self2.messages, message);
+      }
       return true;
     }
     return false;
@@ -111380,13 +111619,14 @@ var offerAllUnsafe = (self2, messages) => {
   } else if (self2.capacity === Number.POSITIVE_INFINITY || self2.strategy === "sliding") {
     appendAll3(self2.messages, messages);
     if (self2.strategy === "sliding") {
-      takeN(self2.messages, self2.messages.length - self2.capacity);
+      const capacity = self2.capacity <= 0 ? self2.state.takers.size : self2.capacity;
+      takeNVoid(self2.messages, self2.messages.length - capacity);
     }
     scheduleReleaseTaker(self2);
     return [];
   }
-  const free = self2.capacity <= 0 ? self2.state.takers.size : self2.capacity - self2.messages.length;
-  if (free === 0) {
+  const free = (self2.capacity <= 0 ? self2.state.takers.size : self2.capacity) - self2.messages.length;
+  if (free <= 0) {
     return fromIterable(messages);
   }
   const remaining = [];
@@ -111570,7 +111810,7 @@ var releaseCapacity = (self2) => {
     return isDoneCause(self2.state.exit.cause);
   } else if (self2.state.offers.size === 0) {
     if (self2.state._tag === "Closing" && self2.messages.length === 0) {
-      finalize(self2, self2.state.exit);
+      finalize(self2, self2.state.exit, true);
       return isDoneCause(self2.state.exit.cause);
     }
     return false;
@@ -111600,7 +111840,7 @@ var releaseCapacity = (self2) => {
   }
   return false;
 };
-var finalize = (self2, exit3) => {
+var finalize = (self2, exit3, deferNotify = false) => {
   if (self2.state._tag === "Done") {
     return;
   }
@@ -111609,19 +111849,29 @@ var finalize = (self2, exit3) => {
     _tag: "Done",
     exit: exit3
   };
-  for (const taker of openState.takers) {
-    taker.resume(exit3);
-  }
-  openState.takers.clear();
-  for (const awaiter of openState.awaiters) {
-    awaiter(exit3);
-  }
-  openState.awaiters.clear();
+  if (openState.takers.size === 0 && openState.awaiters.size === 0)
+    return;
+  const notify = () => {
+    for (const taker of openState.takers) {
+      taker.resume(exit3);
+    }
+    openState.takers.clear();
+    for (const awaiter of openState.awaiters) {
+      awaiter(exit3);
+    }
+    openState.awaiters.clear();
+  };
+  if (deferNotify)
+    self2.dispatcher.scheduleTask(notify, 0);
+  else
+    notify();
 };
 
 // node_modules/effect/dist/Semaphore.js
-var makeUnsafe8 = (permits) => new SemaphoreImpl(permits);
+var makeUnsafe9 = (permits) => new SemaphoreImpl(permits);
 var firstAvailableWaiter = (self2) => {
+  if (self2.free < self2.waiterPermitsLowerBound)
+    return;
   for (const waiter of self2.waiters) {
     if (waiter.permits <= self2.free)
       return waiter;
@@ -111636,13 +111886,18 @@ var takePermits = (self2, n, onAcquire, restore = identity) => withFiber((fiber2
     permits: n,
     resume: undefined
   };
-  const remove8 = () => {
-    if (self2.waiters.delete(waiter))
+  const remove7 = () => {
+    if (self2.waiters.delete(waiter)) {
+      if (self2.waiters.size === 0)
+        self2.waiterPermitsLowerBound = Infinity;
       self2.releaseUnsafe(fiber2, 0);
+    }
     return;
   };
   self2.waiters.add(waiter);
-  onExitUnsafe(fiber2, remove8);
+  if (n < self2.waiterPermitsLowerBound)
+    self2.waiterPermitsLowerBound = n;
+  onExitUnsafe(fiber2, remove7);
   const wait = restore(callback((resume) => {
     if (firstAvailableWaiter(self2) === waiter) {
       resume(void_);
@@ -111654,7 +111909,7 @@ var takePermits = (self2, n, onAcquire, restore = identity) => withFiber((fiber2
     if (firstAvailableWaiter(self2) !== waiter)
       return loop;
     self2.taken += n;
-    remove8();
+    remove7();
     return onAcquire();
   });
   return loop;
@@ -111662,6 +111917,7 @@ var takePermits = (self2, n, onAcquire, restore = identity) => withFiber((fiber2
 
 class SemaphoreImpl {
   waiters = /* @__PURE__ */ new Set;
+  waiterPermitsLowerBound = Infinity;
   taken = 0;
   permits;
   constructor(permits) {
@@ -111689,10 +111945,18 @@ class SemaphoreImpl {
     if (this.waiters.size > 0) {
       fiber2.currentDispatcher.scheduleTask(() => {
         let remaining = this.free;
-        for (const waiter of Array.from(this.waiters)) {
-          if (!this.waiters.has(waiter) || waiter.permits > remaining)
+        const woken = [];
+        for (const waiter of this.waiters) {
+          if (remaining < this.waiterPermitsLowerBound)
+            break;
+          if (waiter.permits > remaining)
             continue;
           remaining -= waiter.permits;
+          woken.push(waiter);
+        }
+        for (const waiter of woken) {
+          if (!this.waiters.has(waiter))
+            continue;
           const resume = waiter.resume;
           waiter.resume = undefined;
           resume?.(void_);
@@ -111735,13 +111999,13 @@ class SemaphoreImpl {
     });
   }
 }
-var make30 = (permits) => sync(() => new SemaphoreImpl(permits));
+var make31 = (permits) => sync(() => new SemaphoreImpl(permits));
 
 // node_modules/effect/dist/Channel.js
-var TypeId35 = "~effect/Channel";
-var isChannel = (u) => hasProperty(u, TypeId35);
+var TypeId36 = "~effect/Channel";
+var isChannel = (u) => hasProperty(u, TypeId36);
 var ChannelProto = {
-  [TypeId35]: {
+  [TypeId36]: {
     _Env: identity,
     _InErr: identity,
     _InElem: identity,
@@ -111767,7 +112031,7 @@ var fromTransformBracket = (f) => fromTransform(fnUntraced2(function* (upstream,
 }));
 var toTransform = (channel2) => channel2.transform;
 var DefaultChunkSize = 4096;
-var asyncQueue = (scope3, f, options) => make29({
+var asyncQueue = (scope3, f, options) => make30({
   capacity: options?.bufferSize,
   strategy: options?.strategy
 }).pipe(tap2((queue) => addFinalizer2(scope3, shutdown(queue))), tap2((queue) => provide(f(queue), scope3).pipe(catchCause2((cause) => failCause5(queue, cause)), forkIn2(scope3, {
@@ -111842,7 +112106,7 @@ var fromReadableStream = (options) => fromTransform((_, scope3) => readableStrea
 }));
 var readableStreamToPullUnsafe = (options) => {
   const reader = options.readable.getReader();
-  const exit3 = options.exit ?? make26(undefined);
+  const exit3 = options.exit ?? make27(undefined);
   const pull = suspend2(() => {
     if (exit3.current)
       return exit3.current;
@@ -111863,7 +112127,7 @@ var readableStreamToPullUnsafe = (options) => {
   });
   return as2(addFinalizer2(options.scope, options.releaseLockOnEnd ? sync2(() => reader.releaseLock()) : promise2(() => reader.cancel().catch((error) => reader.closed.then(() => Promise.reject(error), constVoid))).pipe(ensuring2(sync2(() => reader.releaseLock())))), pull);
 };
-var map10 = /* @__PURE__ */ dual(2, (self2, f) => transformPull(self2, (pull) => sync2(() => {
+var map11 = /* @__PURE__ */ dual(2, (self2, f) => transformPull(self2, (pull) => sync2(() => {
   let i = 0;
   return map7(pull, (o) => f(o, i++));
 })));
@@ -111882,7 +112146,7 @@ var mapEffectConcurrent = (self2, f, options) => fromTransformBracket(fnUntraced
   const runFork3 = runForkWith2(yield* context2());
   const trackFiber = runIn(forkedScope);
   if (options.unordered) {
-    const semaphore = makeUnsafe8(concurrencyN);
+    const semaphore = makeUnsafe9(concurrencyN);
     const release = constant(semaphore.release(1));
     const handle = matchCauseEffect2({
       onFailure: (cause) => flatMap4(failCause5(queue, cause), release),
@@ -111944,7 +112208,7 @@ var flatMapSequential = (self2, f) => fromTransform((upstream, scope3) => map7(t
   });
   return suspend2(() => childPull ?? makePull);
 }));
-var flatMapConcurrent = (self2, f, options) => self2.pipe(map10(f), mergeAll3(options));
+var flatMapConcurrent = (self2, f, options) => self2.pipe(map11(f), mergeAll3(options));
 var flatten5 = (channels) => flatMap6(channels, identity);
 var flattenArray = (self2) => transformPull(self2, (pull) => {
   let array2;
@@ -111985,7 +112249,7 @@ var filterArray = /* @__PURE__ */ dual(2, (self2, predicate) => transformPull(se
   }
   return isReadonlyArrayNonEmpty(passes) ? succeed7(passes) : flatMap4(pull, loop);
 }))));
-var mapAccum2 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self2, initial, f, options) => fromTransform((upstream, scope3) => map7(toTransform(self2)(upstream, scope3), (pull) => {
+var mapAccum = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self2, initial, f, options) => fromTransform((upstream, scope3) => map7(toTransform(self2)(upstream, scope3), (pull) => {
   let state = initial();
   let current2;
   let index3 = 0;
@@ -112052,7 +112316,7 @@ var catchIf3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self2, pred
   return predicate(err) ? f(err) : orElse ? orElse(err) : fail12(err);
 }));
 var mapError4 = /* @__PURE__ */ dual(2, (self2, f) => transformPull(self2, (pull) => succeed7(mapError3(pull, (err) => isDone3(err) ? err : f(err)))));
-var switchMap = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self2, f, options) => self2.pipe(map10(f), mergeAll3({
+var switchMap = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self2, f, options) => self2.pipe(map11(f), mergeAll3({
   ...options,
   concurrency: options?.concurrency ?? 1,
   switch: true
@@ -112063,8 +112327,8 @@ var mergeAll3 = /* @__PURE__ */ dual(2, (channels, {
   switch: switch_ = false
 }) => fromTransformBracket(fnUntraced2(function* (upstream, scope3, forkedScope) {
   const concurrencyN = concurrency === "unbounded" ? Number.MAX_SAFE_INTEGER : Math.max(1, concurrency);
-  const semaphore = switch_ ? undefined : makeUnsafe8(concurrencyN);
-  const doneLatch = yield* make25(true);
+  const semaphore = switch_ ? undefined : makeUnsafe9(concurrencyN);
+  const doneLatch = yield* make26(true);
   const fibers = new Map;
   const queue = yield* bounded(bufferSize);
   yield* addFinalizer2(forkedScope, shutdown(queue));
@@ -112145,7 +112409,9 @@ var merge3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]) && isChannel(ar
   const runSide = (side, channel2, scope3) => toTransform(channel2)(upstream, scope3).pipe(flatMap4((pull) => pull.pipe(flatMap4((value3) => offer(queue, value3)), forever3)), onError2((cause) => onExitPrimitive2(doneExitFromCause(cause), (exit3) => close(scope3, exit3)).pipe(matchCauseEffect2({
     onFailure: (cause2) => onExit3(side, cause2),
     onSuccess: () => onExit3(side, cause)
-  }))), forkIn2(forkedScope));
+  }))), forkIn2(forkedScope, {
+    startImmediately: true
+  }));
   yield* runSide("left", left, forkUnsafe2(forkedScope));
   yield* runSide("right", right, forkUnsafe2(forkedScope));
   return take2(queue);
@@ -112250,7 +112516,7 @@ var runFold = /* @__PURE__ */ dual(3, (self2, initial, f) => suspend2(() => {
   }), () => succeed7(state));
 }));
 var toPull = /* @__PURE__ */ fnUntraced2(function* (self2) {
-  const semaphore = makeUnsafe8(1);
+  const semaphore = makeUnsafe9(1);
   const context3 = yield* context2();
   const scope3 = get(context3, Scope);
   const pull = yield* toTransform(self2)(done3(), scope3);
@@ -112282,10 +112548,10 @@ class SseError extends (/* @__PURE__ */ TaggedError2("SseError")) {
 var defaultMaxEventSize = 10 * 1024 * 1024;
 var decode7 = (options) => fromTransform((upstream, _scope) => sync2(() => {
   let buffer = [];
-  let retry3;
+  let failure;
   const parser = makeParser((event) => {
     if (event._tag === "Retry") {
-      retry3 = event;
+      failure = event;
     } else {
       buffer.push(event);
     }
@@ -112294,7 +112560,8 @@ var decode7 = (options) => fromTransform((upstream, _scope) => sync2(() => {
     for (let i = 0;i < arr.length; i++) {
       const error = parser.feed(arr[i]);
       if (error !== undefined) {
-        return fail7(error);
+        failure = error;
+        break;
       }
     }
     return void_3;
@@ -112304,8 +112571,8 @@ var decode7 = (options) => fromTransform((upstream, _scope) => sync2(() => {
       const out = buffer;
       buffer = [];
       return succeed7(out);
-    } else if (retry3) {
-      return fail7(retry3);
+    } else if (failure !== undefined) {
+      return fail7(failure);
     }
     return flatMap4(pump, loop);
   });
@@ -112542,11 +112809,18 @@ var codeByLiteral = {
 };
 var fromLiteral = (literal) => codeByLiteral[literal];
 
+// node_modules/effect/dist/http/internal/mediaType.js
+function normalize3(contentType) {
+  const normalized = contentType.toLowerCase().trim();
+  const index3 = normalized.indexOf(";");
+  return index3 === -1 ? normalized : normalized.slice(0, index3).trim();
+}
+
 // node_modules/effect/dist/ErrorReporter.js
 var ignore3 = "~effect/ErrorReporter/ignore";
 
 // node_modules/effect/dist/internal/stream.js
-var TypeId36 = "~effect/Stream";
+var TypeId37 = "~effect/Stream";
 var streamVariance = {
   _R: identity,
   _E: identity,
@@ -112556,7 +112830,7 @@ var Stream = function(channel2) {
   this.channel = channel2;
 };
 Stream.prototype = {
-  [TypeId36]: streamVariance,
+  [TypeId37]: streamVariance,
   pipe() {
     return pipeArguments(this, arguments);
   }
@@ -112564,8 +112838,8 @@ Stream.prototype = {
 var fromChannel = (channel2) => new Stream(channel2);
 
 // node_modules/effect/dist/Stream.js
-var TypeId37 = "~effect/Stream";
-var isStream = (u) => hasProperty(u, TypeId37);
+var TypeId38 = "~effect/Stream";
+var isStream = (u) => hasProperty(u, TypeId38);
 var fromChannel2 = fromChannel;
 var fromEffect2 = (effect2) => fromChannel2(fromEffect(map7(effect2, of)));
 var tick = (interval) => fromPull2(sync2(() => {
@@ -112595,18 +112869,18 @@ var suspendedStreams = /* @__PURE__ */ new WeakMap;
 var fail13 = (error) => fromChannel2(fail12(error));
 var failCause7 = (cause) => fromChannel2(failCause6(cause));
 var die6 = (defect) => fromChannel2(die5(defect));
-var fromIterable8 = (iterable, options) => Array.isArray(iterable) && options?.chunkSize === undefined ? fromArray2(iterable) : fromChannel2(fromIterableArray(iterable, options?.chunkSize));
+var fromIterable7 = (iterable, options) => Array.isArray(iterable) && options?.chunkSize === undefined ? fromArray2(iterable) : fromChannel2(fromIterableArray(iterable, options?.chunkSize));
 var fromArray2 = (array2) => isReadonlyArrayNonEmpty(array2) ? fromChannel2(succeed9(array2)) : empty12;
 var fromQueue = (queue) => fromChannel2(fromQueueArray(queue));
 var fromPubSub = (pubsub) => fromChannel2(fromPubSubArray(pubsub));
 var fromReadableStream2 = (options) => fromChannel2(fromReadableStream(options));
 var fromSubscription = (pubsub) => fromChannel2(fromSubscriptionArray(pubsub));
 var unwrap3 = (effect2) => fromChannel2(unwrap2(map7(effect2, toChannel)));
-var map11 = /* @__PURE__ */ dual(2, (self2, f) => suspend5(() => {
+var map12 = /* @__PURE__ */ dual(2, (self2, f) => suspend5(() => {
   let i = 0;
-  return fromChannel2(map10(self2.channel, map4((o) => f(o, i++))));
+  return fromChannel2(map11(self2.channel, map4((o) => f(o, i++))));
 }));
-var mapEffect2 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self2, f, options) => self2.channel.pipe(flattenArray, mapEffect(f, options), map10(of), fromChannel2));
+var mapEffect2 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self2, f, options) => self2.channel.pipe(flattenArray, mapEffect(f, options), map11(of), fromChannel2));
 var mapArrayEffect = /* @__PURE__ */ dual(2, (self2, f) => fromChannel2(mapEffect(self2.channel, f)));
 var tap3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self2, f, options) => mapEffect2(self2, (a) => as2(f(a), a), options));
 var switchMap2 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self2, f, options) => self2.channel.pipe(flattenArray, switchMap((a) => f(a).channel, options), fromChannel2));
@@ -112692,7 +112966,7 @@ var dropWhile = /* @__PURE__ */ dual(2, (self2, predicate) => transformPull2(sel
   });
   return suspend2(() => dropping3 ? filtered : pull);
 })));
-var mapAccum3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self2, initial, f, options) => fromChannel2(mapAccum2(self2.channel, initial, (state, arr) => {
+var mapAccum2 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self2, initial, f, options) => fromChannel2(mapAccum(self2.channel, initial, (state, arr) => {
   const acc = empty2();
   for (let index3 = 0;index3 < arr.length; index3++) {
     const [newState, values2] = f(state, arr[index3]);
@@ -112773,7 +113047,7 @@ var toReadableStreamWith = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (
   let currentResolve = undefined;
   let fiber2 = undefined;
   let cancelled = false;
-  const latch = makeUnsafe7(false);
+  const latch = makeUnsafe8(false);
   const signal = options?.signal;
   const onAbort = () => fiber2.interruptUnsafe();
   return new ReadableStream({
@@ -112822,17 +113096,17 @@ var toReadableStreamWith = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (
 var toReadableStreamEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self2, options) => map7(context2(), (context3) => toReadableStreamWith(self2, context3, options)));
 
 // node_modules/effect/dist/http/HttpBody.js
-var TypeId38 = "~effect/http/HttpBody";
-var isHttpBody = (u) => hasProperty(u, TypeId38);
+var TypeId39 = "~effect/http/HttpBody";
+var isHttpBody = (u) => hasProperty(u, TypeId39);
 var HttpBodyErrorTypeId = "~effect/http/HttpBody/HttpBodyError";
 
 class HttpBodyError extends (/* @__PURE__ */ TaggedError2("HttpBodyError")) {
   [HttpBodyErrorTypeId] = HttpBodyErrorTypeId;
 }
 class Proto7 {
-  [TypeId38];
+  [TypeId39];
   constructor() {
-    this[TypeId38] = TypeId38;
+    this[TypeId39] = TypeId39;
   }
   [NodeInspectSymbol]() {
     return this.toJSON();
@@ -112882,9 +113156,9 @@ class Uint8Array3 extends Proto7 {
   }
 }
 var uint8Array = (body, contentType) => new Uint8Array3(body, contentType ?? "application/octet-stream", body.length);
-var encoder4 = /* @__PURE__ */ new TextEncoder;
+var encoder5 = /* @__PURE__ */ new TextEncoder;
 var buffer2 = globalThis.Buffer;
-var encodeText = buffer2 !== undefined ? (body) => buffer2.from(body, "utf8") : (body) => encoder4.encode(body);
+var encodeText = buffer2 !== undefined ? (body) => buffer2.from(body, "utf8") : (body) => encoder5.encode(body);
 var text3 = (body, contentType) => {
   if (typeof body !== "string") {
     body = body === undefined ? "" : String(body);
@@ -112892,7 +113166,7 @@ var text3 = (body, contentType) => {
   if (buffer2 !== undefined) {
     return new Uint8Array3(undefined, contentType ?? "text/plain", buffer2.byteLength(body, "utf8"), body);
   }
-  const bytes2 = encoder4.encode(body);
+  const bytes2 = encoder5.encode(body);
   return new Uint8Array3(bytes2, contentType ?? "text/plain", bytes2.length, body);
 };
 var json2 = (body, contentType) => try_3({
@@ -112967,10 +113241,31 @@ __export(exports_HttpClientError, {
   InvalidUrlError: () => InvalidUrlError,
   StatusCodeError: () => StatusCodeError,
   TransportError: () => TransportError,
+  addFailureRedactedNames: () => addFailureRedactedNames,
+  addResponseRedactedNames: () => addResponseRedactedNames,
   isHttpClientError: () => isHttpClientError
 });
-var TypeId39 = "~effect/http/HttpClientError";
-var isHttpClientError = (u) => hasProperty(u, TypeId39);
+
+// node_modules/effect/dist/http/internal/clientPath.js
+var CurrentClientPath = /* @__PURE__ */ Reference("effect/http/internal/clientPath/CurrentClientPath", {
+  defaultValue: () => {
+    return;
+  }
+});
+var currentClientPath = () => get(globalThis[currentFiberTypeId]?.context ?? empty(), CurrentClientPath);
+var redactClientPath = (url, path) => {
+  const head2 = stripSearchAndHash(url);
+  const origin2 = /^[a-z][a-z\d+.-]*:\/\/[^/]*/i.exec(head2)?.[0] ?? "";
+  const pathname = head2.slice(origin2.length);
+  if (pathname === path.redacted)
+    return url;
+  const tail2 = url.slice(head2.length);
+  return origin2 + (pathname === path.sent ? path.redacted : "/REDACTED") + tail2;
+};
+
+// node_modules/effect/dist/http/HttpClientError.js
+var TypeId40 = "~effect/http/HttpClientError";
+var isHttpClientError = (u) => hasProperty(u, TypeId40);
 
 class HttpClientError extends (/* @__PURE__ */ TaggedError2("HttpClientError")) {
   constructor(props) {
@@ -112983,7 +113278,7 @@ class HttpClientError extends (/* @__PURE__ */ TaggedError2("HttpClientError")) 
       super(props);
     }
   }
-  [TypeId39] = TypeId39;
+  [TypeId40] = TypeId40;
   get request() {
     return this.reason.request;
   }
@@ -112993,16 +113288,64 @@ class HttpClientError extends (/* @__PURE__ */ TaggedError2("HttpClientError")) 
   get message() {
     return this.reason.message;
   }
+  toJSON() {
+    const json3 = super.toJSON();
+    if (this.reason._tag === "InvalidUrlError")
+      delete json3.cause;
+    return json3;
+  }
 }
 var formatReason = (tag2) => tag2.endsWith("Error") ? tag2.slice(0, -5) : tag2;
 var formatMessage = (reason, description, info) => description ? `${reason}: ${description} (${info})` : `${reason} error (${info})`;
-var formatMethodAndUrl = (request) => `${request.method} ${redactUrl(request.url)}`;
+var responseRedactedNames = /* @__PURE__ */ new WeakMap;
+var responseRedactedPaths = /* @__PURE__ */ new WeakMap;
+var redactedUrls = /* @__PURE__ */ new WeakMap;
+var addRedactedNames = (reason, names, paths) => {
+  let url = redactedUrls.get(reason);
+  if (url === undefined)
+    return;
+  if (names !== undefined)
+    url = redactUrl(url, names);
+  for (const path of paths ?? [])
+    url = redactClientPath(url, path);
+  redactedUrls.set(reason, url);
+};
+var addResponseRedactedNames = (response, names, path) => {
+  const existing = responseRedactedNames.get(response);
+  responseRedactedNames.set(response, existing === undefined ? names : [...existing, ...names]);
+  if (path !== undefined)
+    responseRedactedPaths.set(response, [...responseRedactedPaths.get(response) ?? [], path]);
+};
+var addFailureRedactedNames = (cause, names, path) => {
+  for (const reason of cause.reasons) {
+    if (isFailReason2(reason) && isHttpClientError(reason.error)) {
+      addRedactedNames(reason.error.reason, names, path && [path]);
+    }
+  }
+};
+var ReasonError = (tag2) => {
+
+  class Base extends TaggedError2(tag2) {
+    constructor(props) {
+      super(props);
+      const url = redactUrl(props.request.url);
+      const path = currentClientPath();
+      redactedUrls.set(this, path === undefined ? url : redactClientPath(url, path));
+      if (props.response !== undefined) {
+        addRedactedNames(this, responseRedactedNames.get(props.response), responseRedactedPaths.get(props.response));
+      }
+    }
+  }
+  return Base;
+};
+var redactedUrl = (reason) => redactUrl(redactedUrls.get(reason) ?? reason.request.url);
+var formatMethodAndUrl = (reason) => `${reason.request.method} ${redactedUrl(reason)}`;
 var reasonToJSON = (reason, json3) => ({
   ...json3,
   request: {
     _id: "HttpClientRequest",
     method: reason.request.method,
-    url: redactUrl(reason.request.url)
+    url: redactedUrl(reason)
   },
   ..."response" in reason ? {
     response: {
@@ -113012,9 +113355,9 @@ var reasonToJSON = (reason, json3) => ({
   } : undefined
 });
 
-class TransportError extends (/* @__PURE__ */ TaggedError2("TransportError")) {
+class TransportError extends (/* @__PURE__ */ ReasonError("TransportError")) {
   get methodAndUrl() {
-    return formatMethodAndUrl(this.request);
+    return formatMethodAndUrl(this);
   }
   get message() {
     return formatMessage(formatReason(this._tag), this.description, this.methodAndUrl);
@@ -113024,9 +113367,9 @@ class TransportError extends (/* @__PURE__ */ TaggedError2("TransportError")) {
   }
 }
 
-class EncodeError extends (/* @__PURE__ */ TaggedError2("EncodeError")) {
+class EncodeError extends (/* @__PURE__ */ ReasonError("EncodeError")) {
   get methodAndUrl() {
-    return formatMethodAndUrl(this.request);
+    return formatMethodAndUrl(this);
   }
   get message() {
     return formatMessage(formatReason(this._tag), this.description, this.methodAndUrl);
@@ -113036,21 +113379,25 @@ class EncodeError extends (/* @__PURE__ */ TaggedError2("EncodeError")) {
   }
 }
 
-class InvalidUrlError extends (/* @__PURE__ */ TaggedError2("InvalidUrlError")) {
+class InvalidUrlError extends (/* @__PURE__ */ ReasonError("InvalidUrlError")) {
   get methodAndUrl() {
-    return formatMethodAndUrl(this.request);
+    return formatMethodAndUrl(this);
   }
   get message() {
     return formatMessage(formatReason(this._tag), this.description, this.methodAndUrl);
   }
   toJSON() {
-    return reasonToJSON(this, super.toJSON());
+    const {
+      cause: _,
+      ...rest
+    } = reasonToJSON(this, super.toJSON());
+    return rest;
   }
 }
 
-class StatusCodeError extends (/* @__PURE__ */ TaggedError2("StatusCodeError")) {
+class StatusCodeError extends (/* @__PURE__ */ ReasonError("StatusCodeError")) {
   get methodAndUrl() {
-    return formatMethodAndUrl(this.request);
+    return formatMethodAndUrl(this);
   }
   get message() {
     const info = `${this.response.status} ${this.methodAndUrl}`;
@@ -113061,9 +113408,9 @@ class StatusCodeError extends (/* @__PURE__ */ TaggedError2("StatusCodeError")) 
   }
 }
 
-class DecodeError extends (/* @__PURE__ */ TaggedError2("DecodeError")) {
+class DecodeError extends (/* @__PURE__ */ ReasonError("DecodeError")) {
   get methodAndUrl() {
-    return formatMethodAndUrl(this.request);
+    return formatMethodAndUrl(this);
   }
   get message() {
     const info = `${this.response.status} ${this.methodAndUrl}`;
@@ -113074,9 +113421,9 @@ class DecodeError extends (/* @__PURE__ */ TaggedError2("DecodeError")) {
   }
 }
 
-class EmptyBodyError extends (/* @__PURE__ */ TaggedError2("EmptyBodyError")) {
+class EmptyBodyError extends (/* @__PURE__ */ ReasonError("EmptyBodyError")) {
   get methodAndUrl() {
-    return formatMethodAndUrl(this.request);
+    return formatMethodAndUrl(this);
   }
   get message() {
     const info = `${this.response.status} ${this.methodAndUrl}`;
@@ -113087,7 +113434,7 @@ class EmptyBodyError extends (/* @__PURE__ */ TaggedError2("EmptyBodyError")) {
   }
 }
 
-class HttpClientErrorSchema extends (/* @__PURE__ */ Error4(TypeId39)({
+class HttpClientErrorSchema extends (/* @__PURE__ */ Error4(TypeId40)({
   _tag: /* @__PURE__ */ tag("HttpError"),
   kind: /* @__PURE__ */ Literals(["EncodeError", "DecodeError", "TransportError", "InvalidUrlError", "StatusCodeError", "EmptyBodyError"]),
   cause: /* @__PURE__ */ optional2(/* @__PURE__ */ Defect())
@@ -113099,25 +113446,29 @@ class HttpClientErrorSchema extends (/* @__PURE__ */ Error4(TypeId39)({
       cause: error.reason
     });
   }
+  get message() {
+    const message = hasProperty(this.cause, "message") ? this.cause.message : undefined;
+    return typeof message === "string" && message !== "" ? message : this.kind;
+  }
 }
 
 // node_modules/effect/dist/http/internal/httpBody.js
 var updateHeaders = (headers, body) => {
   if (body._tag === "Empty" || body._tag === "FormData") {
-    return remove6(remove6(headers, "content-type"), "content-length");
+    return remove5(remove5(headers, "content-type"), "content-length");
   }
-  headers = body.contentType === undefined ? remove6(headers, "content-type") : set4(headers, "content-type", body.contentType);
+  headers = body.contentType === undefined ? remove5(headers, "content-type") : set4(headers, "content-type", body.contentType);
   return updateContentLength(headers, body);
 };
 var updateContentLength = (headers, body) => {
   const contentLength = body._tag === "Empty" || body._tag === "FormData" ? undefined : body.contentLength;
-  return contentLength === undefined ? remove6(headers, "content-length") : set4(headers, "content-length", contentLength.toString());
+  return contentLength === undefined ? remove5(headers, "content-length") : set4(headers, "content-length", contentLength.toString());
 };
 
 // node_modules/effect/dist/http/Url.js
 class UrlError extends (/* @__PURE__ */ TaggedError2("UrlError")) {
 }
-var make31 = (url, params2, hash2) => try_({
+var make32 = (url, params2, hash2) => try_({
   try: () => {
     const urlInstance = new URL(url, baseUrl());
     for (let i = 0;i < params2.params.length; i++) {
@@ -113146,15 +113497,15 @@ var baseUrl = () => {
   }
   return;
 };
-var fromString5 = (url, base) => try_({
+var fromString6 = (url, base) => try_({
   try: () => new URL(url, base),
   catch: () => new IllegalArgumentError2(`Invalid URL: "${url}"${base !== undefined ? ` with base "${base}"` : ""}`)
 });
 
 // node_modules/effect/dist/http/HttpClientRequest.js
-var TypeId40 = "~effect/http/HttpClientRequest";
+var TypeId41 = "~effect/http/HttpClientRequest";
 var Proto8 = {
-  [TypeId40]: TypeId40,
+  [TypeId41]: TypeId41,
   ...BaseProto,
   toJSON() {
     return {
@@ -113182,13 +113533,13 @@ function makeWith(method, url, urlParams2, hash2, headers, body) {
   return self2;
 }
 var empty14 = /* @__PURE__ */ makeWith("GET", "", empty10, /* @__PURE__ */ none2(), empty9, empty13);
-var make32 = (method) => (url, options) => modify3(empty14, {
+var make33 = (method) => (url, options) => modify2(empty14, {
   method,
   url,
   ...options ?? undefined
 });
-var get6 = /* @__PURE__ */ make32("GET");
-var modify3 = /* @__PURE__ */ dual(2, (self2, options) => {
+var get6 = /* @__PURE__ */ make33("GET");
+var modify2 = /* @__PURE__ */ dual(2, (self2, options) => {
   let result3 = self2;
   if (options.method) {
     result3 = setMethod(result3, options.method);
@@ -113220,7 +113571,7 @@ var setMethod = /* @__PURE__ */ dual(2, (self2, method) => makeWith(method, self
 var setHeader = /* @__PURE__ */ dual(3, (self2, key5, value3) => makeWith(self2.method, self2.url, self2.urlParams, self2.hash, set4(self2.headers, key5, value3), self2.body));
 var setHeaders = /* @__PURE__ */ dual(2, (self2, input) => makeWith(self2.method, self2.url, self2.urlParams, self2.hash, setAll(self2.headers, input), self2.body));
 var updateHeaders2 = /* @__PURE__ */ dual(2, (self2, f) => makeWith(self2.method, self2.url, self2.urlParams, self2.hash, f(self2.headers), self2.body));
-var removeHeader = /* @__PURE__ */ dual(2, (self2, key5) => updateHeaders2(self2, remove6(key5)));
+var removeHeader = /* @__PURE__ */ dual(2, (self2, key5) => updateHeaders2(self2, remove5(key5)));
 var accept = /* @__PURE__ */ dual(2, (self2, mediaType) => setHeader(self2, "Accept", mediaType));
 var acceptJson = /* @__PURE__ */ accept("application/json");
 var upgrade = /* @__PURE__ */ dual(2, (self2, protocol) => makeWith(self2.method, self2.url, self2.urlParams, self2.hash, set4(set4(self2.headers, "connection", "Upgrade"), "upgrade", protocol), self2.body));
@@ -113255,7 +113606,7 @@ var setBody = /* @__PURE__ */ dual(2, (self2, body) => {
 });
 var bodyFormData = /* @__PURE__ */ dual(2, (self2, body) => setBody(self2, formData(body)));
 function toUrl(self2) {
-  const r = make31(self2.url, self2.urlParams, getOrUndefined(self2.hash));
+  const r = make32(self2.url, self2.urlParams, getOrUndefined(self2.hash));
   if (isSuccess2(r)) {
     return some2(r.success);
   }
@@ -113263,7 +113614,7 @@ function toUrl(self2) {
 }
 
 // node_modules/effect/dist/http/HttpIncomingMessage.js
-var TypeId41 = "~effect/http/HttpIncomingMessage";
+var TypeId42 = "~effect/http/HttpIncomingMessage";
 var inspect = (self2, that) => {
   return {
     ...that,
@@ -113277,7 +113628,7 @@ var WebSourceSymbol = "~effect/http/HttpClientResponse/WebSource";
 var getWebSource = (self2) => self2[WebSourceSymbol]?.();
 
 // node_modules/effect/dist/http/HttpClientResponse.js
-var TypeId42 = "~effect/http/HttpClientResponse";
+var TypeId43 = "~effect/http/HttpClientResponse";
 var fromWeb = (request, source) => new WebHttpClientResponse(request, source);
 var filterStatus = /* @__PURE__ */ dual(2, (self2, f) => suspend2(() => f(self2.status) ? succeed7(self2) : fail7(new HttpClientError({
   reason: new StatusCodeError({
@@ -113293,18 +113644,17 @@ var filterStatusOk = (self2) => self2.status >= 200 && self2.status < 300 ? succ
     description: "non 2xx status code"
   })
 }));
-
 class WebHttpClientResponse extends Class2 {
-  [TypeId41];
   [TypeId42];
+  [TypeId43];
   request;
   source;
   constructor(request, source) {
     super();
     this.request = request;
     this.source = source;
-    this[TypeId41] = TypeId41;
     this[TypeId42] = TypeId42;
+    this[TypeId43] = TypeId43;
   }
   toJSON() {
     return inspect(this, {
@@ -113436,7 +113786,7 @@ var Proto9 = /* @__PURE__ */ Object.getPrototypeOf(empty9);
 var emptyMutableUnsafe = () => Object.create(Proto9);
 
 // node_modules/effect/dist/http/HttpServerResponse.js
-var TypeId43 = "~effect/http/HttpServerResponse";
+var TypeId44 = "~effect/http/HttpServerResponse";
 var getContentType = (options, headers) => {
   if (options?.contentType) {
     return options.contentType;
@@ -113458,16 +113808,16 @@ var schemaJson = (schema2, options) => {
   };
 };
 class ServerHttpClientResponse extends Class2 {
-  [TypeId41];
   [TypeId42];
+  [TypeId43];
   request;
   response;
   constructor(request, response) {
     super();
     this.request = request;
     this.response = response;
-    this[TypeId41] = TypeId41;
     this[TypeId42] = TypeId42;
+    this[TypeId43] = TypeId43;
   }
   toJSON() {
     return inspect(this, {
@@ -113649,7 +113999,7 @@ var textDecoder = /* @__PURE__ */ new TextDecoder;
 var isReadableStream = (u) => typeof ReadableStream !== "undefined" && u instanceof ReadableStream;
 var Proto10 = {
   ...PipeInspectableProto,
-  [TypeId43]: TypeId43,
+  [TypeId44]: TypeId44,
   [ignore3]: true,
   toJSON() {
     return {
@@ -113687,15 +114037,15 @@ var makeResponse = (options, ownedHeaders) => {
 };
 
 // node_modules/effect/dist/socket/Socket.js
-var TypeId44 = "~effect/socket/Socket";
-var isSocket = (u) => hasProperty(u, TypeId44);
+var TypeId45 = "~effect/socket/Socket";
+var isSocket = (u) => hasProperty(u, TypeId45);
 var Socket = /* @__PURE__ */ Service("effect/socket/Socket");
-var make33 = (options) => Socket.of({
-  [TypeId44]: TypeId44,
+var make34 = (options) => Socket.of({
+  [TypeId45]: TypeId45,
   reader: options.reader,
   writer: options.writer
 });
-var encoder5 = /* @__PURE__ */ new TextEncoder;
+var encoder6 = /* @__PURE__ */ new TextEncoder;
 var CloseEventTypeId = "~effect/socket/Socket/CloseEvent";
 
 class CloseEvent {
@@ -113800,9 +114150,15 @@ var makeWebSocket = (url, options) => WebSocketConstructor.use((makeWs) => fromW
 var isPausable = (ws) => ("pause" in ws) && typeof ws.pause === "function";
 var fromWebSocket = (acquire, options) => withFiber2((fiber2) => {
   let currentWS;
-  const latch = makeUnsafe7(false);
+  let terminalError;
+  const latch = makeUnsafe8(false);
   const acquireContext = fiber2.context;
-  const reader = gen2(function* () {
+  const disableReconnects = options?.disableReconnects === true;
+  const terminate = disableReconnects ? (error) => {
+    terminalError ??= error;
+    latch.openUnsafe();
+  } : () => latch.closeUnsafe();
+  const connect = gen2(function* () {
     const scope3 = yield* scope2;
     const ws = yield* provide(acquire, scope3);
     if ("binaryType" in ws) {
@@ -113814,6 +114170,7 @@ var fromWebSocket = (acquire, options) => withFiber2((fiber2) => {
     let paused = pausable && "isPaused" in ws && ws.isPaused === true;
     let buffer3 = [];
     let bufferSize = 0;
+    let overflowed = false;
     let error;
     let waiter;
     let openWaiter;
@@ -113845,20 +114202,31 @@ var fromWebSocket = (acquire, options) => withFiber2((fiber2) => {
       resume(succeed7(takeBuffer()));
     }
     function push2(data) {
+      if (overflowed)
+        return;
       buffer3.push(data);
       if (highWaterMark !== undefined) {
-        bufferSize += typeof data === "string" ? encoder5.encode(data).byteLength : data.byteLength;
+        bufferSize += (typeof data === "string" ? encoder6.encode(data).byteLength : data.byteLength) || 1;
       }
       if (waiter !== undefined)
         deliver();
       if (pausable && bufferSize >= highWaterMark) {
         pauseWebSocket();
-      } else if (!pausable && !waiter && highWaterMark !== undefined && bufferSize > highWaterMark) {
-        fail14(new SocketError({
-          reason: new SocketReadError({
-            cause: new Error(`Socket highWaterMark of ${highWaterMark} bytes exceeded`)
-          })
-        }));
+      } else if (!pausable && bufferSize > highWaterMark) {
+        overflow();
+      }
+    }
+    function overflow() {
+      overflowed = true;
+      fail14(new SocketError({
+        reason: new SocketReadError({
+          cause: new Error(`Socket highWaterMark of ${highWaterMark} bytes exceeded`)
+        })
+      }));
+      try {
+        ws.close(1008, "Inbound message buffer limit exceeded");
+      } catch {
+        ws.close();
       }
     }
     function fail14(err) {
@@ -113924,9 +114292,11 @@ var fromWebSocket = (acquire, options) => withFiber2((fiber2) => {
           resumeWebSocket();
         } catch {}
       }
-      latch.closeUnsafe();
       currentWS = undefined;
+      terminate(error);
     }));
+    if (terminalError !== undefined)
+      return yield* fail7(terminalError);
     if (ws.readyState >= 2) {
       return yield* fail7(error ?? closeError(1006));
     }
@@ -113963,6 +114333,8 @@ var fromWebSocket = (acquire, options) => withFiber2((fiber2) => {
       }));
       open2 = true;
     }
+    if (terminalError !== undefined)
+      return yield* fail7(terminalError);
     if (error === undefined && bufferSize < highWaterMark)
       resumeWebSocket();
     currentWS = ws;
@@ -113982,7 +114354,10 @@ var fromWebSocket = (acquire, options) => withFiber2((fiber2) => {
       upgrade: SocketUpgradeError.unsupported
     };
   }).pipe(updateContext2((input) => merge(acquireContext, input)));
+  const reader = disableReconnects ? suspend2(() => terminalError !== undefined ? fail7(terminalError) : tapError2(connect, (error) => sync2(() => terminate(error)))) : connect;
   const write = (chunk) => suspend2(() => {
+    if (terminalError !== undefined)
+      return fail7(terminalError);
     const ws = currentWS;
     if (ws === undefined)
       return latch.whenOpen(write(chunk));
@@ -114002,6 +114377,8 @@ var fromWebSocket = (acquire, options) => withFiber2((fiber2) => {
     }
   });
   const writeAll = (chunks) => suspend2(() => {
+    if (terminalError !== undefined)
+      return fail7(terminalError);
     const ws = currentWS;
     if (ws === undefined)
       return latch.whenOpen(writeAll(chunks));
@@ -114022,20 +114399,13 @@ var fromWebSocket = (acquire, options) => withFiber2((fiber2) => {
     write,
     writeAll
   });
-  return succeed7(make33({
+  return succeed7(make34({
     reader,
     writer
   }));
 });
 var defaultHighWaterMark = 64 * 1024;
 var layerWebSocket = /* @__PURE__ */ flow(makeWebSocket, /* @__PURE__ */ effect(Socket));
-
-// node_modules/effect/dist/http-api/internal/mediaType.js
-function normalize3(contentType) {
-  const normalized = contentType.toLowerCase().trim();
-  const index3 = normalized.indexOf(";");
-  return index3 === -1 ? normalized : normalized.slice(0, index3).trim();
-}
 
 // node_modules/effect/dist/http-api/HttpApiSchema.js
 var StreamSchemaTypeId = "~effect/http-api/HttpApiSchema/Stream";
@@ -114055,7 +114425,7 @@ var isStreamUint8Array = (u) => isStreamSchema(u) && u._tag === "StreamUint8Arra
 var isStreamNdjson = (u) => isStreamSchema(u) && u._tag === "StreamNdjson";
 var UpgradeTypeId = "~effect/http-api/HttpApiSchema/Upgrade";
 var upgradeSchema = /* @__PURE__ */ declare(isSocket).pipe(/* @__PURE__ */ status(101));
-var rebuildUpgrade = (protocol, headers) => make24(upgradeSchema.ast, {
+var rebuildUpgrade = (protocol, headers) => make25(upgradeSchema.ast, {
   [UpgradeTypeId]: UpgradeTypeId,
   protocol,
   headers
@@ -114070,7 +114440,7 @@ var withHeaders = (options) => ({
 });
 var isWithHeaders = (u) => isSchema(u) && hasProperty(u, WithHeadersTypeId);
 function rebuildWithHeaders(self2, schema2, headers) {
-  return make24(self2.ast, {
+  return make25(self2.ast, {
     [WithHeadersTypeId]: WithHeadersTypeId,
     schema: schema2,
     headers
@@ -114080,11 +114450,11 @@ function asNonMultipartEncoding(self2, options) {
   return self2.annotate({
     "~httpApiEncoding": {
       _tag: options._tag,
-      contentType: options.contentType ?? defaultContentType(options._tag)
+      contentType: options.contentType ?? defaultContentType2(options._tag)
     }
   });
 }
-function defaultContentType(_tag) {
+function defaultContentType2(_tag) {
   switch (_tag) {
     case "Multipart":
       return "multipart/form-data";
@@ -115213,10 +115583,11 @@ var defaultPorts = {
   "ws:": 80,
   "wss:": 443
 };
-var addUrlAttributes = (span, url, redactedNames) => {
+var addUrlAttributes = (span, url, redactedNames, path) => {
+  const redactPath = (url2) => path === undefined ? url2 : redactClientPath(url2, path);
   const query = redactUrl(url.search, redactedNames).slice(1);
-  span.attribute("url.full", redactUrl(url.href, redactedNames));
-  span.attribute("url.path", url.pathname);
+  span.attribute("url.full", redactPath(redactUrl(url.href, redactedNames)));
+  span.attribute("url.path", redactPath(url.pathname));
   if (query !== "") {
     span.attribute("url.query", query);
   }
@@ -115274,7 +115645,7 @@ __export(exports_HttpClient, {
   isTransientError: () => isTransientError,
   isTransientResponse: () => isTransientResponse,
   layerMergedContext: () => layerMergedContext,
-  make: () => make35,
+  make: () => make36,
   makeWith: () => makeWith2,
   mapRequest: () => mapRequest,
   mapRequestEffect: () => mapRequestEffect,
@@ -115300,9 +115671,9 @@ __export(exports_HttpClient, {
 });
 
 // node_modules/effect/dist/Ref.js
-var TypeId45 = "~effect/Ref";
+var TypeId46 = "~effect/Ref";
 var RefProto = {
-  [TypeId45]: {
+  [TypeId46]: {
     _A: identity
   },
   ...PipeInspectableProto,
@@ -115313,12 +115684,12 @@ var RefProto = {
     };
   }
 };
-var makeUnsafe9 = (value3) => {
+var makeUnsafe10 = (value3) => {
   const self2 = Object.create(RefProto);
-  self2.ref = make26(value3);
+  self2.ref = make27(value3);
   return self2;
 };
-var make34 = (value3) => sync2(() => makeUnsafe9(value3));
+var make35 = (value3) => sync2(() => makeUnsafe10(value3));
 var get8 = (self2) => sync2(() => self2.ref.current);
 var set8 = /* @__PURE__ */ dual(2, (self2, value3) => sync2(() => set5(self2.ref, value3)));
 var getAndSet = /* @__PURE__ */ dual(2, (self2, value3) => sync2(() => {
@@ -115326,7 +115697,7 @@ var getAndSet = /* @__PURE__ */ dual(2, (self2, value3) => sync2(() => {
   self2.ref.current = value3;
   return current2;
 }));
-var modify4 = /* @__PURE__ */ dual(2, (self2, f) => sync2(() => {
+var modify3 = /* @__PURE__ */ dual(2, (self2, f) => sync2(() => {
   const [b, a] = f(self2.ref.current);
   self2.ref.current = a;
   return b;
@@ -115337,8 +115708,8 @@ var update = /* @__PURE__ */ dual(2, (self2, f) => sync2(() => {
 var updateAndGet = /* @__PURE__ */ dual(2, (self2, f) => sync2(() => self2.ref.current = f(self2.ref.current)));
 
 // node_modules/effect/dist/http/HttpClient.js
-var TypeId46 = "~effect/http/HttpClient";
-var isHttpClient = (u) => hasProperty(u, TypeId46);
+var TypeId47 = "~effect/http/HttpClient";
+var isHttpClient = (u) => hasProperty(u, TypeId47);
 var HttpClient = /* @__PURE__ */ Service("effect/HttpClient");
 var accessor = (method) => (...args2) => flatMap4(HttpClient, (client) => client[method](...args2));
 var execute = /* @__PURE__ */ accessor("execute");
@@ -115369,7 +115740,7 @@ var makeWith2 = (postprocess, preprocess) => {
   return self2;
 };
 var Proto11 = {
-  [TypeId46]: TypeId46,
+  [TypeId47]: TypeId47,
   pipe() {
     return pipeArguments(this, arguments);
   },
@@ -115380,67 +115751,64 @@ var Proto11 = {
     };
   },
   .../* @__PURE__ */ Object.fromEntries(/* @__PURE__ */ allShort.map(([fullMethod, method]) => [method, function(url, options2) {
-    return this.execute(make32(fullMethod)(url, options2));
+    return this.execute(make33(fullMethod)(url, options2));
   }]))
 };
-var make35 = (f) => makeWith2((effect2) => flatMap4(effect2, (request) => withFiber2((fiber2) => {
-  const scopedController = scopedRequests.get(request);
-  const controller = scopedController ?? new AbortController;
-  const urlResult = make31(request.url, request.urlParams, getOrUndefined(request.hash));
+var make36 = (f) => makeWith2((effect2) => flatMap4(effect2, (request) => withFiber2((fiber2) => {
+  const scope3 = fiber2.getRef(RequestScope);
+  const controller = new AbortController;
+  const urlParamsRedactedNames = fiber2.getRef(CurrentRedactedNames2);
+  const redactedPath = fiber2.getRef(CurrentClientPath);
+  const urlResult = make32(request.url, request.urlParams, getOrUndefined(request.hash));
   if (isFailure2(urlResult)) {
-    return fail7(new HttpClientError({
+    const cause = fail6(new HttpClientError({
       reason: new InvalidUrlError({
         request,
         cause: urlResult.failure
       })
     }));
+    addFailureRedactedNames(cause, urlParamsRedactedNames, redactedPath);
+    return failCause4(cause);
   }
   const url = urlResult.success;
-  const tracerDisabled = fiber2.getRef(DisablePropagation) || fiber2.getRef(TracerDisabledWhen)(request);
-  if (tracerDisabled) {
-    const effect3 = f(request, url, controller.signal, fiber2);
-    if (scopedController)
-      return map7(effect3, (response) => trackResponse(response, controller, true));
-    return uninterruptibleMask2((restore) => matchCauseEffect2(restore(effect3), {
-      onSuccess(response) {
-        return succeed7(trackResponse(response, controller, false));
-      },
-      onFailure(cause) {
-        if (hasInterrupts2(cause)) {
-          controller.abort();
-        }
-        return failCause4(cause);
+  const send = (request2) => scope3 === undefined ? f(request2, url, controller.signal, fiber2) : flatMap4(addFinalizer2(scope3, sync2(() => controller.abort())), () => f(request2, url, controller.signal, fiber2));
+  const exchange = (request2, onResponse) => uninterruptibleMask2((restore) => matchCauseEffect2(restore(send(request2)), {
+    onSuccess: (response) => {
+      response = trackResponse(response, controller, scope3 !== undefined, urlParamsRedactedNames, redactedPath);
+      onResponse?.(response);
+      return succeed7(response);
+    },
+    onFailure: (cause) => {
+      if (hasInterrupts2(cause)) {
+        controller.abort();
       }
-    }));
+      addFailureRedactedNames(cause, urlParamsRedactedNames, redactedPath);
+      return failCause4(cause);
+    }
+  }));
+  const tracerDisabled = !fiber2.getRef(TracerEnabled2) || fiber2.getRef(DisablePropagation) || fiber2.getRef(TracerDisabledWhen)(request);
+  if (tracerDisabled) {
+    return exchange(request);
   }
   return useSpan2(fiber2.getRef(SpanNameGenerator)(request), {
     kind: "client"
   }, (span) => {
     span.attribute("http.request.method", request.method);
     const redactedHeaderNames = fiber2.getRef(CurrentRedactedNames);
-    addUrlAttributes(span, url, redactedNames(request.urlParams, fiber2.getRef(CurrentRedactedNames2)));
+    addUrlAttributes(span, url, redactedNames(request.urlParams, urlParamsRedactedNames), redactedPath);
     const headerFilter = fiber2.getRef(TracerHeaderFilter);
     addHeaderAttributes(span, "request", request.headers, headerFilter, redactedHeaderNames);
     request = fiber2.getRef(TracerPropagationEnabled) ? setHeaders(request, toHeaders(span)) : request;
-    return uninterruptibleMask2((restore) => restore(f(request, url, controller.signal, fiber2)).pipe(withParentSpan2(span, {
-      captureStackTrace: false
-    }), matchCauseEffect2({
-      onSuccess: (response) => {
-        span.attribute("http.response.status_code", response.status);
-        addHeaderAttributes(span, "response", response.headers, headerFilter, redactedHeaderNames);
-        if (response.status >= 400 && response.status < 600) {
-          span.attribute("error.type", String(response.status));
-          endSpanWithStatusError(fiber2, span, request, response);
-        }
-        return succeed7(trackResponse(response, controller, scopedController !== undefined));
-      },
-      onFailure(cause) {
-        if (!scopedController && hasInterrupts2(cause)) {
-          controller.abort();
-        }
-        return failCause4(cause);
+    return withParentSpan2(exchange(request, (response) => {
+      span.attribute("http.response.status_code", response.status);
+      addHeaderAttributes(span, "response", response.headers, headerFilter, redactedHeaderNames);
+      if (response.status >= 400 && response.status < 600) {
+        span.attribute("error.type", String(response.status));
+        endSpanWithStatusError(fiber2, span, request, response);
       }
-    })));
+    }), span, {
+      captureStackTrace: false
+    });
   });
 })), succeed7);
 var endSpanWithStatusError = (fiber2, span, request, response) => {
@@ -115795,19 +116163,11 @@ var withCookiesRef = /* @__PURE__ */ dual(2, (self2, ref) => {
     const header = toRequestCookieHeader(cookies, request.url, now2());
     if (header === undefined)
       return request;
-    const withCookies = setHeader(request, "cookie", header);
-    const controller = scopedRequests.get(request);
-    if (controller !== undefined)
-      scopedRequests.set(withCookies, controller);
-    return withCookies;
+    return setHeader(request, "cookie", header);
   });
   return makeWith2((request) => tap2(self2.postprocess(flatMap4(request, addCookies)), (response) => update(ref, mergeIntoArray(response.url, response.cookies, now2()))), self2.preprocess);
 });
-var withScope = (self2) => transform4(self2, (effect2, request) => {
-  const controller = new AbortController;
-  scopedRequests.set(request, controller);
-  return andThen2(addFinalizer3(() => sync2(() => controller.abort())), effect2);
-});
+var withScope = (self2) => transformResponse(self2, provideServiceEffect2(RequestScope, scope2));
 var followRedirects = /* @__PURE__ */ dual((args2) => isHttpClient(args2[0]), (self2, maxRedirects) => makeWith2((request) => {
   const loop = (request2, redirects) => suspend2(() => {
     let currentRequest;
@@ -115818,7 +116178,7 @@ var followRedirects = /* @__PURE__ */ dual((args2) => isHttpClient(args2[0]), (s
       if (response.status < 300 || response.status >= 400 || !response.headers.location || redirects >= (maxRedirects ?? 10)) {
         return succeed7(response);
       }
-      const urlResult = fromString5(response.headers.location, response.request.url);
+      const urlResult = fromString6(response.headers.location, response.request.url);
       if (isFailure2(urlResult)) {
         return succeed7(response);
       }
@@ -115888,12 +116248,18 @@ var responseRegistry = /* @__PURE__ */ (() => {
     }
   };
 })();
-var scopedRequests = /* @__PURE__ */ new WeakMap;
+var RequestScope = /* @__PURE__ */ Reference("effect/http/HttpClient/RequestScope", {
+  defaultValue: () => {
+    return;
+  }
+});
 var responseControllers = /* @__PURE__ */ new WeakMap;
-var trackResponse = (response, controller, scoped4) => {
+var trackResponse = (response, controller, scoped4, urlParamsRedactedNames, redactedPath) => {
+  addResponseRedactedNames(response, urlParamsRedactedNames, redactedPath);
   if (!scoped4) {
     responseRegistry.register(response, controller);
     response = new InterruptibleResponse(response, controller);
+    addResponseRedactedNames(response, urlParamsRedactedNames, redactedPath);
   }
   responseControllers.set(response, controller);
   return response;
@@ -115906,8 +116272,8 @@ class InterruptibleResponse {
     this.original = original;
     this.controller = controller;
   }
+  [TypeId43] = TypeId43;
   [TypeId42] = TypeId42;
-  [TypeId41] = TypeId41;
   applyInterrupt(effect2) {
     return suspend2(() => {
       responseRegistry.unregister(this.original);
@@ -115979,7 +116345,7 @@ class InterruptibleResponse {
 var isTransientError = (error) => isTimeoutError2(error) || isTransientHttpError(error);
 var isTransientHttpError = (error) => isHttpClientError(error) && (error.reason._tag === "TransportError" || error.reason._tag === "StatusCodeError" && isTransientResponse(error.reason.response));
 var retryAfterOf = (input, nowMillis) => {
-  const response = isHttpClientError(input) ? input.response : hasProperty(input, TypeId42) ? input : undefined;
+  const response = isHttpClientError(input) ? input.response : hasProperty(input, TypeId43) ? input : undefined;
   return parseRetryAfter2(nowMillis, response?.headers["retry-after"]);
 };
 var withRetryAfter = (schedule2) => fromStep(map7(toStep(schedule2), (step) => (now2, input) => {
@@ -116116,7 +116482,7 @@ var normalizeProperties = /* @__PURE__ */ applyToSelfOrLastLinkEncodingIdempoten
 });
 
 // node_modules/effect/dist/http-api/HttpApiEndpoint.js
-var TypeId47 = "~effect/http-api/HttpApiEndpoint";
+var TypeId48 = "~effect/http-api/HttpApiEndpoint";
 function getPayloadSchemas(endpoint) {
   const result3 = [];
   for (const {
@@ -116142,7 +116508,7 @@ function getErrorSchemas(endpoint) {
   return Array.from(schemas);
 }
 var Proto12 = {
-  [TypeId47]: TypeId47,
+  [TypeId48]: TypeId48,
   pipe() {
     return pipeArguments(this, arguments);
   },
@@ -116190,7 +116556,7 @@ function makeProto(options2) {
   Object.setPrototypeOf(HttpApiEndpoint, Proto12);
   return Object.assign(HttpApiEndpoint, options2);
 }
-var make36 = (method) => (identifier2, path, options2) => {
+var make37 = (method) => (identifier2, path, options2) => {
   const disableCodecs = options2?.disableCodecs ?? false;
   const transformProperties = disableCodecs ? identity : toCodecHttpProperties;
   const payload = getPayload(options2?.payload, method, disableCodecs);
@@ -116432,37 +116798,37 @@ function validateStreamSuccess(schema2, method) {
 function hasReservedSseEventName(ast) {
   return hasReservedEventName(toEncoded(ast), new Set);
 }
-function hasReservedEventName(ast, seen) {
-  if (seen.has(ast))
+function hasReservedEventName(ast, seen2) {
+  if (seen2.has(ast))
     return false;
-  seen.add(ast);
+  seen2.add(ast);
   if (isUnion(ast)) {
-    return ast.types.some((type) => hasReservedEventName(type, seen));
+    return ast.types.some((type) => hasReservedEventName(type, seen2));
   }
   if (isSuspend(ast)) {
-    return hasReservedEventName(ast.thunk(), seen);
+    return hasReservedEventName(ast.thunk(), seen2);
   }
   if (!isObjects(ast))
     return false;
   const event = ast.propertySignatures.find((ps) => ps.name === "event");
-  return event !== undefined && hasReservedEventLiteral(event.type, seen);
+  return event !== undefined && hasReservedEventLiteral(event.type, seen2);
 }
-function hasReservedEventLiteral(ast, seen) {
-  if (seen.has(ast))
+function hasReservedEventLiteral(ast, seen2) {
+  if (seen2.has(ast))
     return false;
-  seen.add(ast);
+  seen2.add(ast);
   const encoded = toEncoded(ast);
   if (encoded !== ast) {
-    return hasReservedEventLiteral(encoded, seen);
+    return hasReservedEventLiteral(encoded, seen2);
   }
   if (isLiteral(ast)) {
     return ast.literal === reservedStreamFailureEvent;
   }
   if (isUnion(ast)) {
-    return ast.types.some((type) => hasReservedEventLiteral(type, seen));
+    return ast.types.some((type) => hasReservedEventLiteral(type, seen2));
   }
   if (isSuspend(ast)) {
-    return hasReservedEventLiteral(ast.thunk(), seen);
+    return hasReservedEventLiteral(ast.thunk(), seen2);
   }
   return false;
 }
@@ -116506,16 +116872,48 @@ function transformPayload(schema2, method) {
       return schema2;
   }
 }
-var get10 = /* @__PURE__ */ make36("GET");
-var post2 = /* @__PURE__ */ make36("POST");
-var put2 = /* @__PURE__ */ make36("PUT");
-var patch2 = /* @__PURE__ */ make36("PATCH");
-var del2 = /* @__PURE__ */ make36("DELETE");
+var get10 = /* @__PURE__ */ make37("GET");
+var post2 = /* @__PURE__ */ make37("POST");
+var put2 = /* @__PURE__ */ make37("PUT");
+var patch2 = /* @__PURE__ */ make37("PATCH");
+var del2 = /* @__PURE__ */ make37("DELETE");
+
+// node_modules/effect/dist/http-api/internal/redactedKeys.js
+var getRedactedKeys = (schema2) => {
+  if (schema2 === undefined)
+    return [];
+  const ast = schema2.ast;
+  if (!isObjects(ast) || ast.encoding !== undefined)
+    return hasRedacted(ast, new Set) ? undefined : [];
+  if (ast.indexSignatures.some((is3) => hasRedacted(is3.type, new Set)))
+    return;
+  return ast.propertySignatures.filter((ps) => hasRedacted(ps.type, new Set)).map((ps) => String(ps.name));
+};
+var hasRedacted = (ast, seen2) => {
+  const go = (ast2) => hasRedacted(ast2, seen2);
+  switch (ast._tag) {
+    case "Declaration":
+      return ast.annotations?.representation?.id === "effect/schema/Redacted" || ast.typeParameters.some(go);
+    case "Objects":
+      return ast.propertySignatures.some((ps) => go(ps.type)) || ast.indexSignatures.some((is3) => go(is3.type));
+    case "Union":
+      return ast.types.some(go);
+    case "Arrays":
+      return ast.elements.some(go) || ast.rest.some(go);
+    case "Suspend":
+      if (seen2.has(ast))
+        return false;
+      seen2.add(ast);
+      return go(ast.thunk());
+    default:
+      return false;
+  }
+};
 
 // node_modules/effect/dist/http-api/HttpApi.js
-var TypeId48 = "~effect/http-api/HttpApi";
+var TypeId49 = "~effect/http-api/HttpApi";
 var Proto13 = {
-  [TypeId48]: TypeId48,
+  [TypeId49]: TypeId49,
   pipe() {
     return pipeArguments(this, arguments);
   },
@@ -116579,7 +116977,7 @@ var makeProto2 = (options2) => {
   Object.setPrototypeOf(HttpApi, Proto13);
   return Object.assign(HttpApi, options2);
 };
-var make37 = (identifier2) => makeProto2({
+var make38 = (identifier2) => makeProto2({
   identifier: identifier2,
   groups: {},
   annotations: empty()
@@ -116611,17 +117009,17 @@ var reflect = (self2, options2) => {
   }
 };
 var extractResponseContent = (schemas, getStatus) => {
-  const map12 = new Map;
+  const map13 = new Map;
   schemas.forEach(add4);
-  return map12;
+  return map13;
   function add4(schema2) {
     const body = isWithHeaders(schema2) ? schema2.schema : schema2;
     if (isStreamSchema(body) || isUpgrade(body))
       return;
     const status2 = getStatus(schema2);
-    const schemas2 = map12.get(status2);
+    const schemas2 = map13.get(status2);
     if (schemas2 === undefined) {
-      map12.set(status2, [schema2]);
+      map13.set(status2, [schema2]);
     } else {
       schemas2.push(schema2);
     }
@@ -116647,6 +117045,9 @@ class SuccessParseOptions extends (/* @__PURE__ */ Service()("effect/http-api/Ht
 
 class ErrorParseOptions extends (/* @__PURE__ */ Service()("effect/http-api/HttpApi/ErrorParseOptions")) {
 }
+
+class RedactedNames extends (/* @__PURE__ */ Service()("effect/http-api/HttpApi/RedactedNames")) {
+}
 var getSlotParseOptions = (annotations) => {
   const fallback = getOrUndefined2(annotations, ParseOptions);
   return {
@@ -116658,11 +117059,48 @@ var getSlotParseOptions = (annotations) => {
     error: getOrUndefined2(annotations, ErrorParseOptions) ?? fallback
   };
 };
+var getEndpointRedactedNames = (api, group, endpoint) => {
+  const query2 = [];
+  const headers = [];
+  const addQuery = (name) => {
+    query2.push(name);
+    if (typeof name === "string")
+      query2.push(new RegExp(`^${escape2(name)}\\[`, "i"));
+  };
+  for (const annotations of [api.annotations, group.annotations, endpoint.annotations]) {
+    const options2 = getOrUndefined2(annotations, RedactedNames);
+    if (options2 === undefined)
+      continue;
+    options2.query?.forEach(addQuery);
+    if (options2.headers !== undefined)
+      headers.push(...options2.headers);
+  }
+  const querySchemas = hasBody(endpoint.method) ? [endpoint.query] : [endpoint.query, ...getPayloadSchemas(endpoint)];
+  for (const schema2 of querySchemas)
+    (getRedactedKeys(schema2) ?? redactAll).forEach(addQuery);
+  headers.push(...getRedactedKeys(endpoint.headers) ?? redactAll);
+  return query2.length === 0 && headers.length === 0 ? undefined : {
+    query: query2,
+    headers
+  };
+};
+var getEndpointRedactedParams = (api, group, endpoint) => {
+  const explicit = [api.annotations, group.annotations, endpoint.annotations].flatMap((annotations) => getOrUndefined2(annotations, RedactedNames)?.params ?? []);
+  const keys3 = getRedactedKeys(endpoint.params);
+  return keys3 === undefined ? {
+    names: explicit,
+    all: true
+  } : {
+    names: [...explicit, ...keys3],
+    all: false
+  };
+};
+var redactAll = [/^/];
 
 // node_modules/effect/dist/http-api/HttpApiGroup.js
-var TypeId49 = "~effect/http-api/HttpApiGroup";
+var TypeId50 = "~effect/http-api/HttpApiGroup";
 var Proto14 = {
-  [TypeId49]: TypeId49,
+  [TypeId50]: TypeId50,
   add(...toAdd) {
     const endpoints = {
       ...this.endpoints
@@ -116727,7 +117165,7 @@ var makeProto3 = (options2) => {
   HttpApiGroup.key = `effect/http-api/HttpApiGroup/${options2.identifier}`;
   return Object.assign(HttpApiGroup, options2);
 };
-var make38 = (identifier2, options2) => makeProto3({
+var make39 = (identifier2, options2) => makeProto3({
   identifier: identifier2,
   topLevel: options2?.topLevel ?? false,
   endpoints: {},
@@ -116735,7 +117173,7 @@ var make38 = (identifier2, options2) => makeProto3({
 });
 
 // node_modules/effect/dist/http-api/HttpApiMiddleware.js
-var TypeId50 = "~effect/http-api/HttpApiMiddleware";
+var TypeId51 = "~effect/http-api/HttpApiMiddleware";
 var SecurityTypeId = "~effect/http-api/HttpApiMiddleware/Security";
 var Service2 = () => (id2, options2) => {
   const limit = getStackTraceLimit();
@@ -116754,7 +117192,7 @@ var Service2 = () => (id2, options2) => {
       return creationError?.stack;
     }
   });
-  self2[TypeId50] = TypeId50;
+  self2[TypeId51] = TypeId51;
   self2.error = getError(options2?.error);
   self2.requiredForClient = options2?.requiredForClient ?? false;
   if (options2?.security !== undefined) {
@@ -117703,7 +118141,7 @@ var PullRequestDiffFileContentsResult = Struct({
   newContents: String6
 });
 var MAX_FILE_PATH_LENGTH = 4096;
-var FilePath = String6.check(isNonEmpty(), isMaxLength(MAX_FILE_PATH_LENGTH));
+var FilePath = String6.check(isNonEmpty2(), isMaxLength(MAX_FILE_PATH_LENGTH));
 var PullRequestFileViewedState = Literals(["unviewed", "viewed", "dismissed"]);
 var PullRequestFileViewed = Struct({
   path: FilePath,
@@ -117745,7 +118183,7 @@ var PullRequestActionInput = Struct({
   updateMethod: optional2(PullRequestUpdateMethod),
   replyWithSummary: optional2(Literal2(true))
 });
-var CommentBody = String6.check(isNonEmpty()).check(isMaxLength(65536));
+var CommentBody = String6.check(isNonEmpty2()).check(isMaxLength(65536));
 var PullRequestCommentInput = Struct({
   ...PullRequestRef.fields,
   body: CommentBody
@@ -118124,7 +118562,7 @@ var ProjectSearchEntriesResult = Struct({
 });
 var ProjectSearchContentsInput = Struct({
   cwd: TrimmedNonEmptyString,
-  query: String6.check(isNonEmpty(), isMaxLength(256)),
+  query: String6.check(isNonEmpty2(), isMaxLength(256)),
   limit: PositiveInt.check(isLessThanOrEqualTo5(PROJECT_SEARCH_CONTENTS_MAX_LIMIT)),
   caseSensitive: Boolean3,
   wholeWord: Boolean3,
@@ -119704,7 +120142,7 @@ var OrchestrationV2TurnItem = Union2([
   })
 ]);
 var isUnknownTurnItem = hasUnknownUnionTag(OrchestrationV2TurnItem.members, "type");
-var turnItemArray = (union5) => ForwardCompatibleUnionArray(union5.members, "type");
+var turnItemArray = (union4) => ForwardCompatibleUnionArray(union4.members, "type");
 var projectedTurnItemArray = (row, rowWithUnknownItem) => ArraySchema(rowWithUnknownItem).pipe(decodeTo2(ArraySchema(toType2(row)), transform3({
   decode: (rows) => rows.filter((projected) => !isUnknownUnionMember(projected.item)),
   encode: (rows) => rows
@@ -121742,9 +122180,9 @@ var ProviderReplayNdjsonRecord = Union2([
 ]);
 
 // node_modules/effect/dist/http-api/HttpApiSecurity.js
-var TypeId51 = "~effect/http-api/HttpApiSecurity";
+var TypeId52 = "~effect/http-api/HttpApiSecurity";
 var Proto15 = {
-  [TypeId51]: TypeId51,
+  [TypeId52]: TypeId52,
   pipe() {
     return pipeArguments(this, arguments);
   }
@@ -122491,11 +122929,11 @@ var RelayHealthResponse = Struct({
   ok: Boolean3,
   service: Literal2("relay")
 });
-var RelayHealthGroup = make38("health").add(get10("health", "/health", {
+var RelayHealthGroup = make39("health").add(get10("health", "/health", {
   success: RelayHealthResponse,
   error: RelayInternalError
 }).annotate(Summary, "Check relay health")).annotate(Description, "Service health and readiness.");
-var RelayMetadataGroup = make38("metadata").add(get10("authorizationServer", "/.well-known/oauth-authorization-server", {
+var RelayMetadataGroup = make39("metadata").add(get10("authorizationServer", "/.well-known/oauth-authorization-server", {
   success: RelayAuthorizationServerMetadata
 }).annotate(Summary, "Read OAuth authorization-server metadata"), get10("protectedResource", "/.well-known/oauth-protected-resource", {
   success: RelayProtectedResourceMetadata
@@ -122526,8 +122964,8 @@ var RelayUnregisterDeviceEndpoint = del2("unregisterDevice", "/v1/mobile/devices
   success: RelayOkResponse,
   error: RelayAuthAndInternalErrors
 }).annotate(Summary, "Unregister a mobile device");
-var RelayMobileGroup = make38("mobile").add(RelayRegisterDeviceEndpoint, RelayRegisterLiveActivityEndpoint, RelayAgentActivitySnapshotEndpoint, RelayUnregisterDeviceEndpoint).annotate(Description, "Mobile push-notification and Live Activity registration.").middleware(RelayDpopClientAuth);
-var RelayClientGroup = make38("client").add(get10("listEnvironments", "/v1/environments", {
+var RelayMobileGroup = make39("mobile").add(RelayRegisterDeviceEndpoint, RelayRegisterLiveActivityEndpoint, RelayAgentActivitySnapshotEndpoint, RelayUnregisterDeviceEndpoint).annotate(Description, "Mobile push-notification and Live Activity registration.").middleware(RelayDpopClientAuth);
+var RelayClientGroup = make39("client").add(get10("listEnvironments", "/v1/environments", {
   headers: RelayBearerRequestHeaders,
   success: RelayListEnvironmentsResponse,
   error: RelayAuthAndInternalErrors
@@ -122578,7 +123016,7 @@ var RelayExchangeDpopAccessTokenEndpoint = post2("exchangeDpopAccessToken", "/v1
   success: RelayDpopAccessTokenResponse,
   error: RelayAuthAndInternalErrors
 }).annotate(Summary, "Exchange a Clerk token for a DPoP access token").annotate(Description, "Bootstrap endpoint. Send the DPoP proof JWT in the dpop header and the Clerk token in subject_token. The returned access token is bound to the proof key.");
-var RelayTokenGroup = make38("token").add(RelayExchangeDpopAccessTokenEndpoint).annotate(Description, "OAuth token exchange for DPoP-bound client access.");
+var RelayTokenGroup = make39("token").add(RelayExchangeDpopAccessTokenEndpoint).annotate(Description, "OAuth token exchange for DPoP-bound client access.");
 var RelayConnectEnvironmentEndpoint = post2("connectEnvironment", "/v1/environments/:environmentId/connect", {
   headers: RelayDpopRequestHeaders,
   params: Struct({
@@ -122596,14 +123034,14 @@ var RelayGetEnvironmentStatusEndpoint = post2("getEnvironmentStatus", "/v1/envir
   success: RelayEnvironmentStatusResponse,
   error: RelayEnvironmentConnectErrors
 }).annotate(Summary, "Check environment status");
-var RelayDpopClientGroup = make38("dpopClient").add(RelayConnectEnvironmentEndpoint, RelayGetEnvironmentStatusEndpoint).annotate(Description, "DPoP-authenticated client access to linked environments.").middleware(RelayDpopClientAuth);
+var RelayDpopClientGroup = make39("dpopClient").add(RelayConnectEnvironmentEndpoint, RelayGetEnvironmentStatusEndpoint).annotate(Description, "DPoP-authenticated client access to linked environments.").middleware(RelayDpopClientAuth);
 var RelayEnvironmentLinkPreferencesRequest = Struct({
   holdWebhooksWhileOffline: Boolean3
 });
 var RelayWakeHeldHooksResponse = Struct({
   pending: Boolean3
 });
-var RelayServerGroup = make38("server").add(post2("registerManagedEndpointRecovery", "/v1/environments/:environmentId/tunnel/recovery", {
+var RelayServerGroup = make39("server").add(post2("registerManagedEndpointRecovery", "/v1/environments/:environmentId/tunnel/recovery", {
   params: Struct({
     environmentId: EnvironmentId
   }),
@@ -122642,16 +123080,16 @@ var RelayHookParams = Struct({
 });
 var RELAY_HOOK_PATH = "/v1/hooks/:endpointKey/:hookId/:token";
 var relayHookEndpoint = { params: RelayHookParams };
-var RelayHooksGroup = make38("hooks").add(post2("forwardPost", RELAY_HOOK_PATH, relayHookEndpoint), put2("forwardPut", RELAY_HOOK_PATH, relayHookEndpoint), patch2("forwardPatch", RELAY_HOOK_PATH, relayHookEndpoint), get10("forwardGet", RELAY_HOOK_PATH, relayHookEndpoint)).annotate(Description, "Forward webhook requests to an environment.");
+var RelayHooksGroup = make39("hooks").add(post2("forwardPost", RELAY_HOOK_PATH, relayHookEndpoint), put2("forwardPut", RELAY_HOOK_PATH, relayHookEndpoint), patch2("forwardPatch", RELAY_HOOK_PATH, relayHookEndpoint), get10("forwardGet", RELAY_HOOK_PATH, relayHookEndpoint)).annotate(Description, "Forward webhook requests to an environment.");
 var RelayMobileTelemetrySignal = Literals(["logs", "metrics", "traces"]);
 var RelayMobileTelemetryParams = Struct({
   projectId: String6.check(isGUID()),
   signal: RelayMobileTelemetrySignal
 });
-var RelayMobileTelemetryGroup = make38("mobileTelemetry").add(post2("ingest", "/v1/mobile/observe/:projectId/v1/:signal", {
+var RelayMobileTelemetryGroup = make39("mobileTelemetry").add(post2("ingest", "/v1/mobile/observe/:projectId/v1/:signal", {
   params: RelayMobileTelemetryParams
 })).annotate(Description, "Receive mobile app telemetry from expo-observe.");
-var RelayApi = make37("RelayApi").add(RelayHealthGroup, RelayMetadataGroup, RelayMobileGroup, RelayClientGroup, RelayTokenGroup, RelayDpopClientGroup, RelayServerGroup, RelayHooksGroup, RelayMobileTelemetryGroup).annotate(Title, "T3 Code Relay API").annotate(Version, "1.0.0").annotate(Description, "Control-plane API for linking T3 environments, connecting authorized clients, and publishing agent activity.");
+var RelayApi = make38("RelayApi").add(RelayHealthGroup, RelayMetadataGroup, RelayMobileGroup, RelayClientGroup, RelayTokenGroup, RelayDpopClientGroup, RelayServerGroup, RelayHooksGroup, RelayMobileTelemetryGroup).annotate(Title, "T3 Code Relay API").annotate(Version, "1.0.0").annotate(Description, "Control-plane API for linking T3 environments, connecting authorized clients, and publishing agent activity.");
 
 // vendor/t3/packages/contracts/src/environmentHttp.ts
 var OptionalBearerHeaders = Struct({
@@ -122961,12 +123399,12 @@ var AuthOtherClientSessionsRevokeResult = Struct({
   revokedCount: Number6
 });
 
-class EnvironmentMetadataHttpApi extends make38("metadata").add(get10("descriptor", "/.well-known/t3/environment", {
+class EnvironmentMetadataHttpApi extends make39("metadata").add(get10("descriptor", "/.well-known/t3/environment", {
   success: ExecutionEnvironmentDescriptor
 })) {
 }
 
-class EnvironmentAuthHttpApi extends make38("auth").add(get10("session", "/api/auth/session", {
+class EnvironmentAuthHttpApi extends make39("auth").add(get10("session", "/api/auth/session", {
   headers: OptionalBearerHeaders,
   success: AuthSessionState,
   error: [EnvironmentInternalError]
@@ -123010,7 +123448,7 @@ class EnvironmentAuthHttpApi extends make38("auth").add(get10("session", "/api/a
 }).middleware(EnvironmentAuthenticatedAuth)) {
 }
 
-class EnvironmentMcpOAuthHttpApi extends make38("mcpOAuth").add(get10("protectedResource", "/.well-known/oauth-protected-resource", {
+class EnvironmentMcpOAuthHttpApi extends make39("mcpOAuth").add(get10("protectedResource", "/.well-known/oauth-protected-resource", {
   success: AuthMcpProtectedResourceMetadata
 })).add(get10("mcpProtectedResource", "/.well-known/oauth-protected-resource/mcp", {
   success: AuthMcpProtectedResourceMetadata
@@ -123063,7 +123501,7 @@ var EnvironmentOrchestrationThreadHistoryErrors = [
   EnvironmentInternalError
 ];
 
-class EnvironmentOrchestrationHttpApi extends make38("orchestration").add(get10("shellSnapshot", "/api/orchestration/shell", {
+class EnvironmentOrchestrationHttpApi extends make39("orchestration").add(get10("shellSnapshot", "/api/orchestration/shell", {
   headers: OrchestrationProtocolHeaders,
   query: EnvironmentOrchestrationShellSnapshotQuery,
   success: OrchestrationV2ShellSnapshot,
@@ -123093,7 +123531,7 @@ class EnvironmentOrchestrationHttpApi extends make38("orchestration").add(get10(
 }).middleware(EnvironmentAuthenticatedAuth)) {
 }
 
-class EnvironmentProjectsHttpApi extends make38("projects").add(get10("snapshot", "/api/projects", {
+class EnvironmentProjectsHttpApi extends make39("projects").add(get10("snapshot", "/api/projects", {
   headers: OptionalBearerHeaders,
   success: ProjectSnapshot,
   error: EnvironmentProjectSnapshotErrors
@@ -123105,7 +123543,7 @@ class EnvironmentProjectsHttpApi extends make38("projects").add(get10("snapshot"
 }).middleware(EnvironmentAuthenticatedAuth)) {
 }
 
-class EnvironmentPullRequestsHttpApi extends make38("pullRequests").add(post2("diff", "/api/pull-requests/diff", {
+class EnvironmentPullRequestsHttpApi extends make39("pullRequests").add(post2("diff", "/api/pull-requests/diff", {
   headers: OptionalBearerHeaders,
   payload: PullRequestDiffInput,
   success: PullRequestDiffResult,
@@ -123122,7 +123560,7 @@ class EnvironmentPullRequestsHttpApi extends make38("pullRequests").add(post2("d
 class EnvironmentVoiceBodyLimit extends Service2()("EnvironmentVoiceBodyLimit", { error: EnvironmentRequestInvalidError }) {
 }
 
-class EnvironmentVoiceHttpApi extends make38("voice").add(get10("cloudKeys", "/api/voice/cloud/keys", {
+class EnvironmentVoiceHttpApi extends make39("voice").add(get10("cloudKeys", "/api/voice/cloud/keys", {
   headers: OptionalBearerHeaders,
   success: CloudSpeechKeys,
   error: EnvironmentScopedOperationErrors
@@ -123210,7 +123648,7 @@ class EnvironmentVoiceHttpApi extends make38("voice").add(get10("cloudKeys", "/a
 }).middleware(EnvironmentAuthenticatedAuth)) {
 }
 
-class EnvironmentConnectHttpApi extends make38("connect").add(post2("linkProof", "/api/connect/link-proof", {
+class EnvironmentConnectHttpApi extends make39("connect").add(post2("linkProof", "/api/connect/link-proof", {
   headers: OptionalBearerHeaders,
   payload: RelayLinkProofRequest,
   success: RelayEnvironmentLinkProof,
@@ -123258,10 +123696,10 @@ var webhookEndpoint = {
 };
 var WEBHOOK_PATH = "/api/hooks/:hookId/:token";
 
-class EnvironmentWebhooksHttpApi extends make38("webhooks").add(post2("webhookPost", WEBHOOK_PATH, webhookEndpoint)).add(put2("webhookPut", WEBHOOK_PATH, webhookEndpoint)).add(patch2("webhookPatch", WEBHOOK_PATH, webhookEndpoint)).add(get10("webhookGet", WEBHOOK_PATH, webhookEndpoint)) {
+class EnvironmentWebhooksHttpApi extends make39("webhooks").add(post2("webhookPost", WEBHOOK_PATH, webhookEndpoint)).add(put2("webhookPut", WEBHOOK_PATH, webhookEndpoint)).add(patch2("webhookPatch", WEBHOOK_PATH, webhookEndpoint)).add(get10("webhookGet", WEBHOOK_PATH, webhookEndpoint)) {
 }
 
-class EnvironmentHttpApi extends make37("environment").add(EnvironmentMetadataHttpApi).add(EnvironmentAuthHttpApi).add(EnvironmentMcpOAuthHttpApi).add(EnvironmentOrchestrationHttpApi).add(EnvironmentPullRequestsHttpApi).add(EnvironmentProjectsHttpApi).add(EnvironmentVoiceHttpApi).add(EnvironmentConnectHttpApi).add(EnvironmentWebhooksHttpApi) {
+class EnvironmentHttpApi extends make38("environment").add(EnvironmentMetadataHttpApi).add(EnvironmentAuthHttpApi).add(EnvironmentMcpOAuthHttpApi).add(EnvironmentOrchestrationHttpApi).add(EnvironmentPullRequestsHttpApi).add(EnvironmentProjectsHttpApi).add(EnvironmentVoiceHttpApi).add(EnvironmentConnectHttpApi).add(EnvironmentWebhooksHttpApi) {
 }
 // vendor/t3/packages/contracts/src/relayClient.ts
 var RelayClientStatusSchema = Union2([
@@ -125843,7 +126281,7 @@ var DesktopWslStateSchema = Struct({
   preflightError: NullOr(String6)
 });
 var DesktopPreviewColorSchemeSchema = Literals(["system", "light", "dark"]);
-var DesktopPreviewTabIdSchema = String6.check(isTrimmed()).check(isNonEmpty());
+var DesktopPreviewTabIdSchema = String6.check(isTrimmed()).check(isNonEmpty2());
 var DesktopPreviewRecordingInputSchema = Union2([
   Struct({
     type: Literal2("pointer"),
@@ -126025,11 +126463,11 @@ var DesktopPreviewAnnotationSendEnabledInputSchema = Struct({
   enabled: Boolean3
 });
 var DesktopPreviewArtifactInputSchema = Struct({
-  path: String6.check(isTrimmed()).check(isNonEmpty())
+  path: String6.check(isTrimmed()).check(isNonEmpty2())
 });
 var DesktopPreviewRecordingSaveInputSchema = Struct({
   tabId: DesktopPreviewTabIdSchema,
-  mimeType: String6.check(isTrimmed()).check(isNonEmpty()),
+  mimeType: String6.check(isTrimmed()).check(isNonEmpty2()),
   data: Uint8Array2
 });
 var DesktopMediaReadSchema = Struct({
@@ -126136,7 +126574,7 @@ var TerminalAttachInput = Struct({
 var TerminalObserveInput = TerminalSessionInput;
 var TerminalWriteInput = Struct({
   ...TerminalSessionInput.fields,
-  data: String6.check(isNonEmpty()).check(isMaxLength(65536))
+  data: String6.check(isNonEmpty2()).check(isMaxLength(65536))
 });
 var TerminalResizeInput = Struct({
   ...TerminalSessionInput.fields,
@@ -126151,9 +126589,9 @@ var TerminalCloseInput = Struct({
 });
 var TerminalSessionStatus = Literals(["starting", "running", "exited", "error"]);
 var TerminalSessionSnapshot = Struct({
-  threadId: String6.check(isNonEmpty()),
-  terminalId: String6.check(isNonEmpty()),
-  cwd: String6.check(isNonEmpty()),
+  threadId: String6.check(isNonEmpty2()),
+  terminalId: String6.check(isNonEmpty2()),
+  cwd: String6.check(isNonEmpty2()),
   worktreePath: NullOr(TrimmedNonEmptyStringSchema2),
   status: TerminalSessionStatus,
   pid: NullOr(Int.check(isGreaterThan4(0))),
@@ -126167,9 +126605,9 @@ var TerminalSessionSnapshot = Struct({
   rows: optional2(TerminalRowsSchema)
 });
 var TerminalSummary = Struct({
-  threadId: String6.check(isNonEmpty()),
-  terminalId: String6.check(isNonEmpty()),
-  cwd: String6.check(isNonEmpty()),
+  threadId: String6.check(isNonEmpty2()),
+  terminalId: String6.check(isNonEmpty2()),
+  cwd: String6.check(isNonEmpty2()),
   worktreePath: NullOr(TrimmedNonEmptyStringSchema2),
   status: TerminalSessionStatus,
   pid: NullOr(Int.check(isGreaterThan4(0))),
@@ -126189,8 +126627,8 @@ var TerminalMetadataUpsertEvent = Struct({
 });
 var TerminalMetadataRemoveEvent = Struct({
   type: Literal2("remove"),
-  threadId: String6.check(isNonEmpty()),
-  terminalId: String6.check(isNonEmpty())
+  threadId: String6.check(isNonEmpty2()),
+  terminalId: String6.check(isNonEmpty2())
 });
 var TerminalMetadataStreamEvent = Union2([
   TerminalMetadataSnapshotEvent,
@@ -126198,8 +126636,8 @@ var TerminalMetadataStreamEvent = Union2([
   TerminalMetadataRemoveEvent
 ]);
 var TerminalEventBaseSchema = Struct({
-  threadId: String6.check(isNonEmpty()),
-  terminalId: String6.check(isNonEmpty()),
+  threadId: String6.check(isNonEmpty2()),
+  terminalId: String6.check(isNonEmpty2()),
   sequence: optional2(Int.check(isGreaterThanOrEqualTo4(0)))
 });
 var TerminalStartedEvent = Struct({
@@ -126225,7 +126663,7 @@ var TerminalClosedEvent = Struct({
 var TerminalErrorEvent = Struct({
   ...TerminalEventBaseSchema.fields,
   type: Literal2("error"),
-  message: String6.check(isNonEmpty())
+  message: String6.check(isNonEmpty2())
 });
 var TerminalClearedEvent = Struct({
   ...TerminalEventBaseSchema.fields,
@@ -127590,7 +128028,7 @@ class ServerSelfUpdateError extends TaggedError3()("ServerSelfUpdateError", {
 }
 // vendor/t3/packages/contracts/src/git.ts
 var TrimmedNonEmptyStringSchema3 = TrimmedNonEmptyString;
-var GitFilePath = String6.check(isNonEmpty());
+var GitFilePath = String6.check(isNonEmpty2());
 var GIT_LIST_BRANCHES_MAX_LIMIT = 200;
 var GitStackedAction = Literals([
   "commit",
@@ -129238,7 +129676,7 @@ var T3_PROJECT_FILE_PATH_MAX_LENGTH = 512;
 var T3_PROJECT_FILE_MAX_SCRIPTS = 50;
 var trimmedNonEmpty = (annotations, maxLength) => {
   const annotated = String6.annotate(annotations);
-  const encoded = maxLength === undefined ? annotated.check(isNonEmpty()) : annotated.check(isNonEmpty(), isMaxLength(maxLength));
+  const encoded = maxLength === undefined ? annotated.check(isNonEmpty2()) : annotated.check(isNonEmpty2(), isMaxLength(maxLength));
   return encoded.pipe(decodeTo2(encoded, trim3()));
 };
 var T3ProjectFileScript = Struct({
@@ -131111,7 +131549,7 @@ function getStreamSchemas(schema2) {
 }
 var schema2 = /* @__PURE__ */ declare(isStream);
 function Stream4(success, error) {
-  return make24(schema2.ast, {
+  return make25(schema2.ast, {
     [StreamSchemaTypeId2]: StreamSchemaTypeId2,
     success,
     error
@@ -131119,9 +131557,9 @@ function Stream4(success, error) {
 }
 
 // node_modules/effect/dist/rpc/Rpc.js
-var TypeId52 = "~effect/rpc/Rpc";
+var TypeId53 = "~effect/rpc/Rpc";
 var Proto16 = {
-  [TypeId52]: TypeId52,
+  [TypeId53]: TypeId53,
   pipe() {
     return pipeArguments(this, arguments);
   },
@@ -131210,7 +131648,7 @@ var makeProto4 = (options2) => {
   Rpc.key = `effect/rpc/Rpc/${options2._tag}`;
   return Rpc;
 };
-var make39 = (tag2, options2) => {
+var make40 = (tag2, options2) => {
   const successSchema = options2?.success ?? Void2;
   const errorSchema = options2?.error ?? Never2;
   const defectSchema = options2?.defect ?? Defect();
@@ -131254,6 +131692,9 @@ var exitSchema = (self2) => {
 };
 var ParseOptions2 = /* @__PURE__ */ Reference("effect/rpc/Rpc/ParseOptions", {
   defaultValue: () => defaultParseOptions
+});
+var TracingEnabled = /* @__PURE__ */ Reference("effect/rpc/Rpc/TracingEnabled", {
+  defaultValue: () => "both"
 });
 var WrapperTypeId = "~effect/rpc/Rpc/Wrapper";
 var isWrapper = (u) => (WrapperTypeId in u);
@@ -131390,19 +131831,22 @@ var RpcGroupProto = {
       requests,
       annotations: this.annotations
     });
+  },
+  pipe() {
+    return pipeArguments(this, arguments);
   }
 };
 var makeProto5 = (options2) => Object.assign(function() {}, RpcGroupProto, {
   requests: options2.requests,
   annotations: options2.annotations
 });
-var make40 = (...rpcs) => makeProto5({
+var make41 = (...rpcs) => makeProto5({
   requests: new Map(rpcs.map((rpc) => [rpc._tag, rpc])),
   annotations: empty()
 });
 
 // node_modules/effect/dist/rpc/RpcMiddleware.js
-var TypeId53 = "~effect/rpc/RpcMiddleware";
+var TypeId54 = "~effect/rpc/RpcMiddleware";
 var Service3 = () => (id2, options2) => {
   const limit = getStackTraceLimit();
   let creationError;
@@ -131420,7 +131864,7 @@ var Service3 = () => (id2, options2) => {
       return creationError?.stack;
     }
   });
-  ServiceClass_[TypeId53] = TypeId53;
+  ServiceClass_[TypeId54] = TypeId54;
   ServiceClass_.error = options2?.error ?? Never2;
   ServiceClass_.requiredForClient = options2?.requiredForClient ?? false;
   return ServiceClass;
@@ -131681,27 +132125,27 @@ var WS_METHODS = {
   subscribeAuthAccess: "subscribeAuthAccess",
   subscribeResourceTelemetry: "subscribeResourceTelemetry"
 };
-var WsServerUpsertKeybindingRpc = make39(WS_METHODS.serverUpsertKeybinding, {
+var WsServerUpsertKeybindingRpc = make40(WS_METHODS.serverUpsertKeybinding, {
   payload: ServerUpsertKeybindingInput,
   success: ServerUpsertKeybindingResult,
   error: Union2([KeybindingsConfigError, EnvironmentAuthorizationError])
 });
-var WsServerRemoveKeybindingRpc = make39(WS_METHODS.serverRemoveKeybinding, {
+var WsServerRemoveKeybindingRpc = make40(WS_METHODS.serverRemoveKeybinding, {
   payload: ServerRemoveKeybindingInput,
   success: ServerRemoveKeybindingResult,
   error: Union2([KeybindingsConfigError, EnvironmentAuthorizationError])
 });
-var WsServerProbeRpc = make39(WS_METHODS.serverProbe, {
+var WsServerProbeRpc = make40(WS_METHODS.serverProbe, {
   payload: Struct({}),
   success: Struct({}),
   error: EnvironmentAuthorizationError
 });
-var WsServerGetConfigRpc = make39(WS_METHODS.serverGetConfig, {
+var WsServerGetConfigRpc = make40(WS_METHODS.serverGetConfig, {
   payload: Struct({}),
   success: ServerConfig,
   error: Union2([KeybindingsConfigError, ServerSettingsError, EnvironmentAuthorizationError])
 });
-var WsServerRefreshProvidersRpc = make39(WS_METHODS.serverRefreshProviders, {
+var WsServerRefreshProvidersRpc = make40(WS_METHODS.serverRefreshProviders, {
   payload: Struct({
     instanceId: optional2(ProviderInstanceId),
     cwd: optional2(TrimmedNonEmptyString),
@@ -131716,152 +132160,152 @@ var WsServerRefreshProvidersRpc = make39(WS_METHODS.serverRefreshProviders, {
   success: ServerProviderUpdatedPayload,
   error: Union2([EnvironmentAuthorizationError, ProviderSetupError])
 });
-var WsServerUpdateProviderRpc = make39(WS_METHODS.serverUpdateProvider, {
+var WsServerUpdateProviderRpc = make40(WS_METHODS.serverUpdateProvider, {
   payload: ServerProviderUpdateInput,
   success: ServerProviderUpdatedPayload,
   error: Union2([ServerProviderUpdateError, EnvironmentAuthorizationError])
 });
 var ProviderSetupRpcError = Union2([ProviderSetupError, EnvironmentAuthorizationError]);
-var WsProviderConsumeResetCreditRpc = make39(WS_METHODS.providerConsumeResetCredit, {
+var WsProviderConsumeResetCreditRpc = make40(WS_METHODS.providerConsumeResetCredit, {
   payload: ProviderConsumeResetCreditInput,
   success: ProviderConsumeResetCreditResult,
   error: Union2([ProviderSetupError, UsageLimitSourceError, EnvironmentAuthorizationError])
 });
-var WsProviderAuthStartRpc = make39(WS_METHODS.providerAuthStart, {
+var WsProviderAuthStartRpc = make40(WS_METHODS.providerAuthStart, {
   payload: ProviderAuthStartInput,
   success: ProviderAuthState,
   error: ProviderSetupRpcError
 });
-var WsProviderAuthRespondRpc = make39(WS_METHODS.providerAuthRespond, {
+var WsProviderAuthRespondRpc = make40(WS_METHODS.providerAuthRespond, {
   payload: ProviderAuthRespondInput,
   success: ProviderAuthState,
   error: ProviderSetupRpcError
 });
-var WsProviderAuthCompleteRpc = make39(WS_METHODS.providerAuthComplete, {
+var WsProviderAuthCompleteRpc = make40(WS_METHODS.providerAuthComplete, {
   payload: ProviderAuthCompleteInput,
   success: ProviderAuthState,
   error: ProviderSetupRpcError
 });
-var WsChatGptReconnectProfileRpc = make39(WS_METHODS.chatGptReconnectProfile, {
+var WsChatGptReconnectProfileRpc = make40(WS_METHODS.chatGptReconnectProfile, {
   payload: ChatGptReconnectProfileInput,
   success: NullOr(ChatGptReconnectProfile),
   error: ProviderSetupRpcError
 });
-var WsChatGptImportProfileRpc = make39(WS_METHODS.chatGptImportProfile, {
+var WsChatGptImportProfileRpc = make40(WS_METHODS.chatGptImportProfile, {
   payload: ChatGptImportProfileInput,
   success: ProviderAuthState,
   error: ProviderSetupRpcError
 });
-var WsChatGptHandoffSubscribeRpc = make39(WS_METHODS.chatGptHandoffSubscribe, {
+var WsChatGptHandoffSubscribeRpc = make40(WS_METHODS.chatGptHandoffSubscribe, {
   payload: ChatGptHandoffInput,
   success: ChatGptHandoffState,
   error: ProviderSetupRpcError,
   stream: true
 });
-var WsProviderAuthCancelRpc = make39(WS_METHODS.providerAuthCancel, {
+var WsProviderAuthCancelRpc = make40(WS_METHODS.providerAuthCancel, {
   payload: ProviderAuthCancelInput,
   success: ProviderAuthState,
   error: ProviderSetupRpcError
 });
-var WsProviderAuthRemoveMethodRpc = make39(WS_METHODS.providerAuthRemoveMethod, {
+var WsProviderAuthRemoveMethodRpc = make40(WS_METHODS.providerAuthRemoveMethod, {
   payload: ProviderAuthRemoveMethodInput,
   success: ProviderAuthState,
   error: ProviderSetupRpcError
 });
-var WsProviderAuthLogoutRpc = make39(WS_METHODS.providerAuthLogout, {
+var WsProviderAuthLogoutRpc = make40(WS_METHODS.providerAuthLogout, {
   payload: ProviderSetupInput,
   success: ProviderAuthState,
   error: ProviderSetupRpcError
 });
-var WsProviderAuthSubscribeRpc = make39(WS_METHODS.providerAuthSubscribe, {
+var WsProviderAuthSubscribeRpc = make40(WS_METHODS.providerAuthSubscribe, {
   payload: ProviderSetupInput,
   success: ProviderAuthState,
   error: ProviderSetupRpcError,
   stream: true
 });
-var WsProviderInstallStartRpc = make39(WS_METHODS.providerInstallStart, {
+var WsProviderInstallStartRpc = make40(WS_METHODS.providerInstallStart, {
   payload: ProviderSetupInput,
   success: ProviderInstallState,
   error: ProviderSetupRpcError
 });
-var WsProviderInstallCancelRpc = make39(WS_METHODS.providerInstallCancel, {
+var WsProviderInstallCancelRpc = make40(WS_METHODS.providerInstallCancel, {
   payload: ProviderInstallCancelInput,
   success: ProviderInstallState,
   error: ProviderSetupRpcError
 });
-var WsProviderInstallSubscribeRpc = make39(WS_METHODS.providerInstallSubscribe, {
+var WsProviderInstallSubscribeRpc = make40(WS_METHODS.providerInstallSubscribe, {
   payload: ProviderSetupInput,
   success: ProviderInstallState,
   error: ProviderSetupRpcError,
   stream: true
 });
-var WsProviderInstallRemoveRpc = make39(WS_METHODS.providerInstallRemove, {
+var WsProviderInstallRemoveRpc = make40(WS_METHODS.providerInstallRemove, {
   payload: ProviderSetupInput,
   success: ProviderInstallState,
   error: ProviderSetupRpcError
 });
-var WsServerGetNpmReleaseRpc = make39(WS_METHODS.serverGetNpmRelease, {
+var WsServerGetNpmReleaseRpc = make40(WS_METHODS.serverGetNpmRelease, {
   payload: ServerNpmReleaseInput,
   success: NullOr(ServerNpmRelease),
   error: Union2([ServerNpmReleaseError, EnvironmentAuthorizationError])
 });
-var WsServerUpdateServerRpc = make39(WS_METHODS.serverUpdateServer, {
+var WsServerUpdateServerRpc = make40(WS_METHODS.serverUpdateServer, {
   payload: ServerSelfUpdateInput,
   success: ServerSelfUpdateResult,
   error: Union2([ServerSelfUpdateError, EnvironmentAuthorizationError])
 });
-var WsServerUpdateServerWithProgressRpc = make39(WS_METHODS.serverUpdateServerWithProgress, {
+var WsServerUpdateServerWithProgressRpc = make40(WS_METHODS.serverUpdateServerWithProgress, {
   payload: ServerSelfUpdateInput,
   success: ServerSelfUpdateProgressEvent,
   error: Union2([ServerSelfUpdateError, EnvironmentAuthorizationError]),
   stream: true
 });
-var WsServerCommitDesktopUpdateRpc = make39(WS_METHODS.serverCommitDesktopUpdate, {
+var WsServerCommitDesktopUpdateRpc = make40(WS_METHODS.serverCommitDesktopUpdate, {
   payload: DesktopUpdateCommitInput,
   success: ServerSelfUpdateResult,
   error: Union2([ServerSelfUpdateError, EnvironmentAuthorizationError])
 });
-var WsServerRunStorageCleanupRpc = make39(WS_METHODS.serverRunStorageCleanup, {
+var WsServerRunStorageCleanupRpc = make40(WS_METHODS.serverRunStorageCleanup, {
   payload: Struct({}),
   success: StorageCleanupReport,
   error: Union2([ServerSettingsError, EnvironmentAuthorizationError])
 });
-var WsServerGetStorageCleanupReportRpc = make39(WS_METHODS.serverGetStorageCleanupReport, {
+var WsServerGetStorageCleanupReportRpc = make40(WS_METHODS.serverGetStorageCleanupReport, {
   payload: Struct({}),
   success: NullOr(StorageCleanupReport),
   stream: true,
   error: EnvironmentAuthorizationError
 });
-var WsServerGetDatabaseStorageRpc = make39(WS_METHODS.serverGetDatabaseStorage, {
+var WsServerGetDatabaseStorageRpc = make40(WS_METHODS.serverGetDatabaseStorage, {
   payload: Struct({}),
   success: NullOr(DatabaseStorageStatus),
   stream: true,
   error: EnvironmentAuthorizationError
 });
-var WsServerReclaimDatabaseSpaceRpc = make39(WS_METHODS.serverReclaimDatabaseSpace, {
+var WsServerReclaimDatabaseSpaceRpc = make40(WS_METHODS.serverReclaimDatabaseSpace, {
   payload: Struct({}),
   error: Union2([DatabaseReclaimError, EnvironmentAuthorizationError])
 });
-var WsPeerLinksListRpc = make39(WS_METHODS.peerLinksList, {
+var WsPeerLinksListRpc = make40(WS_METHODS.peerLinksList, {
   payload: Struct({}),
   success: Struct({ links: ArraySchema(PeerLinkSummary) }),
   error: Union2([PeerLinkError, EnvironmentAuthorizationError])
 });
-var WsPeerLinksLinkRpc = make39(WS_METHODS.peerLinksLink, {
+var WsPeerLinksLinkRpc = make40(WS_METHODS.peerLinksLink, {
   payload: PeerLinkCreateInput,
   success: PeerLink,
   error: Union2([PeerLinkError, EnvironmentAuthorizationError])
 });
-var WsPeerLinksUnlinkRpc = make39(WS_METHODS.peerLinksUnlink, {
+var WsPeerLinksUnlinkRpc = make40(WS_METHODS.peerLinksUnlink, {
   payload: PeerLinkRemoveInput,
   success: PeerLinkRemoveResult,
   error: Union2([PeerLinkError, EnvironmentAuthorizationError])
 });
-var WsPeerLinksAnswerRequestRpc = make39(WS_METHODS.peerLinksAnswerRequest, {
+var WsPeerLinksAnswerRequestRpc = make40(WS_METHODS.peerLinksAnswerRequest, {
   payload: PeerLinkRequestAnswerInput,
   error: Union2([PeerLinkRequestError, EnvironmentAuthorizationError])
 });
-var WsServerUpdateSettingsRpc = make39(WS_METHODS.serverUpdateSettings, {
+var WsServerUpdateSettingsRpc = make40(WS_METHODS.serverUpdateSettings, {
   payload: Struct({
     patch: ServerSettingsPatch,
     providerInstanceMutation: optionalKey2(ProviderInstanceMutation)
@@ -131869,138 +132313,138 @@ var WsServerUpdateSettingsRpc = make39(WS_METHODS.serverUpdateSettings, {
   success: ServerSettings,
   error: Union2([ServerSettingsError, EnvironmentAuthorizationError])
 });
-var WsServerDiscoverSourceControlRpc = make39(WS_METHODS.serverDiscoverSourceControl, {
+var WsServerDiscoverSourceControlRpc = make40(WS_METHODS.serverDiscoverSourceControl, {
   payload: Struct({}),
   success: SourceControlDiscoveryResult,
   error: EnvironmentAuthorizationError
 });
-var WsServerSearchAcpRegistryRpc = make39(WS_METHODS.serverSearchAcpRegistry, {
+var WsServerSearchAcpRegistryRpc = make40(WS_METHODS.serverSearchAcpRegistry, {
   payload: AcpRegistrySearchInput,
   success: AcpRegistrySearchResult,
   error: Union2([AcpRegistryOperationError, EnvironmentAuthorizationError])
 });
-var WsServerPrepareAcpRegistryAgentRpc = make39(WS_METHODS.serverPrepareAcpRegistryAgent, {
+var WsServerPrepareAcpRegistryAgentRpc = make40(WS_METHODS.serverPrepareAcpRegistryAgent, {
   payload: AcpRegistryPrepareInput,
   success: AcpRegistryPrepareResult,
   error: Union2([AcpRegistryOperationError, EnvironmentAuthorizationError])
 });
-var WsServerUninstallAcpRegistryManagedBinaryRpc = make39(WS_METHODS.serverUninstallAcpRegistryManagedBinary, {
+var WsServerUninstallAcpRegistryManagedBinaryRpc = make40(WS_METHODS.serverUninstallAcpRegistryManagedBinary, {
   payload: AcpRegistryManagedBinaryUninstallInput,
   success: AcpRegistryManagedBinaryUninstallResult,
   error: Union2([AcpRegistryOperationError, EnvironmentAuthorizationError])
 });
-var WsServerAcceptAcpRegistryUrlAuthRpc = make39(WS_METHODS.serverAcceptAcpRegistryUrlAuth, {
+var WsServerAcceptAcpRegistryUrlAuthRpc = make40(WS_METHODS.serverAcceptAcpRegistryUrlAuth, {
   payload: AcpRegistryAcceptUrlAuthInput,
   success: AcpRegistryAcceptUrlAuthResult,
   error: EnvironmentAuthorizationError
 });
-var WsServerListAcpRegistrySessionsRpc = make39(WS_METHODS.serverListAcpRegistrySessions, {
+var WsServerListAcpRegistrySessionsRpc = make40(WS_METHODS.serverListAcpRegistrySessions, {
   payload: AcpRegistryListSessionsInput,
   success: AcpRegistryListSessionsResult,
   error: Union2([AcpRegistryOperationError, EnvironmentAuthorizationError])
 });
-var WsServerImportAcpRegistrySessionRpc = make39(WS_METHODS.serverImportAcpRegistrySession, {
+var WsServerImportAcpRegistrySessionRpc = make40(WS_METHODS.serverImportAcpRegistrySession, {
   payload: AcpRegistryImportSessionInput,
   success: AcpRegistryImportSessionResult,
   error: Union2([AcpRegistryOperationError, EnvironmentAuthorizationError])
 });
-var WsServerDeleteAcpRegistrySessionRpc = make39(WS_METHODS.serverDeleteAcpRegistrySession, {
+var WsServerDeleteAcpRegistrySessionRpc = make40(WS_METHODS.serverDeleteAcpRegistrySession, {
   payload: AcpRegistryDeleteSessionInput,
   success: AcpRegistryDeleteSessionResult,
   error: Union2([AcpRegistryOperationError, EnvironmentAuthorizationError])
 });
-var WsServerListAcpRegistryProvidersRpc = make39(WS_METHODS.serverListAcpRegistryProviders, {
+var WsServerListAcpRegistryProvidersRpc = make40(WS_METHODS.serverListAcpRegistryProviders, {
   payload: AcpRegistryListProvidersInput,
   success: AcpRegistryListProvidersResult,
   error: Union2([AcpRegistryOperationError, EnvironmentAuthorizationError])
 });
-var WsServerSetAcpRegistryProviderRpc = make39(WS_METHODS.serverSetAcpRegistryProvider, {
+var WsServerSetAcpRegistryProviderRpc = make40(WS_METHODS.serverSetAcpRegistryProvider, {
   payload: AcpRegistrySetProviderInput,
   success: AcpRegistrySetProviderResult,
   error: Union2([AcpRegistryOperationError, EnvironmentAuthorizationError])
 });
-var WsServerDisableAcpRegistryProviderRpc = make39(WS_METHODS.serverDisableAcpRegistryProvider, {
+var WsServerDisableAcpRegistryProviderRpc = make40(WS_METHODS.serverDisableAcpRegistryProvider, {
   payload: AcpRegistryDisableProviderInput,
   success: AcpRegistryDisableProviderResult,
   error: Union2([AcpRegistryOperationError, EnvironmentAuthorizationError])
 });
-var WsServerLogoutAcpRegistryRpc = make39(WS_METHODS.serverLogoutAcpRegistry, {
+var WsServerLogoutAcpRegistryRpc = make40(WS_METHODS.serverLogoutAcpRegistry, {
   payload: AcpRegistryLogoutInput,
   success: AcpRegistryLogoutResult,
   error: Union2([AcpRegistryOperationError, EnvironmentAuthorizationError])
 });
-var WsServerGetTraceDiagnosticsRpc = make39(WS_METHODS.serverGetTraceDiagnostics, {
+var WsServerGetTraceDiagnosticsRpc = make40(WS_METHODS.serverGetTraceDiagnostics, {
   payload: Struct({}),
   success: ServerTraceDiagnosticsResult,
   error: EnvironmentAuthorizationError
 });
-var WsServerGetProcessDiagnosticsRpc = make39(WS_METHODS.serverGetProcessDiagnostics, {
+var WsServerGetProcessDiagnosticsRpc = make40(WS_METHODS.serverGetProcessDiagnostics, {
   payload: Struct({}),
   success: ServerProcessDiagnosticsResult,
   error: EnvironmentAuthorizationError
 });
-var WsServerGetHostResourcesRpc = make39(WS_METHODS.serverGetHostResources, {
+var WsServerGetHostResourcesRpc = make40(WS_METHODS.serverGetHostResources, {
   payload: Struct({}),
   success: HostResourcesSnapshot,
   error: EnvironmentAuthorizationError
 });
-var WsServerGetProcessResourceHistoryRpc = make39(WS_METHODS.serverGetProcessResourceHistory, {
+var WsServerGetProcessResourceHistoryRpc = make40(WS_METHODS.serverGetProcessResourceHistory, {
   payload: ServerProcessResourceHistoryInput,
   success: ServerProcessResourceHistoryResult,
   error: EnvironmentAuthorizationError
 });
-var WsServerGetResourceTelemetryHistoryRpc = make39(WS_METHODS.serverGetResourceTelemetryHistory, {
+var WsServerGetResourceTelemetryHistoryRpc = make40(WS_METHODS.serverGetResourceTelemetryHistory, {
   payload: ResourceTelemetryHistoryInput,
   success: ResourceTelemetryHistory,
   error: EnvironmentAuthorizationError
 });
-var WsServerRetryResourceTelemetryRpc = make39(WS_METHODS.serverRetryResourceTelemetry, {
+var WsServerRetryResourceTelemetryRpc = make40(WS_METHODS.serverRetryResourceTelemetry, {
   payload: Struct({}),
   success: ResourceTelemetryRetryResult,
   error: EnvironmentAuthorizationError
 });
-var WsServerCheckOtlpEndpointRpc = make39(WS_METHODS.serverCheckOtlpEndpoint, {
+var WsServerCheckOtlpEndpointRpc = make40(WS_METHODS.serverCheckOtlpEndpoint, {
   payload: OtlpEndpointCheckInput,
   success: OtlpEndpointCheckResult,
   error: EnvironmentAuthorizationError
 });
-var WsServerListTextGeneratorModelsRpc = make39(WS_METHODS.serverListTextGeneratorModels, {
+var WsServerListTextGeneratorModelsRpc = make40(WS_METHODS.serverListTextGeneratorModels, {
   payload: ListTextGeneratorModelsInput,
   success: ListTextGeneratorModelsResult,
   error: Union2([TextGeneratorError, EnvironmentAuthorizationError])
 });
-var WsServerPrepareTriageRpc = make39(WS_METHODS.serverPrepareTriage, {
+var WsServerPrepareTriageRpc = make40(WS_METHODS.serverPrepareTriage, {
   payload: ServerPrepareTriageInput,
   success: ServerPrepareTriageResult,
   error: Union2([ServerPrepareTriageError, EnvironmentAuthorizationError])
 });
-var WsServerGetUsageSummaryRpc = make39(WS_METHODS.serverGetUsageSummary, {
+var WsServerGetUsageSummaryRpc = make40(WS_METHODS.serverGetUsageSummary, {
   payload: UsageSummaryInput,
   success: UsageSummary,
   error: Union2([EnvironmentAuthorizationError, UsageReadError])
 });
-var WsServerRefreshUsageRatesRpc = make39(WS_METHODS.serverRefreshUsageRates, {
+var WsServerRefreshUsageRatesRpc = make40(WS_METHODS.serverRefreshUsageRates, {
   payload: Struct({}),
   success: UsagePricing,
   error: EnvironmentAuthorizationError
 });
-var WsServerSignalProcessRpc = make39(WS_METHODS.serverSignalProcess, {
+var WsServerSignalProcessRpc = make40(WS_METHODS.serverSignalProcess, {
   payload: ServerSignalProcessInput,
   success: ServerSignalProcessResult,
   error: EnvironmentAuthorizationError
 });
-var WsCloudGetRelayClientStatusRpc = make39(WS_METHODS.cloudGetRelayClientStatus, {
+var WsCloudGetRelayClientStatusRpc = make40(WS_METHODS.cloudGetRelayClientStatus, {
   payload: Struct({}),
   success: RelayClientStatusSchema,
   error: EnvironmentAuthorizationError
 });
-var WsCloudInstallRelayClientRpc = make39(WS_METHODS.cloudInstallRelayClient, {
+var WsCloudInstallRelayClientRpc = make40(WS_METHODS.cloudInstallRelayClient, {
   payload: Struct({}),
   success: RelayClientInstallProgressEventSchema,
   error: Union2([RelayClientInstallFailedError, EnvironmentAuthorizationError]),
   stream: true
 });
-var WsServerReportClientActivityRpc = make39(WS_METHODS.serverReportClientActivity, {
+var WsServerReportClientActivityRpc = make40(WS_METHODS.serverReportClientActivity, {
   payload: ClientActivityReportInput,
   error: EnvironmentAuthorizationError
 });
@@ -132009,218 +132453,218 @@ var PullRequestRpcError = Union2([
   PullRequestOperationError,
   EnvironmentAuthorizationError
 ]);
-var WsPullRequestsListRpc = make39(WS_METHODS.pullRequestsList, {
+var WsPullRequestsListRpc = make40(WS_METHODS.pullRequestsList, {
   payload: PullRequestListInput,
   success: PullRequestListResult,
   error: PullRequestRpcError
 });
-var WsPullRequestsListStatsRpc = make39(WS_METHODS.pullRequestsListStats, {
+var WsPullRequestsListStatsRpc = make40(WS_METHODS.pullRequestsListStats, {
   payload: PullRequestListStatsInput,
   success: PullRequestListStatsResult,
   error: PullRequestRpcError
 });
-var WsPullRequestsFilterOptionsRpc = make39(WS_METHODS.pullRequestsFilterOptions, {
+var WsPullRequestsFilterOptionsRpc = make40(WS_METHODS.pullRequestsFilterOptions, {
   payload: PullRequestFilterOptionsInput,
   success: PullRequestFilterOptions,
   error: PullRequestRpcError
 });
-var WsPullRequestsRoutingRpc = make39(WS_METHODS.pullRequestsRouting, {
+var WsPullRequestsRoutingRpc = make40(WS_METHODS.pullRequestsRouting, {
   payload: PullRequestRef,
   success: PullRequestRoutingResult,
   error: PullRequestRpcError
 });
-var WsPullRequestsRoutingIdentityRpc = make39(WS_METHODS.pullRequestsRoutingIdentity, {
+var WsPullRequestsRoutingIdentityRpc = make40(WS_METHODS.pullRequestsRoutingIdentity, {
   payload: PullRequestRoutingIdentityInput,
   success: PullRequestRoutingIdentityResult,
   error: PullRequestRpcError
 });
-var WsPullRequestsSummaryRpc = make39(WS_METHODS.pullRequestsSummary, {
+var WsPullRequestsSummaryRpc = make40(WS_METHODS.pullRequestsSummary, {
   payload: PullRequestRef,
   success: PullRequestSummary,
   error: PullRequestRpcError
 });
-var WsPullRequestsStackRpc = make39(WS_METHODS.pullRequestsStack, {
+var WsPullRequestsStackRpc = make40(WS_METHODS.pullRequestsStack, {
   payload: PullRequestRef,
   success: NullOr(PullRequestStack),
   error: PullRequestRpcError
 });
-var WsPullRequestsLinkedThreadsRpc = make39(WS_METHODS.pullRequestsLinkedThreads, {
+var WsPullRequestsLinkedThreadsRpc = make40(WS_METHODS.pullRequestsLinkedThreads, {
   payload: PullRequestRef,
   success: PullRequestLinkedThreadsResult,
   error: PullRequestRpcError
 });
-var WsPullRequestsDetailRpc = make39(WS_METHODS.pullRequestsDetail, {
+var WsPullRequestsDetailRpc = make40(WS_METHODS.pullRequestsDetail, {
   payload: PullRequestRef,
   success: PullRequestDetail,
   error: PullRequestRpcError
 });
-var WsPullRequestsPreviewRpc = make39(WS_METHODS.pullRequestsPreview, {
+var WsPullRequestsPreviewRpc = make40(WS_METHODS.pullRequestsPreview, {
   payload: PullRequestRef,
   success: PullRequestPreview,
   error: PullRequestRpcError
 });
-var WsPullRequestsChecksRpc = make39(WS_METHODS.pullRequestsChecks, {
+var WsPullRequestsChecksRpc = make40(WS_METHODS.pullRequestsChecks, {
   payload: PullRequestRef,
   success: NullOr(PullRequestChecks),
   error: PullRequestRpcError
 });
-var WsPullRequestsActivityRpc = make39(WS_METHODS.pullRequestsActivity, {
+var WsPullRequestsActivityRpc = make40(WS_METHODS.pullRequestsActivity, {
   payload: PullRequestRef,
   success: PullRequestActivity,
   error: PullRequestRpcError
 });
-var WsPullRequestsReviewGuideRpc = make39(WS_METHODS.pullRequestsReviewGuide, {
+var WsPullRequestsReviewGuideRpc = make40(WS_METHODS.pullRequestsReviewGuide, {
   payload: PullRequestRef,
   success: PullRequestReviewGuideResult,
   error: PullRequestRpcError
 });
-var WsPullRequestsGenerateReviewGuideRpc = make39(WS_METHODS.pullRequestsGenerateReviewGuide, {
+var WsPullRequestsGenerateReviewGuideRpc = make40(WS_METHODS.pullRequestsGenerateReviewGuide, {
   payload: PullRequestRef,
   success: PullRequestReviewGuideResult,
   error: PullRequestRpcError
 });
-var WsPullRequestsThreadCommentsRpc = make39(WS_METHODS.pullRequestsThreadComments, {
+var WsPullRequestsThreadCommentsRpc = make40(WS_METHODS.pullRequestsThreadComments, {
   payload: PullRequestThreadCommentsInput,
   success: PullRequestThreadCommentsResult,
   error: PullRequestRpcError
 });
-var WsPullRequestsDiffFileContentsRpc = make39(WS_METHODS.pullRequestsDiffFileContents, {
+var WsPullRequestsDiffFileContentsRpc = make40(WS_METHODS.pullRequestsDiffFileContents, {
   payload: PullRequestDiffFileContentsInput,
   success: PullRequestDiffFileContentsResult,
   error: PullRequestRpcError
 });
-var WsPullRequestsFilesViewedRpc = make39(WS_METHODS.pullRequestsFilesViewed, {
+var WsPullRequestsFilesViewedRpc = make40(WS_METHODS.pullRequestsFilesViewed, {
   payload: PullRequestRef,
   success: PullRequestFilesViewedResult,
   error: PullRequestRpcError
 });
-var WsPullRequestsChangeBreakdownRpc = make39(WS_METHODS.pullRequestsChangeBreakdown, {
+var WsPullRequestsChangeBreakdownRpc = make40(WS_METHODS.pullRequestsChangeBreakdown, {
   payload: PullRequestRef,
   success: PullRequestChangeBreakdown,
   error: PullRequestRpcError
 });
-var WsPullRequestsSetFilesViewedRpc = make39(WS_METHODS.pullRequestsSetFilesViewed, {
+var WsPullRequestsSetFilesViewedRpc = make40(WS_METHODS.pullRequestsSetFilesViewed, {
   payload: PullRequestSetFilesViewedInput,
   success: Void2,
   error: PullRequestRpcError
 });
-var WsPullRequestsRunActionRpc = make39(WS_METHODS.pullRequestsRunAction, {
+var WsPullRequestsRunActionRpc = make40(WS_METHODS.pullRequestsRunAction, {
   payload: PullRequestActionInput,
   success: UndefinedOr(PullRequestSummary),
   error: PullRequestRpcError
 });
-var WsPullRequestsUpdateRpc = make39(WS_METHODS.pullRequestsUpdate, {
+var WsPullRequestsUpdateRpc = make40(WS_METHODS.pullRequestsUpdate, {
   payload: PullRequestUpdateInput,
   success: Void2,
   error: PullRequestRpcError
 });
-var WsPullRequestsCommentRpc = make39(WS_METHODS.pullRequestsComment, {
+var WsPullRequestsCommentRpc = make40(WS_METHODS.pullRequestsComment, {
   payload: PullRequestCommentInput,
   success: Void2,
   error: PullRequestRpcError
 });
-var WsPullRequestsUpdateCommentRpc = make39(WS_METHODS.pullRequestsUpdateComment, {
+var WsPullRequestsUpdateCommentRpc = make40(WS_METHODS.pullRequestsUpdateComment, {
   payload: PullRequestCommentUpdateInput,
   success: Void2,
   error: PullRequestRpcError
 });
-var WsPullRequestsSubmitReviewRpc = make39(WS_METHODS.pullRequestsSubmitReview, {
+var WsPullRequestsSubmitReviewRpc = make40(WS_METHODS.pullRequestsSubmitReview, {
   payload: PullRequestSubmitReviewInput,
   success: Void2,
   error: PullRequestRpcError
 });
-var WsPullRequestsReplyToThreadRpc = make39(WS_METHODS.pullRequestsReplyToThread, {
+var WsPullRequestsReplyToThreadRpc = make40(WS_METHODS.pullRequestsReplyToThread, {
   payload: PullRequestThreadReplyInput,
   success: Void2,
   error: PullRequestRpcError
 });
-var WsPullRequestsSetThreadResolutionRpc = make39(WS_METHODS.pullRequestsSetThreadResolution, {
+var WsPullRequestsSetThreadResolutionRpc = make40(WS_METHODS.pullRequestsSetThreadResolution, {
   payload: PullRequestThreadResolutionInput,
   success: Void2,
   error: PullRequestRpcError
 });
-var WsPullRequestsSetReactionRpc = make39(WS_METHODS.pullRequestsSetReaction, {
+var WsPullRequestsSetReactionRpc = make40(WS_METHODS.pullRequestsSetReaction, {
   payload: PullRequestReactionInput,
   success: Void2,
   error: PullRequestRpcError
 });
-var WsPullRequestsInvalidateRpc = make39(WS_METHODS.pullRequestsInvalidate, {
+var WsPullRequestsInvalidateRpc = make40(WS_METHODS.pullRequestsInvalidate, {
   payload: PullRequestInvalidateInput,
   success: Void2,
   error: PullRequestRpcError
 });
-var WsPullRequestsReportStateRpc = make39(WS_METHODS.pullRequestsReportState, {
+var WsPullRequestsReportStateRpc = make40(WS_METHODS.pullRequestsReportState, {
   payload: PullRequestReportStateInput,
   success: Void2,
   error: PullRequestRpcError
 });
-var WsPullRequestsSubscribeRefreshesRpc = make39(WS_METHODS.pullRequestsSubscribeRefreshes, {
+var WsPullRequestsSubscribeRefreshesRpc = make40(WS_METHODS.pullRequestsSubscribeRefreshes, {
   payload: Struct({}),
   success: NonNegativeInt,
   error: EnvironmentAuthorizationError,
   stream: true
 });
-var WsPullRequestsReviewerCandidatesRpc = make39(WS_METHODS.pullRequestsReviewerCandidates, {
+var WsPullRequestsReviewerCandidatesRpc = make40(WS_METHODS.pullRequestsReviewerCandidates, {
   payload: PullRequestReviewerCandidatesInput,
   success: PullRequestReviewerCandidateList,
   error: PullRequestRpcError
 });
-var WsPullRequestsRequestReviewersRpc = make39(WS_METHODS.pullRequestsRequestReviewers, {
+var WsPullRequestsRequestReviewersRpc = make40(WS_METHODS.pullRequestsRequestReviewers, {
   payload: PullRequestReviewerRequestInput,
   success: Void2,
   error: PullRequestRpcError
 });
-var WsPullRequestsLabelCandidatesRpc = make39(WS_METHODS.pullRequestsLabelCandidates, {
+var WsPullRequestsLabelCandidatesRpc = make40(WS_METHODS.pullRequestsLabelCandidates, {
   payload: PullRequestRef,
   success: PullRequestLabelCandidateList,
   error: PullRequestRpcError
 });
-var WsPullRequestsSetLabelsRpc = make39(WS_METHODS.pullRequestsSetLabels, {
+var WsPullRequestsSetLabelsRpc = make40(WS_METHODS.pullRequestsSetLabels, {
   payload: PullRequestLabelChangeInput,
   success: Void2,
   error: PullRequestRpcError
 });
-var WsSourceControlLookupRepositoryRpc = make39(WS_METHODS.sourceControlLookupRepository, {
+var WsSourceControlLookupRepositoryRpc = make40(WS_METHODS.sourceControlLookupRepository, {
   payload: SourceControlRepositoryLookupInput,
   success: SourceControlRepositoryInfo,
   error: Union2([SourceControlRepositoryError, EnvironmentAuthorizationError])
 });
-var WsSourceControlCloneRepositoryRpc = make39(WS_METHODS.sourceControlCloneRepository, {
+var WsSourceControlCloneRepositoryRpc = make40(WS_METHODS.sourceControlCloneRepository, {
   payload: SourceControlCloneRepositoryInput,
   success: SourceControlCloneRepositoryResult,
   error: Union2([SourceControlRepositoryError, EnvironmentAuthorizationError])
 });
-var WsSourceControlSignInStartRpc = make39(WS_METHODS.sourceControlSignInStart, {
+var WsSourceControlSignInStartRpc = make40(WS_METHODS.sourceControlSignInStart, {
   payload: SourceControlSignInInput,
   success: SourceControlSignInPrompt,
   error: Union2([SourceControlSignInError, EnvironmentAuthorizationError])
 });
-var WsSourceControlSignInWaitRpc = make39(WS_METHODS.sourceControlSignInWait, {
+var WsSourceControlSignInWaitRpc = make40(WS_METHODS.sourceControlSignInWait, {
   payload: SourceControlSignInInput,
   success: SourceControlSignInResult,
   error: Union2([SourceControlSignInError, EnvironmentAuthorizationError])
 });
-var WsSourceControlSignInCancelRpc = make39(WS_METHODS.sourceControlSignInCancel, {
+var WsSourceControlSignInCancelRpc = make40(WS_METHODS.sourceControlSignInCancel, {
   payload: SourceControlSignInInput,
   success: Void2,
   error: Union2([SourceControlSignInError, EnvironmentAuthorizationError])
 });
-var WsSourceControlAppAccessRpc = make39(WS_METHODS.sourceControlAppAccess, {
+var WsSourceControlAppAccessRpc = make40(WS_METHODS.sourceControlAppAccess, {
   payload: SourceControlAppAccessInput,
   success: SourceControlAppAccess,
   error: EnvironmentAuthorizationError
 });
-var WsSourceControlStarredRpc = make39(WS_METHODS.sourceControlStarred, {
+var WsSourceControlStarredRpc = make40(WS_METHODS.sourceControlStarred, {
   payload: SourceControlStarredInput,
   success: Boolean3,
   error: EnvironmentAuthorizationError
 });
-var WsSourceControlStarRpc = make39(WS_METHODS.sourceControlStar, {
+var WsSourceControlStarRpc = make40(WS_METHODS.sourceControlStar, {
   payload: SourceControlStarredInput,
   success: Boolean3,
   error: EnvironmentAuthorizationError
 });
-var WsProjectCloneStartRpc = make39(WS_METHODS.projectCloneStart, {
+var WsProjectCloneStartRpc = make40(WS_METHODS.projectCloneStart, {
   payload: ProjectCloneStartInput,
   success: ProjectCloneStartResult,
   error: Union2([
@@ -132229,97 +132673,97 @@ var WsProjectCloneStartRpc = make39(WS_METHODS.projectCloneStart, {
     EnvironmentAuthorizationError
   ])
 });
-var WsProjectCloneCancelRpc = make39(WS_METHODS.projectCloneCancel, {
+var WsProjectCloneCancelRpc = make40(WS_METHODS.projectCloneCancel, {
   payload: ProjectCloneActionInput,
   success: ProjectCloneActionResult,
   error: EnvironmentAuthorizationError
 });
-var WsProjectCloneRetryRpc = make39(WS_METHODS.projectCloneRetry, {
+var WsProjectCloneRetryRpc = make40(WS_METHODS.projectCloneRetry, {
   payload: ProjectCloneActionInput,
   success: ProjectCloneActionResult,
   error: Union2([SourceControlRepositoryError, EnvironmentAuthorizationError])
 });
-var WsSubscribeProjectClonesRpc = make39(WS_METHODS.subscribeProjectClones, {
+var WsSubscribeProjectClonesRpc = make40(WS_METHODS.subscribeProjectClones, {
   payload: ProjectCloneSubscribeInput,
   success: ProjectCloneListEvent,
   error: EnvironmentAuthorizationError,
   stream: true
 });
-var WsSourceControlPublishRepositoryRpc = make39(WS_METHODS.sourceControlPublishRepository, {
+var WsSourceControlPublishRepositoryRpc = make40(WS_METHODS.sourceControlPublishRepository, {
   payload: SourceControlPublishRepositoryInput,
   success: SourceControlPublishRepositoryResult,
   error: Union2([SourceControlRepositoryError, EnvironmentAuthorizationError])
 });
-var WsProjectsSearchEntriesRpc = make39(WS_METHODS.projectsSearchEntries, {
+var WsProjectsSearchEntriesRpc = make40(WS_METHODS.projectsSearchEntries, {
   payload: ProjectSearchEntriesInput,
   success: ProjectSearchEntriesResult,
   error: Union2([ProjectSearchEntriesError, EnvironmentAuthorizationError])
 });
-var WsProjectsSearchContentsRpc = make39(WS_METHODS.projectsSearchContents, {
+var WsProjectsSearchContentsRpc = make40(WS_METHODS.projectsSearchContents, {
   payload: ProjectSearchContentsInput,
   success: ProjectSearchContentsResult,
   error: Union2([ProjectSearchContentsError, EnvironmentAuthorizationError])
 });
-var WsProjectsListEntriesRpc = make39(WS_METHODS.projectsListEntries, {
+var WsProjectsListEntriesRpc = make40(WS_METHODS.projectsListEntries, {
   payload: ProjectListEntriesInput,
   success: ProjectListEntriesResult,
   error: Union2([ProjectListEntriesError, EnvironmentAuthorizationError])
 });
-var WsProjectsListIgnoredFilesRpc = make39(WS_METHODS.projectsListIgnoredFiles, {
+var WsProjectsListIgnoredFilesRpc = make40(WS_METHODS.projectsListIgnoredFiles, {
   payload: ProjectListIgnoredFilesInput,
   success: ProjectListIgnoredFilesResult,
   error: Union2([ProjectListEntriesError, EnvironmentAuthorizationError])
 });
-var WsProjectsReadFileRpc = make39(WS_METHODS.projectsReadFile, {
+var WsProjectsReadFileRpc = make40(WS_METHODS.projectsReadFile, {
   payload: ProjectReadFileInput,
   success: ProjectReadFileResult,
   error: Union2([ProjectReadFileError, EnvironmentAuthorizationError])
 });
-var WsProjectsWriteFileRpc = make39(WS_METHODS.projectsWriteFile, {
+var WsProjectsWriteFileRpc = make40(WS_METHODS.projectsWriteFile, {
   payload: ProjectWriteFileInput,
   success: ProjectWriteFileResult,
   error: Union2([ProjectWriteFileError, EnvironmentAuthorizationError])
 });
-var WsProjectsMutateRpc = make39(WS_METHODS.projectsMutate, {
+var WsProjectsMutateRpc = make40(WS_METHODS.projectsMutate, {
   payload: ProjectMutation,
   success: Project,
   error: Union2([ProjectMutationError, EnvironmentAuthorizationError])
 });
-var WsProjectsEnsureScratchRpc = make39(WS_METHODS.projectsEnsureScratch, {
+var WsProjectsEnsureScratchRpc = make40(WS_METHODS.projectsEnsureScratch, {
   payload: Struct({}),
   success: ProjectEnsureScratchResult,
   error: Union2([OrchestrationDispatchCommandError, EnvironmentAuthorizationError])
 });
-var WsProjectsCreateNewRpc = make39(WS_METHODS.projectsCreateNew, {
+var WsProjectsCreateNewRpc = make40(WS_METHODS.projectsCreateNew, {
   payload: ProjectCreateNewInput,
   success: ProjectCreateNewResult,
   error: Union2([OrchestrationDispatchCommandError, EnvironmentAuthorizationError])
 });
-var WsProjectsCreateFromThreadRpc = make39(WS_METHODS.projectsCreateFromThread, {
+var WsProjectsCreateFromThreadRpc = make40(WS_METHODS.projectsCreateFromThread, {
   payload: ProjectCreateFromThreadInput,
   success: ProjectCreateFromThreadResult,
   error: Union2([OrchestrationDispatchCommandError, EnvironmentAuthorizationError])
 });
-var WsShellOpenInEditorRpc = make39(WS_METHODS.shellOpenInEditor, {
+var WsShellOpenInEditorRpc = make40(WS_METHODS.shellOpenInEditor, {
   payload: LaunchEditorInput,
   error: Union2([ExternalLauncherError, EnvironmentAuthorizationError])
 });
-var WsFilesystemGetMetadataRpc = make39(WS_METHODS.filesystemGetMetadata, {
+var WsFilesystemGetMetadataRpc = make40(WS_METHODS.filesystemGetMetadata, {
   payload: FilesystemGetMetadataInput,
   success: FilesystemGetMetadataResult,
   error: EnvironmentAuthorizationError
 });
-var WsFilesystemBrowseRpc = make39(WS_METHODS.filesystemBrowse, {
+var WsFilesystemBrowseRpc = make40(WS_METHODS.filesystemBrowse, {
   payload: FilesystemBrowseInput,
   success: FilesystemBrowseResult,
   error: Union2([FilesystemBrowseError, EnvironmentAuthorizationError])
 });
-var WsAgentSessionsScanRpc = make39(WS_METHODS.agentSessionsScan, {
+var WsAgentSessionsScanRpc = make40(WS_METHODS.agentSessionsScan, {
   payload: AgentSessionScanInput,
   success: AgentSessionScanResult,
   error: Union2([AgentSessionScanError, EnvironmentAuthorizationError])
 });
-var WsAgentSessionsImportRpc = make39(WS_METHODS.agentSessionsImport, {
+var WsAgentSessionsImportRpc = make40(WS_METHODS.agentSessionsImport, {
   payload: AgentSessionImportInput,
   success: AgentSessionImportResult,
   error: Union2([
@@ -132329,72 +132773,72 @@ var WsAgentSessionsImportRpc = make39(WS_METHODS.agentSessionsImport, {
     EnvironmentAuthorizationError
   ])
 });
-var WsAssetsCreateUrlRpc = make39(WS_METHODS.assetsCreateUrl, {
+var WsAssetsCreateUrlRpc = make40(WS_METHODS.assetsCreateUrl, {
   payload: AssetCreateUrlInput,
   success: AssetCreateUrlResult,
   error: Union2([AssetAccessError, EnvironmentAuthorizationError])
 });
-var WsAssetsPersistChatAttachmentsRpc = make39(WS_METHODS.assetsPersistChatAttachments, {
+var WsAssetsPersistChatAttachmentsRpc = make40(WS_METHODS.assetsPersistChatAttachments, {
   payload: PersistChatAttachmentsInput,
   success: PersistChatAttachmentsResult,
   error: Union2([PersistChatAttachmentsError, EnvironmentAuthorizationError])
 });
-var WsAttachmentsCreateUploadUrlRpc = make39(WS_METHODS.attachmentsCreateUploadUrl, {
+var WsAttachmentsCreateUploadUrlRpc = make40(WS_METHODS.attachmentsCreateUploadUrl, {
   payload: AttachmentCreateUploadUrlInput,
   success: AttachmentCreateUploadUrlResult,
   error: Union2([AttachmentUploadSigningKeyError, EnvironmentAuthorizationError])
 });
-var WsAttachmentsDeleteRpc = make39(WS_METHODS.attachmentsDelete, {
+var WsAttachmentsDeleteRpc = make40(WS_METHODS.attachmentsDelete, {
   payload: AttachmentDeleteInput,
   error: EnvironmentAuthorizationError
 });
-var WsMcpAppsCallToolRpc = make39(WS_METHODS.mcpAppsCallTool, {
+var WsMcpAppsCallToolRpc = make40(WS_METHODS.mcpAppsCallTool, {
   payload: McpAppCallToolInput,
   success: McpAppCallToolResult,
   error: Union2([McpAppRequestError, EnvironmentAuthorizationError])
 });
-var WsMcpAppsToolInfoRpc = make39(WS_METHODS.mcpAppsToolInfo, {
+var WsMcpAppsToolInfoRpc = make40(WS_METHODS.mcpAppsToolInfo, {
   payload: McpAppToolInfoInput,
   success: McpAppToolInfo,
   error: Union2([McpAppRequestError, EnvironmentAuthorizationError])
 });
-var WsMcpAppsUpdateModelContextRpc = make39(WS_METHODS.mcpAppsUpdateModelContext, {
+var WsMcpAppsUpdateModelContextRpc = make40(WS_METHODS.mcpAppsUpdateModelContext, {
   payload: McpAppUpdateModelContextInput,
   error: Union2([McpAppRequestError, EnvironmentAuthorizationError])
 });
-var WsMcpAppsReadResourceRpc = make39(WS_METHODS.mcpAppsReadResource, {
+var WsMcpAppsReadResourceRpc = make40(WS_METHODS.mcpAppsReadResource, {
   payload: McpAppReadResourceInput,
   success: McpAppReadResourceResult,
   error: Union2([McpAppRequestError, EnvironmentAuthorizationError])
 });
-var WsProviderUploadFeedbackRpc = make39(WS_METHODS.providerUploadFeedback, {
+var WsProviderUploadFeedbackRpc = make40(WS_METHODS.providerUploadFeedback, {
   payload: ProviderUploadFeedbackInput,
   success: ProviderUploadFeedbackResult,
   error: Union2([ProviderUploadFeedbackError, EnvironmentAuthorizationError])
 });
-var WsSubscribeVcsBranchRpc = make39(WS_METHODS.subscribeVcsBranch, {
+var WsSubscribeVcsBranchRpc = make40(WS_METHODS.subscribeVcsBranch, {
   payload: VcsStatusInput,
   success: VcsBranchStatus,
   error: Union2([GitManagerServiceError, EnvironmentAuthorizationError]),
   stream: true
 });
-var WsVcsRefreshBranchRpc = make39(WS_METHODS.vcsRefreshBranch, {
+var WsVcsRefreshBranchRpc = make40(WS_METHODS.vcsRefreshBranch, {
   payload: VcsStatusInput,
   success: Void2,
   error: Union2([GitManagerServiceError, EnvironmentAuthorizationError])
 });
-var WsSubscribeVcsStatusRpc = make39(WS_METHODS.subscribeVcsStatus, {
+var WsSubscribeVcsStatusRpc = make40(WS_METHODS.subscribeVcsStatus, {
   payload: VcsStatusSubscriptionInput,
   success: VcsStatusStreamEvent,
   error: Union2([GitManagerServiceError, EnvironmentAuthorizationError]),
   stream: true
 });
-var WsVcsPullRpc = make39(WS_METHODS.vcsPull, {
+var WsVcsPullRpc = make40(WS_METHODS.vcsPull, {
   payload: VcsPullInput,
   success: VcsPullResult,
   error: Union2([GitCommandError, EnvironmentAuthorizationError])
 });
-var WsVcsRefreshStatusRpc = make39(WS_METHODS.vcsRefreshStatus, {
+var WsVcsRefreshStatusRpc = make40(WS_METHODS.vcsRefreshStatus, {
   payload: Struct({
     ...VcsStatusInput.fields,
     localOnly: optional2(Boolean3)
@@ -132402,156 +132846,156 @@ var WsVcsRefreshStatusRpc = make39(WS_METHODS.vcsRefreshStatus, {
   success: VcsStatusResult,
   error: Union2([GitManagerServiceError, EnvironmentAuthorizationError])
 });
-var WsSubscribeWorktreeSetupRpc = make39(WS_METHODS.subscribeWorktreeSetup, {
+var WsSubscribeWorktreeSetupRpc = make40(WS_METHODS.subscribeWorktreeSetup, {
   payload: WorktreeSetupSubscribeInput,
   success: WorktreeSetupStreamEvent,
   error: EnvironmentAuthorizationError,
   stream: true
 });
-var WsWorktreeSetupCancelRpc = make39(WS_METHODS.worktreeSetupCancel, {
+var WsWorktreeSetupCancelRpc = make40(WS_METHODS.worktreeSetupCancel, {
   payload: WorktreeSetupCancelInput,
   success: WorktreeSetupCancelResult,
   error: EnvironmentAuthorizationError
 });
-var WsGitRunStackedActionRpc = make39(WS_METHODS.gitRunStackedAction, {
+var WsGitRunStackedActionRpc = make40(WS_METHODS.gitRunStackedAction, {
   payload: GitRunStackedActionInput,
   success: GitActionProgressEvent,
   error: Union2([GitManagerServiceError, EnvironmentAuthorizationError]),
   stream: true
 });
-var WsGitResolvePullRequestRpc = make39(WS_METHODS.gitResolvePullRequest, {
+var WsGitResolvePullRequestRpc = make40(WS_METHODS.gitResolvePullRequest, {
   payload: GitPullRequestRefInput,
   success: GitResolvePullRequestResult,
   error: Union2([GitManagerServiceError, EnvironmentAuthorizationError])
 });
-var WsGitPreparePullRequestThreadRpc = make39(WS_METHODS.gitPreparePullRequestThread, {
+var WsGitPreparePullRequestThreadRpc = make40(WS_METHODS.gitPreparePullRequestThread, {
   payload: GitPreparePullRequestThreadInput,
   success: GitPreparePullRequestThreadResult,
   error: Union2([GitManagerServiceError, EnvironmentAuthorizationError])
 });
-var WsVcsListRefsRpc = make39(WS_METHODS.vcsListRefs, {
+var WsVcsListRefsRpc = make40(WS_METHODS.vcsListRefs, {
   payload: VcsListRefsInput,
   success: VcsListRefsResult,
   error: Union2([GitCommandError, EnvironmentAuthorizationError])
 });
-var WsVcsCreateWorktreeRpc = make39(WS_METHODS.vcsCreateWorktree, {
+var WsVcsCreateWorktreeRpc = make40(WS_METHODS.vcsCreateWorktree, {
   payload: Struct({ ...VcsCreateWorktreeInput.fields, path: Null2 }),
   success: VcsCreateWorktreeResult,
   error: Union2([GitCommandError, EnvironmentAuthorizationError])
 });
-var WsVcsRemoveWorktreeRpc = make39(WS_METHODS.vcsRemoveWorktree, {
+var WsVcsRemoveWorktreeRpc = make40(WS_METHODS.vcsRemoveWorktree, {
   payload: VcsRemoveWorktreeInput,
   error: Union2([GitCommandError, EnvironmentAuthorizationError])
 });
-var WsVcsCreateRefRpc = make39(WS_METHODS.vcsCreateRef, {
+var WsVcsCreateRefRpc = make40(WS_METHODS.vcsCreateRef, {
   payload: VcsCreateRefInput,
   success: VcsCreateRefResult,
   error: Union2([GitCommandError, EnvironmentAuthorizationError])
 });
-var WsVcsSwitchRefRpc = make39(WS_METHODS.vcsSwitchRef, {
+var WsVcsSwitchRefRpc = make40(WS_METHODS.vcsSwitchRef, {
   payload: VcsSwitchRefInput,
   success: VcsSwitchRefResult,
   error: Union2([GitCommandError, EnvironmentAuthorizationError])
 });
-var WsVcsInitRpc = make39(WS_METHODS.vcsInit, {
+var WsVcsInitRpc = make40(WS_METHODS.vcsInit, {
   payload: VcsInitInput,
   error: Union2([VcsError, EnvironmentAuthorizationError])
 });
-var WsReviewGetBranchCommitsRpc = make39(WS_METHODS.reviewGetBranchCommits, {
+var WsReviewGetBranchCommitsRpc = make40(WS_METHODS.reviewGetBranchCommits, {
   payload: ReviewBranchCommitsInput,
   success: ReviewBranchCommitsResult,
   error: Union2([ReviewDiffPreviewError, EnvironmentAuthorizationError])
 });
-var WsReviewGetDiffPreviewRpc = make39(WS_METHODS.reviewGetDiffPreview, {
+var WsReviewGetDiffPreviewRpc = make40(WS_METHODS.reviewGetDiffPreview, {
   payload: ReviewDiffPreviewInput,
   success: ReviewDiffPreviewResult,
   error: Union2([ReviewDiffPreviewError, EnvironmentAuthorizationError])
 });
-var WsReviewGetDiffFileContentsRpc = make39(WS_METHODS.reviewGetDiffFileContents, {
+var WsReviewGetDiffFileContentsRpc = make40(WS_METHODS.reviewGetDiffFileContents, {
   payload: ReviewDiffFileContentsInput,
   success: ReviewDiffFileContentsResult,
   error: Union2([ReviewDiffPreviewError, EnvironmentAuthorizationError])
 });
-var WsTerminalOpenRpc = make39(WS_METHODS.terminalOpen, {
+var WsTerminalOpenRpc = make40(WS_METHODS.terminalOpen, {
   payload: TerminalOpenInput,
   success: TerminalSessionSnapshot,
   error: Union2([TerminalError, EnvironmentAuthorizationError])
 });
-var WsTerminalAttachRpc = make39(WS_METHODS.terminalAttach, {
+var WsTerminalAttachRpc = make40(WS_METHODS.terminalAttach, {
   payload: TerminalAttachInput,
   success: TerminalAttachStreamEvent,
   error: Union2([TerminalError, EnvironmentAuthorizationError]),
   stream: true
 });
-var WsTerminalObserveRpc = make39(WS_METHODS.terminalObserve, {
+var WsTerminalObserveRpc = make40(WS_METHODS.terminalObserve, {
   payload: TerminalObserveInput,
   success: TerminalAttachStreamEvent,
   error: Union2([TerminalError, EnvironmentAuthorizationError]),
   stream: true
 });
-var WsTerminalWriteRpc = make39(WS_METHODS.terminalWrite, {
+var WsTerminalWriteRpc = make40(WS_METHODS.terminalWrite, {
   payload: TerminalWriteInput,
   error: Union2([TerminalError, EnvironmentAuthorizationError])
 });
-var WsTerminalResizeRpc = make39(WS_METHODS.terminalResize, {
+var WsTerminalResizeRpc = make40(WS_METHODS.terminalResize, {
   payload: TerminalResizeInput,
   error: Union2([TerminalError, EnvironmentAuthorizationError])
 });
-var WsTerminalClearRpc = make39(WS_METHODS.terminalClear, {
+var WsTerminalClearRpc = make40(WS_METHODS.terminalClear, {
   payload: TerminalClearInput,
   error: Union2([TerminalError, EnvironmentAuthorizationError])
 });
-var WsTerminalCloseRpc = make39(WS_METHODS.terminalClose, {
+var WsTerminalCloseRpc = make40(WS_METHODS.terminalClose, {
   payload: TerminalCloseInput,
   error: Union2([TerminalError, EnvironmentAuthorizationError])
 });
-var WsPreviewOpenRpc = make39(WS_METHODS.previewOpen, {
+var WsPreviewOpenRpc = make40(WS_METHODS.previewOpen, {
   payload: PreviewOpenInput,
   success: PreviewSessionSnapshot,
   error: Union2([PreviewError, EnvironmentAuthorizationError])
 });
-var WsPreviewResizeRpc = make39(WS_METHODS.previewResize, {
+var WsPreviewResizeRpc = make40(WS_METHODS.previewResize, {
   payload: PreviewResizeInput,
   success: PreviewSessionSnapshot,
   error: Union2([PreviewError, EnvironmentAuthorizationError])
 });
-var WsPreviewAdjustRpc = make39(WS_METHODS.previewAdjust, {
+var WsPreviewAdjustRpc = make40(WS_METHODS.previewAdjust, {
   payload: PreviewAdjustInput,
   success: PreviewSessionSnapshot,
   error: Union2([PreviewError, EnvironmentAuthorizationError])
 });
-var WsPreviewCloseRpc = make39(WS_METHODS.previewClose, {
+var WsPreviewCloseRpc = make40(WS_METHODS.previewClose, {
   payload: PreviewCloseInput,
   error: Union2([PreviewError, EnvironmentAuthorizationError])
 });
-var WsPreviewListRpc = make39(WS_METHODS.previewList, {
+var WsPreviewListRpc = make40(WS_METHODS.previewList, {
   payload: PreviewListInput,
   success: PreviewListResult,
   error: EnvironmentAuthorizationError
 });
-var WsPreviewClearProfileRpc = make39(WS_METHODS.previewClearProfile, {
+var WsPreviewClearProfileRpc = make40(WS_METHODS.previewClearProfile, {
   payload: PreviewClearProfileInput,
   error: Union2([PreviewClearProfileError, EnvironmentAuthorizationError])
 });
-var WsPreviewReportProfilesRpc = make39(WS_METHODS.previewReportProfiles, {
+var WsPreviewReportProfilesRpc = make40(WS_METHODS.previewReportProfiles, {
   payload: PreviewReportProfilesInput,
   error: EnvironmentAuthorizationError
 });
-var WsPreviewReportStatusRpc = make39(WS_METHODS.previewReportStatus, {
+var WsPreviewReportStatusRpc = make40(WS_METHODS.previewReportStatus, {
   payload: PreviewReportStatusInput,
   error: Union2([PreviewError, EnvironmentAuthorizationError])
 });
-var WsSubscribePreviewEventsRpc = make39(WS_METHODS.subscribePreviewEvents, {
+var WsSubscribePreviewEventsRpc = make40(WS_METHODS.subscribePreviewEvents, {
   payload: Struct({}),
   success: PreviewEvent,
   error: EnvironmentAuthorizationError,
   stream: true
 });
-var WsPreviewStopLocalServerRpc = make39(WS_METHODS.previewStopLocalServer, {
+var WsPreviewStopLocalServerRpc = make40(WS_METHODS.previewStopLocalServer, {
   payload: PreviewStopLocalServerInput,
   error: Union2([PreviewStopLocalServerError, EnvironmentAuthorizationError])
 });
-var WsSubscribeDiscoveredLocalServersRpc = make39(WS_METHODS.subscribeDiscoveredLocalServers, {
+var WsSubscribeDiscoveredLocalServersRpc = make40(WS_METHODS.subscribeDiscoveredLocalServers, {
   payload: Struct({
     configuredUrls: optional2(ConfiguredLocalServerUrls)
   }),
@@ -132559,187 +133003,187 @@ var WsSubscribeDiscoveredLocalServersRpc = make39(WS_METHODS.subscribeDiscovered
   error: EnvironmentAuthorizationError,
   stream: true
 });
-var WsDeviceTestHostRpc = make39(WS_METHODS.deviceTestHost, {
+var WsDeviceTestHostRpc = make40(WS_METHODS.deviceTestHost, {
   payload: SshDeviceHostConfig,
   success: DeviceHostSummary,
   error: Union2([DeviceError, EnvironmentAuthorizationError])
 });
-var WsDeviceEasAccountRpc = make39(WS_METHODS.deviceEasAccount, {
+var WsDeviceEasAccountRpc = make40(WS_METHODS.deviceEasAccount, {
   payload: DeviceEasAccountInput,
   success: DeviceEasAccount,
   error: Union2([DeviceEasAccountError, EnvironmentAuthorizationError])
 });
-var WsDeviceSimlockIdentityRpc = make39(WS_METHODS.deviceSimlockIdentity, {
+var WsDeviceSimlockIdentityRpc = make40(WS_METHODS.deviceSimlockIdentity, {
   payload: DeviceSimlockIdentityInput,
   success: DeviceSimlockIdentity,
   error: Union2([DeviceSimlockIdentityError, EnvironmentAuthorizationError])
 });
-var WsDeviceListRpc = make39(WS_METHODS.deviceList, {
+var WsDeviceListRpc = make40(WS_METHODS.deviceList, {
   payload: DeviceListInput,
   success: DeviceServiceState,
   error: Union2([DeviceError, EnvironmentAuthorizationError])
 });
-var WsDeviceConfigureRpc = make39(WS_METHODS.deviceConfigure, {
+var WsDeviceConfigureRpc = make40(WS_METHODS.deviceConfigure, {
   payload: DeviceConfigureInput,
   success: DeviceServiceState,
   error: Union2([DeviceError, EnvironmentAuthorizationError])
 });
-var WsDeviceOpenRpc = make39(WS_METHODS.deviceOpen, {
+var WsDeviceOpenRpc = make40(WS_METHODS.deviceOpen, {
   payload: DeviceOpenInput,
   success: DeviceSession,
   error: Union2([DeviceError, EnvironmentAuthorizationError])
 });
-var WsDeviceCloseRpc = make39(WS_METHODS.deviceClose, {
+var WsDeviceCloseRpc = make40(WS_METHODS.deviceClose, {
   payload: DeviceCloseInput,
   error: Union2([DeviceError, EnvironmentAuthorizationError])
 });
-var WsDeviceShutdownRpc = make39(WS_METHODS.deviceShutdown, {
+var WsDeviceShutdownRpc = make40(WS_METHODS.deviceShutdown, {
   payload: DeviceShutdownInput,
   error: Union2([DeviceError, EnvironmentAuthorizationError])
 });
-var WsDeviceDetailRpc = make39(WS_METHODS.deviceDetail, {
+var WsDeviceDetailRpc = make40(WS_METHODS.deviceDetail, {
   payload: DeviceDetailInput,
   success: DeviceDetail,
   error: Union2([DeviceError, EnvironmentAuthorizationError])
 });
-var WsDeviceActionRpc = make39(WS_METHODS.deviceAction, {
+var WsDeviceActionRpc = make40(WS_METHODS.deviceAction, {
   payload: DeviceActionInput,
   success: DeviceDetail,
   error: Union2([DeviceError, EnvironmentAuthorizationError])
 });
-var WsSubscribeDeviceStateRpc = make39(WS_METHODS.subscribeDeviceState, {
+var WsSubscribeDeviceStateRpc = make40(WS_METHODS.subscribeDeviceState, {
   payload: Struct({}),
   success: DeviceServiceState,
   error: EnvironmentAuthorizationError,
   stream: true
 });
-var WsOrchestrationV2DispatchCommandRpc = make39(ORCHESTRATION_V2_WS_METHODS.dispatchCommand, {
+var WsOrchestrationV2DispatchCommandRpc = make40(ORCHESTRATION_V2_WS_METHODS.dispatchCommand, {
   payload: OrchestrationV2RpcSchemas.dispatchCommand.input,
   success: OrchestrationV2RpcSchemas.dispatchCommand.output,
   error: Union2([OrchestrationV2DispatchCommandError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2GetTurnDiffRpc = make39(ORCHESTRATION_V2_WS_METHODS.getTurnDiff, {
+var WsOrchestrationV2GetTurnDiffRpc = make40(ORCHESTRATION_V2_WS_METHODS.getTurnDiff, {
   payload: OrchestrationV2RpcSchemas.getTurnDiff.input,
   success: OrchestrationV2RpcSchemas.getTurnDiff.output,
   error: Union2([OrchestrationGetTurnDiffError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2GetFullThreadDiffRpc = make39(ORCHESTRATION_V2_WS_METHODS.getFullThreadDiff, {
+var WsOrchestrationV2GetFullThreadDiffRpc = make40(ORCHESTRATION_V2_WS_METHODS.getFullThreadDiff, {
   payload: OrchestrationV2RpcSchemas.getFullThreadDiff.input,
   success: OrchestrationV2RpcSchemas.getFullThreadDiff.output,
   error: Union2([OrchestrationGetFullThreadDiffError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2SearchThreadRpc = make39(ORCHESTRATION_V2_WS_METHODS.searchThread, {
+var WsOrchestrationV2SearchThreadRpc = make40(ORCHESTRATION_V2_WS_METHODS.searchThread, {
   payload: OrchestrationV2SearchThreadInput,
   success: OrchestrationV2SearchThreadResult,
   error: Union2([OrchestrationV2SearchThreadError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2SearchThreadStreamRpc = make39(ORCHESTRATION_V2_WS_METHODS.searchThreadStream, {
+var WsOrchestrationV2SearchThreadStreamRpc = make40(ORCHESTRATION_V2_WS_METHODS.searchThreadStream, {
   payload: OrchestrationV2SearchThreadInput,
   success: OrchestrationV2SearchThreadResult,
   error: Union2([OrchestrationV2SearchThreadError, EnvironmentAuthorizationError]),
   stream: true
 });
-var WsOrchestrationV2SearchThreadsRpc = make39(ORCHESTRATION_V2_WS_METHODS.searchThreads, {
+var WsOrchestrationV2SearchThreadsRpc = make40(ORCHESTRATION_V2_WS_METHODS.searchThreads, {
   payload: OrchestrationV2SearchThreadsInput,
   success: OrchestrationV2SearchThreadsResult,
   error: Union2([OrchestrationSearchThreadsError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2GetArchivedShellSnapshotRpc = make39(ORCHESTRATION_V2_WS_METHODS.getArchivedShellSnapshot, {
+var WsOrchestrationV2GetArchivedShellSnapshotRpc = make40(ORCHESTRATION_V2_WS_METHODS.getArchivedShellSnapshot, {
   payload: OrchestrationV2RpcSchemas.getArchivedShellSnapshot.input,
   success: OrchestrationV2RpcSchemas.getArchivedShellSnapshot.output,
   error: Union2([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2GetThreadFamilyRpc = make39(ORCHESTRATION_V2_WS_METHODS.getThreadFamily, {
+var WsOrchestrationV2GetThreadFamilyRpc = make40(ORCHESTRATION_V2_WS_METHODS.getThreadFamily, {
   payload: OrchestrationV2RpcSchemas.getThreadFamily.input,
   success: OrchestrationV2RpcSchemas.getThreadFamily.output,
   error: Union2([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2GetThreadTitlesRpc = make39(ORCHESTRATION_V2_WS_METHODS.getThreadTitles, {
+var WsOrchestrationV2GetThreadTitlesRpc = make40(ORCHESTRATION_V2_WS_METHODS.getThreadTitles, {
   payload: OrchestrationV2RpcSchemas.getThreadTitles.input,
   success: OrchestrationV2RpcSchemas.getThreadTitles.output,
   error: Union2([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2GetThreadLinkMetadataRpc = make39(ORCHESTRATION_V2_WS_METHODS.getThreadLinkMetadata, {
+var WsOrchestrationV2GetThreadLinkMetadataRpc = make40(ORCHESTRATION_V2_WS_METHODS.getThreadLinkMetadata, {
   payload: OrchestrationV2RpcSchemas.getThreadLinkMetadata.input,
   success: OrchestrationV2RpcSchemas.getThreadLinkMetadata.output,
   error: Union2([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2GetWorktreeThreadIdsRpc = make39(ORCHESTRATION_V2_WS_METHODS.getWorktreeThreadIds, {
+var WsOrchestrationV2GetWorktreeThreadIdsRpc = make40(ORCHESTRATION_V2_WS_METHODS.getWorktreeThreadIds, {
   payload: OrchestrationV2RpcSchemas.getWorktreeThreadIds.input,
   success: OrchestrationV2RpcSchemas.getWorktreeThreadIds.output,
   error: Union2([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2GetOlderSettledThreadsRpc = make39(ORCHESTRATION_V2_WS_METHODS.getOlderSettledThreads, {
+var WsOrchestrationV2GetOlderSettledThreadsRpc = make40(ORCHESTRATION_V2_WS_METHODS.getOlderSettledThreads, {
   payload: OrchestrationV2RpcSchemas.getOlderSettledThreads.input,
   success: OrchestrationV2RpcSchemas.getOlderSettledThreads.output,
   error: Union2([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2GetThreadProjectionRpc = make39(ORCHESTRATION_V2_WS_METHODS.getThreadProjection, {
+var WsOrchestrationV2GetThreadProjectionRpc = make40(ORCHESTRATION_V2_WS_METHODS.getThreadProjection, {
   payload: OrchestrationV2RpcSchemas.getThreadProjection.input,
   success: OrchestrationV2RpcSchemas.getThreadProjection.output,
   error: Union2([OrchestrationV2GetThreadProjectionError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2StopWorkflowRpc = make39(ORCHESTRATION_V2_WS_METHODS.stopWorkflow, {
+var WsOrchestrationV2StopWorkflowRpc = make40(ORCHESTRATION_V2_WS_METHODS.stopWorkflow, {
   payload: OrchestrationV2RpcSchemas.stopWorkflow.input,
   success: OrchestrationV2RpcSchemas.stopWorkflow.output,
   error: Union2([OrchestrationV2StopWorkflowError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2ForceStopThreadRpc = make39(ORCHESTRATION_V2_WS_METHODS.forceStopThread, {
+var WsOrchestrationV2ForceStopThreadRpc = make40(ORCHESTRATION_V2_WS_METHODS.forceStopThread, {
   payload: OrchestrationV2RpcSchemas.forceStopThread.input,
   success: OrchestrationV2RpcSchemas.forceStopThread.output,
   error: Union2([OrchestrationV2ForceStopThreadError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2GetWorkflowScriptRpc = make39(ORCHESTRATION_V2_WS_METHODS.getWorkflowScript, {
+var WsOrchestrationV2GetWorkflowScriptRpc = make40(ORCHESTRATION_V2_WS_METHODS.getWorkflowScript, {
   payload: OrchestrationV2RpcSchemas.getWorkflowScript.input,
   success: OrchestrationV2RpcSchemas.getWorkflowScript.output,
   error: Union2([OrchestrationGetWorkflowScriptError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2GetNativeChildWorkRpc = make39(ORCHESTRATION_V2_WS_METHODS.getNativeChildWork, {
+var WsOrchestrationV2GetNativeChildWorkRpc = make40(ORCHESTRATION_V2_WS_METHODS.getNativeChildWork, {
   payload: OrchestrationV2RpcSchemas.getNativeChildWork.input,
   success: OrchestrationV2RpcSchemas.getNativeChildWork.output,
   error: Union2([OrchestrationV2GetNativeChildWorkError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2GetTurnItemRpc = make39(ORCHESTRATION_V2_WS_METHODS.getTurnItem, {
+var WsOrchestrationV2GetTurnItemRpc = make40(ORCHESTRATION_V2_WS_METHODS.getTurnItem, {
   payload: OrchestrationV2RpcSchemas.getTurnItem.input,
   success: OrchestrationV2RpcSchemas.getTurnItem.output,
   error: Union2([OrchestrationV2GetThreadProjectionError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2LaunchThreadRpc = make39(ORCHESTRATION_V2_WS_METHODS.launchThread, {
+var WsOrchestrationV2LaunchThreadRpc = make40(ORCHESTRATION_V2_WS_METHODS.launchThread, {
   payload: OrchestrationV2RpcSchemas.launchThread.input,
   success: OrchestrationV2RpcSchemas.launchThread.output,
   error: Union2([OrchestrationV2ThreadLaunchError, EnvironmentAuthorizationError])
 });
-var WsOrchestrationV2SubscribeShellRpc = make39(ORCHESTRATION_V2_WS_METHODS.subscribeShell, {
+var WsOrchestrationV2SubscribeShellRpc = make40(ORCHESTRATION_V2_WS_METHODS.subscribeShell, {
   payload: OrchestrationV2RpcSchemas.subscribeShell.input,
   success: OrchestrationV2RpcSchemas.subscribeShell.output,
   error: Union2([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError]),
   stream: true
 });
-var WsOrchestrationV2SubscribeThreadRpc = make39(ORCHESTRATION_V2_WS_METHODS.subscribeThread, {
+var WsOrchestrationV2SubscribeThreadRpc = make40(ORCHESTRATION_V2_WS_METHODS.subscribeThread, {
   payload: OrchestrationV2RpcSchemas.subscribeThread.input,
   success: OrchestrationV2RpcSchemas.subscribeThread.output,
   error: Union2([OrchestrationV2GetThreadProjectionError, EnvironmentAuthorizationError]),
   stream: true
 });
-var WsOrchestrationV2SubscribeCommandOutputRpc = make39(ORCHESTRATION_V2_WS_METHODS.subscribeCommandOutput, {
+var WsOrchestrationV2SubscribeCommandOutputRpc = make40(ORCHESTRATION_V2_WS_METHODS.subscribeCommandOutput, {
   payload: OrchestrationV2RpcSchemas.subscribeCommandOutput.input,
   success: OrchestrationV2RpcSchemas.subscribeCommandOutput.output,
   error: Union2([OrchestrationV2CommandOutputError, EnvironmentAuthorizationError]),
   stream: true
 });
-var WsOrchestrationV2SubscribePromptSuggestionRpc = make39(ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion, {
+var WsOrchestrationV2SubscribePromptSuggestionRpc = make40(ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion, {
   payload: OrchestrationV2RpcSchemas.subscribePromptSuggestion.input,
   success: OrchestrationV2RpcSchemas.subscribePromptSuggestion.output,
   error: EnvironmentAuthorizationError,
   stream: true
 });
-var WsSubscribeTerminalMetadataRpc = make39(WS_METHODS.subscribeTerminalMetadata, {
+var WsSubscribeTerminalMetadataRpc = make40(WS_METHODS.subscribeTerminalMetadata, {
   payload: Struct({}),
   success: TerminalMetadataStreamEvent,
   error: EnvironmentAuthorizationError,
   stream: true
 });
-var WsSubscribeServerConfigRpc = make39(WS_METHODS.subscribeServerConfig, {
+var WsSubscribeServerConfigRpc = make40(WS_METHODS.subscribeServerConfig, {
   payload: Struct({
     environmentThemes: optional2(Boolean3),
     usageLimitSources: optional2(Boolean3),
@@ -132751,69 +133195,69 @@ var WsSubscribeServerConfigRpc = make39(WS_METHODS.subscribeServerConfig, {
   error: Union2([KeybindingsConfigError, ServerSettingsError, EnvironmentAuthorizationError]),
   stream: true
 });
-var WsSubscribeServerLifecycleRpc = make39(WS_METHODS.subscribeServerLifecycle, {
+var WsSubscribeServerLifecycleRpc = make40(WS_METHODS.subscribeServerLifecycle, {
   payload: Struct({}),
   success: ServerLifecycleStreamEvent,
   error: EnvironmentAuthorizationError,
   stream: true
 });
-var WsScheduledTasksSubscribeRpc = make39(WS_METHODS.scheduledTasksSubscribe, {
+var WsScheduledTasksSubscribeRpc = make40(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
   error: Union2([ScheduledTaskError, EnvironmentAuthorizationError]),
   stream: true
 });
-var WsScheduledTasksUpsertRpc = make39(WS_METHODS.scheduledTasksUpsert, {
+var WsScheduledTasksUpsertRpc = make40(WS_METHODS.scheduledTasksUpsert, {
   payload: ScheduledTaskUpsertInput,
   success: ScheduledTaskMutationResult,
   error: Union2([ScheduledTaskError, EnvironmentAuthorizationError])
 });
-var WsScheduledTasksSetEnabledRpc = make39(WS_METHODS.scheduledTasksSetEnabled, {
+var WsScheduledTasksSetEnabledRpc = make40(WS_METHODS.scheduledTasksSetEnabled, {
   payload: ScheduledTaskSetEnabledInput,
   success: ScheduledTaskMutationResult,
   error: Union2([ScheduledTaskError, EnvironmentAuthorizationError])
 });
-var WsScheduledTasksDeleteRpc = make39(WS_METHODS.scheduledTasksDelete, {
+var WsScheduledTasksDeleteRpc = make40(WS_METHODS.scheduledTasksDelete, {
   payload: ScheduledTaskDeleteInput,
   success: ScheduledTaskDeleteResult,
   error: Union2([ScheduledTaskError, EnvironmentAuthorizationError])
 });
-var WsScheduledTasksRunNowRpc = make39(WS_METHODS.scheduledTasksRunNow, {
+var WsScheduledTasksRunNowRpc = make40(WS_METHODS.scheduledTasksRunNow, {
   payload: ScheduledTaskRunNowInput,
   success: ScheduledTaskRunNowResult,
   error: Union2([ScheduledTaskError, EnvironmentAuthorizationError])
 });
-var WsScheduledTasksRotateWebhookTokenRpc = make39(WS_METHODS.scheduledTasksRotateWebhookToken, {
+var WsScheduledTasksRotateWebhookTokenRpc = make40(WS_METHODS.scheduledTasksRotateWebhookToken, {
   payload: ScheduledTaskRotateWebhookTokenInput,
   success: ScheduledTaskMutationResult,
   error: Union2([ScheduledTaskError, EnvironmentAuthorizationError])
 });
-var WsGuestShareCreateRpc = make39(WS_METHODS.guestShareCreate, {
+var WsGuestShareCreateRpc = make40(WS_METHODS.guestShareCreate, {
   payload: GuestShareCreateInput,
   success: GuestShareCreateResult,
   error: Union2([GuestShareCreateError, EnvironmentAuthorizationError])
 });
-var WsSecretsAnswerRequestRpc = make39(WS_METHODS.secretsAnswerRequest, {
+var WsSecretsAnswerRequestRpc = make40(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Union2([SecretRequestError, EnvironmentAuthorizationError])
 });
-var WsScheduledTasksListWebhookDeliveriesRpc = make39(WS_METHODS.scheduledTasksListWebhookDeliveries, {
+var WsScheduledTasksListWebhookDeliveriesRpc = make40(WS_METHODS.scheduledTasksListWebhookDeliveries, {
   payload: ScheduledTaskListWebhookDeliveriesInput,
   success: ScheduledTaskListWebhookDeliveriesResult,
   error: Union2([ScheduledTaskError, EnvironmentAuthorizationError])
 });
-var WsScheduledTasksGetWebhookDeliveryRpc = make39(WS_METHODS.scheduledTasksGetWebhookDelivery, {
+var WsScheduledTasksGetWebhookDeliveryRpc = make40(WS_METHODS.scheduledTasksGetWebhookDelivery, {
   payload: ScheduledTaskGetWebhookDeliveryInput,
   success: ScheduledTaskGetWebhookDeliveryResult,
   error: Union2([ScheduledTaskError, EnvironmentAuthorizationError])
 });
-var WsSubscribeAuthAccessRpc = make39(WS_METHODS.subscribeAuthAccess, {
+var WsSubscribeAuthAccessRpc = make40(WS_METHODS.subscribeAuthAccess, {
   payload: Struct({}),
   success: AuthAccessStreamEvent,
   error: Union2([AuthAccessStreamError, EnvironmentAuthorizationError]),
   stream: true
 });
-var WsSubscribeResourceTelemetryRpc = make39(WS_METHODS.subscribeResourceTelemetry, {
+var WsSubscribeResourceTelemetryRpc = make40(WS_METHODS.subscribeResourceTelemetry, {
   payload: Struct({}),
   success: ResourceTelemetrySnapshot,
   error: EnvironmentAuthorizationError,
@@ -132822,7 +133266,7 @@ var WsSubscribeResourceTelemetryRpc = make39(WS_METHODS.subscribeResourceTelemet
 
 class RpcScopeAuthorization extends Service3()("t3/contracts/RpcScopeAuthorization", { error: EnvironmentAuthorizationError }) {
 }
-var WsRpcGroup = make40(WsGuestShareCreateRpc, WsServerProbeRpc, WsServerGetConfigRpc, WsServerRefreshProvidersRpc, WsServerUpdateProviderRpc, WsProviderConsumeResetCreditRpc, WsProviderAuthStartRpc, WsProviderAuthCompleteRpc, WsChatGptReconnectProfileRpc, WsChatGptImportProfileRpc, WsChatGptHandoffSubscribeRpc, WsProviderAuthRespondRpc, WsProviderAuthCancelRpc, WsProviderAuthRemoveMethodRpc, WsProviderAuthLogoutRpc, WsProviderAuthSubscribeRpc, WsProviderInstallStartRpc, WsProviderInstallCancelRpc, WsProviderInstallSubscribeRpc, WsProviderInstallRemoveRpc, WsServerUpdateServerRpc, WsServerGetNpmReleaseRpc, WsServerUpdateServerWithProgressRpc, WsServerCommitDesktopUpdateRpc, WsServerUpsertKeybindingRpc, WsServerRemoveKeybindingRpc, WsServerRunStorageCleanupRpc, WsServerGetStorageCleanupReportRpc, WsServerGetDatabaseStorageRpc, WsServerReclaimDatabaseSpaceRpc, WsServerUpdateSettingsRpc, WsPeerLinksListRpc, WsPeerLinksLinkRpc, WsPeerLinksUnlinkRpc, WsPeerLinksAnswerRequestRpc, WsServerDiscoverSourceControlRpc, WsServerSearchAcpRegistryRpc, WsServerPrepareAcpRegistryAgentRpc, WsServerUninstallAcpRegistryManagedBinaryRpc, WsServerAcceptAcpRegistryUrlAuthRpc, WsServerListAcpRegistrySessionsRpc, WsServerImportAcpRegistrySessionRpc, WsServerDeleteAcpRegistrySessionRpc, WsServerListAcpRegistryProvidersRpc, WsServerSetAcpRegistryProviderRpc, WsServerDisableAcpRegistryProviderRpc, WsServerLogoutAcpRegistryRpc, WsServerGetTraceDiagnosticsRpc, WsServerGetProcessDiagnosticsRpc, WsServerGetHostResourcesRpc, WsServerGetProcessResourceHistoryRpc, WsServerGetResourceTelemetryHistoryRpc, WsServerRetryResourceTelemetryRpc, WsServerCheckOtlpEndpointRpc, WsServerListTextGeneratorModelsRpc, WsServerPrepareTriageRpc, WsServerGetUsageSummaryRpc, WsServerRefreshUsageRatesRpc, WsServerSignalProcessRpc, WsScheduledTasksSubscribeRpc, WsScheduledTasksUpsertRpc, WsScheduledTasksSetEnabledRpc, WsScheduledTasksDeleteRpc, WsScheduledTasksRunNowRpc, WsScheduledTasksRotateWebhookTokenRpc, WsSecretsAnswerRequestRpc, WsScheduledTasksListWebhookDeliveriesRpc, WsScheduledTasksGetWebhookDeliveryRpc, WsServerReportClientActivityRpc, WsCloudGetRelayClientStatusRpc, WsCloudInstallRelayClientRpc, WsPullRequestsListRpc, WsPullRequestsListStatsRpc, WsPullRequestsFilterOptionsRpc, WsPullRequestsSummaryRpc, WsPullRequestsRoutingRpc, WsPullRequestsRoutingIdentityRpc, WsPullRequestsStackRpc, WsPullRequestsLinkedThreadsRpc, WsPullRequestsDetailRpc, WsPullRequestsPreviewRpc, WsPullRequestsChecksRpc, WsPullRequestsActivityRpc, WsPullRequestsReviewGuideRpc, WsPullRequestsGenerateReviewGuideRpc, WsPullRequestsThreadCommentsRpc, WsPullRequestsDiffFileContentsRpc, WsPullRequestsFilesViewedRpc, WsPullRequestsChangeBreakdownRpc, WsPullRequestsSetFilesViewedRpc, WsPullRequestsRunActionRpc, WsPullRequestsUpdateRpc, WsPullRequestsCommentRpc, WsPullRequestsUpdateCommentRpc, WsPullRequestsSubmitReviewRpc, WsPullRequestsReplyToThreadRpc, WsPullRequestsSetThreadResolutionRpc, WsPullRequestsSetReactionRpc, WsPullRequestsInvalidateRpc, WsPullRequestsReportStateRpc, WsPullRequestsSubscribeRefreshesRpc, WsPullRequestsReviewerCandidatesRpc, WsPullRequestsRequestReviewersRpc, WsPullRequestsLabelCandidatesRpc, WsPullRequestsSetLabelsRpc, WsSourceControlLookupRepositoryRpc, WsSourceControlCloneRepositoryRpc, WsSourceControlPublishRepositoryRpc, WsSourceControlSignInStartRpc, WsSourceControlSignInWaitRpc, WsSourceControlSignInCancelRpc, WsSourceControlAppAccessRpc, WsSourceControlStarredRpc, WsSourceControlStarRpc, WsProjectCloneStartRpc, WsProjectCloneCancelRpc, WsProjectCloneRetryRpc, WsSubscribeProjectClonesRpc, WsProjectsListEntriesRpc, WsProjectsListIgnoredFilesRpc, WsProjectsReadFileRpc, WsProjectsSearchContentsRpc, WsProjectsSearchEntriesRpc, WsProjectsEnsureScratchRpc, WsProjectsCreateNewRpc, WsProjectsCreateFromThreadRpc, WsProjectsWriteFileRpc, WsProjectsMutateRpc, WsShellOpenInEditorRpc, WsFilesystemBrowseRpc, WsFilesystemGetMetadataRpc, WsAgentSessionsScanRpc, WsAgentSessionsImportRpc, WsAssetsCreateUrlRpc, WsAssetsPersistChatAttachmentsRpc, WsAttachmentsCreateUploadUrlRpc, WsAttachmentsDeleteRpc, WsMcpAppsCallToolRpc, WsMcpAppsToolInfoRpc, WsMcpAppsReadResourceRpc, WsMcpAppsUpdateModelContextRpc, WsProviderUploadFeedbackRpc, WsSubscribeVcsStatusRpc, WsSubscribeVcsBranchRpc, WsVcsRefreshBranchRpc, WsSubscribeWorktreeSetupRpc, WsWorktreeSetupCancelRpc, WsVcsPullRpc, WsVcsRefreshStatusRpc, WsGitRunStackedActionRpc, WsGitResolvePullRequestRpc, WsGitPreparePullRequestThreadRpc, WsVcsListRefsRpc, WsVcsCreateWorktreeRpc, WsVcsRemoveWorktreeRpc, WsVcsCreateRefRpc, WsVcsSwitchRefRpc, WsVcsInitRpc, WsReviewGetBranchCommitsRpc, WsReviewGetDiffPreviewRpc, WsReviewGetDiffFileContentsRpc, WsTerminalOpenRpc, WsTerminalAttachRpc, WsTerminalObserveRpc, WsTerminalWriteRpc, WsTerminalResizeRpc, WsTerminalClearRpc, WsTerminalCloseRpc, WsSubscribeTerminalMetadataRpc, WsPreviewOpenRpc, WsPreviewResizeRpc, WsPreviewAdjustRpc, WsPreviewCloseRpc, WsPreviewListRpc, WsPreviewClearProfileRpc, WsPreviewReportProfilesRpc, WsPreviewReportStatusRpc, WsSubscribePreviewEventsRpc, WsPreviewStopLocalServerRpc, WsSubscribeDiscoveredLocalServersRpc, WsDeviceConfigureRpc, WsDeviceListRpc, WsDeviceTestHostRpc, WsDeviceEasAccountRpc, WsDeviceSimlockIdentityRpc, WsDeviceOpenRpc, WsDeviceCloseRpc, WsDeviceShutdownRpc, WsDeviceDetailRpc, WsDeviceActionRpc, WsSubscribeDeviceStateRpc, WsSubscribeServerConfigRpc, WsSubscribeServerLifecycleRpc, WsSubscribeAuthAccessRpc, WsSubscribeResourceTelemetryRpc, WsOrchestrationV2DispatchCommandRpc, WsOrchestrationV2GetWorkflowScriptRpc, WsOrchestrationV2GetNativeChildWorkRpc, WsOrchestrationV2StopWorkflowRpc, WsOrchestrationV2ForceStopThreadRpc, WsOrchestrationV2GetTurnItemRpc, WsOrchestrationV2GetTurnDiffRpc, WsOrchestrationV2GetFullThreadDiffRpc, WsOrchestrationV2SearchThreadsRpc, WsOrchestrationV2SearchThreadRpc, WsOrchestrationV2SearchThreadStreamRpc, WsOrchestrationV2GetArchivedShellSnapshotRpc, WsOrchestrationV2GetThreadFamilyRpc, WsOrchestrationV2GetThreadTitlesRpc, WsOrchestrationV2GetThreadLinkMetadataRpc, WsOrchestrationV2GetWorktreeThreadIdsRpc, WsOrchestrationV2GetOlderSettledThreadsRpc, WsOrchestrationV2GetThreadProjectionRpc, WsOrchestrationV2LaunchThreadRpc, WsOrchestrationV2SubscribeShellRpc, WsOrchestrationV2SubscribeThreadRpc, WsOrchestrationV2SubscribeCommandOutputRpc, WsOrchestrationV2SubscribePromptSuggestionRpc).middleware(RpcScopeAuthorization);
+var WsRpcGroup = make41(WsGuestShareCreateRpc, WsServerProbeRpc, WsServerGetConfigRpc, WsServerRefreshProvidersRpc, WsServerUpdateProviderRpc, WsProviderConsumeResetCreditRpc, WsProviderAuthStartRpc, WsProviderAuthCompleteRpc, WsChatGptReconnectProfileRpc, WsChatGptImportProfileRpc, WsChatGptHandoffSubscribeRpc, WsProviderAuthRespondRpc, WsProviderAuthCancelRpc, WsProviderAuthRemoveMethodRpc, WsProviderAuthLogoutRpc, WsProviderAuthSubscribeRpc, WsProviderInstallStartRpc, WsProviderInstallCancelRpc, WsProviderInstallSubscribeRpc, WsProviderInstallRemoveRpc, WsServerUpdateServerRpc, WsServerGetNpmReleaseRpc, WsServerUpdateServerWithProgressRpc, WsServerCommitDesktopUpdateRpc, WsServerUpsertKeybindingRpc, WsServerRemoveKeybindingRpc, WsServerRunStorageCleanupRpc, WsServerGetStorageCleanupReportRpc, WsServerGetDatabaseStorageRpc, WsServerReclaimDatabaseSpaceRpc, WsServerUpdateSettingsRpc, WsPeerLinksListRpc, WsPeerLinksLinkRpc, WsPeerLinksUnlinkRpc, WsPeerLinksAnswerRequestRpc, WsServerDiscoverSourceControlRpc, WsServerSearchAcpRegistryRpc, WsServerPrepareAcpRegistryAgentRpc, WsServerUninstallAcpRegistryManagedBinaryRpc, WsServerAcceptAcpRegistryUrlAuthRpc, WsServerListAcpRegistrySessionsRpc, WsServerImportAcpRegistrySessionRpc, WsServerDeleteAcpRegistrySessionRpc, WsServerListAcpRegistryProvidersRpc, WsServerSetAcpRegistryProviderRpc, WsServerDisableAcpRegistryProviderRpc, WsServerLogoutAcpRegistryRpc, WsServerGetTraceDiagnosticsRpc, WsServerGetProcessDiagnosticsRpc, WsServerGetHostResourcesRpc, WsServerGetProcessResourceHistoryRpc, WsServerGetResourceTelemetryHistoryRpc, WsServerRetryResourceTelemetryRpc, WsServerCheckOtlpEndpointRpc, WsServerListTextGeneratorModelsRpc, WsServerPrepareTriageRpc, WsServerGetUsageSummaryRpc, WsServerRefreshUsageRatesRpc, WsServerSignalProcessRpc, WsScheduledTasksSubscribeRpc, WsScheduledTasksUpsertRpc, WsScheduledTasksSetEnabledRpc, WsScheduledTasksDeleteRpc, WsScheduledTasksRunNowRpc, WsScheduledTasksRotateWebhookTokenRpc, WsSecretsAnswerRequestRpc, WsScheduledTasksListWebhookDeliveriesRpc, WsScheduledTasksGetWebhookDeliveryRpc, WsServerReportClientActivityRpc, WsCloudGetRelayClientStatusRpc, WsCloudInstallRelayClientRpc, WsPullRequestsListRpc, WsPullRequestsListStatsRpc, WsPullRequestsFilterOptionsRpc, WsPullRequestsSummaryRpc, WsPullRequestsRoutingRpc, WsPullRequestsRoutingIdentityRpc, WsPullRequestsStackRpc, WsPullRequestsLinkedThreadsRpc, WsPullRequestsDetailRpc, WsPullRequestsPreviewRpc, WsPullRequestsChecksRpc, WsPullRequestsActivityRpc, WsPullRequestsReviewGuideRpc, WsPullRequestsGenerateReviewGuideRpc, WsPullRequestsThreadCommentsRpc, WsPullRequestsDiffFileContentsRpc, WsPullRequestsFilesViewedRpc, WsPullRequestsChangeBreakdownRpc, WsPullRequestsSetFilesViewedRpc, WsPullRequestsRunActionRpc, WsPullRequestsUpdateRpc, WsPullRequestsCommentRpc, WsPullRequestsUpdateCommentRpc, WsPullRequestsSubmitReviewRpc, WsPullRequestsReplyToThreadRpc, WsPullRequestsSetThreadResolutionRpc, WsPullRequestsSetReactionRpc, WsPullRequestsInvalidateRpc, WsPullRequestsReportStateRpc, WsPullRequestsSubscribeRefreshesRpc, WsPullRequestsReviewerCandidatesRpc, WsPullRequestsRequestReviewersRpc, WsPullRequestsLabelCandidatesRpc, WsPullRequestsSetLabelsRpc, WsSourceControlLookupRepositoryRpc, WsSourceControlCloneRepositoryRpc, WsSourceControlPublishRepositoryRpc, WsSourceControlSignInStartRpc, WsSourceControlSignInWaitRpc, WsSourceControlSignInCancelRpc, WsSourceControlAppAccessRpc, WsSourceControlStarredRpc, WsSourceControlStarRpc, WsProjectCloneStartRpc, WsProjectCloneCancelRpc, WsProjectCloneRetryRpc, WsSubscribeProjectClonesRpc, WsProjectsListEntriesRpc, WsProjectsListIgnoredFilesRpc, WsProjectsReadFileRpc, WsProjectsSearchContentsRpc, WsProjectsSearchEntriesRpc, WsProjectsEnsureScratchRpc, WsProjectsCreateNewRpc, WsProjectsCreateFromThreadRpc, WsProjectsWriteFileRpc, WsProjectsMutateRpc, WsShellOpenInEditorRpc, WsFilesystemBrowseRpc, WsFilesystemGetMetadataRpc, WsAgentSessionsScanRpc, WsAgentSessionsImportRpc, WsAssetsCreateUrlRpc, WsAssetsPersistChatAttachmentsRpc, WsAttachmentsCreateUploadUrlRpc, WsAttachmentsDeleteRpc, WsMcpAppsCallToolRpc, WsMcpAppsToolInfoRpc, WsMcpAppsReadResourceRpc, WsMcpAppsUpdateModelContextRpc, WsProviderUploadFeedbackRpc, WsSubscribeVcsStatusRpc, WsSubscribeVcsBranchRpc, WsVcsRefreshBranchRpc, WsSubscribeWorktreeSetupRpc, WsWorktreeSetupCancelRpc, WsVcsPullRpc, WsVcsRefreshStatusRpc, WsGitRunStackedActionRpc, WsGitResolvePullRequestRpc, WsGitPreparePullRequestThreadRpc, WsVcsListRefsRpc, WsVcsCreateWorktreeRpc, WsVcsRemoveWorktreeRpc, WsVcsCreateRefRpc, WsVcsSwitchRefRpc, WsVcsInitRpc, WsReviewGetBranchCommitsRpc, WsReviewGetDiffPreviewRpc, WsReviewGetDiffFileContentsRpc, WsTerminalOpenRpc, WsTerminalAttachRpc, WsTerminalObserveRpc, WsTerminalWriteRpc, WsTerminalResizeRpc, WsTerminalClearRpc, WsTerminalCloseRpc, WsSubscribeTerminalMetadataRpc, WsPreviewOpenRpc, WsPreviewResizeRpc, WsPreviewAdjustRpc, WsPreviewCloseRpc, WsPreviewListRpc, WsPreviewClearProfileRpc, WsPreviewReportProfilesRpc, WsPreviewReportStatusRpc, WsSubscribePreviewEventsRpc, WsPreviewStopLocalServerRpc, WsSubscribeDiscoveredLocalServersRpc, WsDeviceConfigureRpc, WsDeviceListRpc, WsDeviceTestHostRpc, WsDeviceEasAccountRpc, WsDeviceSimlockIdentityRpc, WsDeviceOpenRpc, WsDeviceCloseRpc, WsDeviceShutdownRpc, WsDeviceDetailRpc, WsDeviceActionRpc, WsSubscribeDeviceStateRpc, WsSubscribeServerConfigRpc, WsSubscribeServerLifecycleRpc, WsSubscribeAuthAccessRpc, WsSubscribeResourceTelemetryRpc, WsOrchestrationV2DispatchCommandRpc, WsOrchestrationV2GetWorkflowScriptRpc, WsOrchestrationV2GetNativeChildWorkRpc, WsOrchestrationV2StopWorkflowRpc, WsOrchestrationV2ForceStopThreadRpc, WsOrchestrationV2GetTurnItemRpc, WsOrchestrationV2GetTurnDiffRpc, WsOrchestrationV2GetFullThreadDiffRpc, WsOrchestrationV2SearchThreadsRpc, WsOrchestrationV2SearchThreadRpc, WsOrchestrationV2SearchThreadStreamRpc, WsOrchestrationV2GetArchivedShellSnapshotRpc, WsOrchestrationV2GetThreadFamilyRpc, WsOrchestrationV2GetThreadTitlesRpc, WsOrchestrationV2GetThreadLinkMetadataRpc, WsOrchestrationV2GetWorktreeThreadIdsRpc, WsOrchestrationV2GetOlderSettledThreadsRpc, WsOrchestrationV2GetThreadProjectionRpc, WsOrchestrationV2LaunchThreadRpc, WsOrchestrationV2SubscribeShellRpc, WsOrchestrationV2SubscribeThreadRpc, WsOrchestrationV2SubscribeCommandOutputRpc, WsOrchestrationV2SubscribePromptSuggestionRpc).middleware(RpcScopeAuthorization);
 // vendor/t3/packages/contracts/src/clientRpcPermissions.ts
 var CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
@@ -133757,11 +134201,11 @@ function mapRemoteDpopEnvironmentError(error) {
   return mapRemoteEnvironmentError(error, "relay");
 }
 // node_modules/effect/dist/SubscriptionRef.js
-var TypeId54 = "~effect/SubscriptionRef";
-var isSubscriptionRef = (u) => hasProperty(u, TypeId54);
+var TypeId55 = "~effect/SubscriptionRef";
+var isSubscriptionRef = (u) => hasProperty(u, TypeId55);
 var Proto17 = {
   ...PipeInspectableProto,
-  [TypeId54]: {
+  [TypeId55]: {
     _A: identity
   },
   toJSON() {
@@ -133771,11 +134215,11 @@ var Proto17 = {
     };
   }
 };
-var make41 = (value3) => map7(unbounded({
+var make42 = (value3) => map7(unbounded({
   replay: 1
 }), (pubsub) => {
   const self2 = Object.create(Proto17);
-  self2.semaphore = makeUnsafe8(1);
+  self2.semaphore = makeUnsafe9(1);
   self2.value = value3;
   self2.pubsub = pubsub;
   publishUnsafe(self2.pubsub, value3);
@@ -133787,7 +134231,7 @@ var setUnsafe2 = (self2, value3) => {
   self2.value = value3;
   publishUnsafe(self2.pubsub, value3);
 };
-var modifyEffect = /* @__PURE__ */ dual(2, (self2, modify5) => self2.semaphore.withPermit(suspend2(() => map7(modify5(self2.value), ([b, newValue]) => {
+var modifyEffect = /* @__PURE__ */ dual(2, (self2, modify4) => self2.semaphore.withPermit(suspend2(() => map7(modify4(self2.value), ([b, newValue]) => {
   setUnsafe2(self2, newValue);
   return b;
 }))));
@@ -133865,8 +134309,8 @@ class PullRequestRoutingPermissions extends Reference("@t3tools/client-runtime/c
 }) {
 }
 var makePullRequestRoutingPermissions = fn2("makePullRequestRoutingPermissions")(function* (storage) {
-  const state = yield* make41(yield* storage.read);
-  const lock2 = yield* make30(1);
+  const state = yield* make42(yield* storage.read);
+  const lock2 = yield* make31(1);
   const update3 = (transform5) => lock2.withPermits(1)(gen2(function* () {
     const current2 = yield* get11(state);
     const next = transform5(current2);
@@ -133962,12 +134406,12 @@ function parseOAuthScope(value3) {
 }
 function encodeOAuthScope(scopes) {
   const invalidScopes = scopes.filter((scope3) => !OAUTH_SCOPE_TOKEN.test(scope3));
-  const seen = new Set;
+  const seen2 = new Set;
   const duplicateScopes = new Set;
   for (const scope3 of scopes) {
-    if (seen.has(scope3))
+    if (seen2.has(scope3))
       duplicateScopes.add(scope3);
-    seen.add(scope3);
+    seen2.add(scope3);
   }
   if (scopes.length === 0 || invalidScopes.length > 0 || duplicateScopes.size > 0) {
     throw new OAuthScopeEncodingError({
@@ -134023,7 +134467,7 @@ function utf8ToBytes(str) {
     throw new Error("string expected");
   return new Uint8Array(new TextEncoder().encode(str));
 }
-function toBytes10(data) {
+function toBytes12(data) {
   if (typeof data === "string")
     data = utf8ToBytes(data);
   abytes2(data);
@@ -134032,7 +134476,7 @@ function toBytes10(data) {
 class Hash2 {
 }
 function createHasher(hashCons) {
-  const hashC = (msg) => hashCons().update(toBytes10(msg)).digest();
+  const hashC = (msg) => hashCons().update(toBytes12(msg)).digest();
   const tmp = hashCons();
   hashC.outputLen = tmp.outputLen;
   hashC.blockLen = tmp.blockLen;
@@ -134076,7 +134520,7 @@ class HashMD extends Hash2 {
   }
   update(data) {
     aexists2(this);
-    data = toBytes10(data);
+    data = toBytes12(data);
     abytes2(data);
     const { view, buffer: buffer3, blockLen } = this;
     const len = data.length;
@@ -134402,7 +134846,7 @@ var detectStreamBodySupport = () => {
     return false;
   }
 };
-var fetch2 = /* @__PURE__ */ make35((request, url, signal, fiber2) => {
+var fetch2 = /* @__PURE__ */ make36((request, url, signal, fiber2) => {
   if (request.headers.upgrade !== undefined) {
     return fail7(new HttpClientError({
       reason: new TransportError({
@@ -134411,23 +134855,26 @@ var fetch2 = /* @__PURE__ */ make35((request, url, signal, fiber2) => {
       })
     }));
   }
-  const fetch3 = fiber2.getRef(Fetch);
+  const fetch3 = getOrUndefined2(fiber2.context, Fetch);
   const options2 = getOrUndefined2(fiber2.context, RequestInit) ?? {};
   let headers = options2.headers ? merge2(fromInput3(options2.headers), request.headers) : request.headers;
   if (headers["content-length"]) {
-    headers = remove6(headers, "content-length");
+    headers = remove5(headers, "content-length");
   }
   let uploadController;
   const stopUpload = sync2(() => uploadController?.abort());
   const send2 = (body) => map7(tryPromise2({
-    try: () => fetch3(url, {
-      ...options2,
-      method: request.method,
-      headers,
-      body,
-      duplex: typeof ReadableStream !== "undefined" && body instanceof ReadableStream ? "half" : undefined,
-      signal: uploadController ? AbortSignal.any([signal, uploadController.signal]) : signal
-    }),
+    try: () => {
+      const init = {
+        ...options2,
+        method: request.method,
+        headers,
+        body,
+        duplex: typeof ReadableStream !== "undefined" && body instanceof ReadableStream ? "half" : undefined,
+        signal: uploadController ? AbortSignal.any([signal, uploadController.signal]) : signal
+      };
+      return fetch3 ? fetch3(url, init) : globalThis.fetch(url, init);
+    },
     catch: (cause) => new HttpClientError({
       reason: new TransportError({
         request,
@@ -134494,7 +134941,7 @@ var fetch2 = /* @__PURE__ */ make35((request, url, signal, fiber2) => {
 var layer2 = /* @__PURE__ */ layerMergedContext(/* @__PURE__ */ succeed7(fetch2));
 // node_modules/effect/dist/encoding/Ndjson.js
 var NdjsonErrorTypeId = "~effect/encoding/Ndjson/NdjsonError";
-var encoder6 = /* @__PURE__ */ new TextEncoder;
+var encoder7 = /* @__PURE__ */ new TextEncoder;
 var utf8Decoder = /* @__PURE__ */ new TextDecoder("utf-8", {
   fatal: true,
   ignoreBOM: true
@@ -134525,7 +134972,7 @@ var encodeString = () => fromTransform((upstream, _scope) => succeed7(flatMap4(u
     }));
   }
 })));
-var encode8 = () => map10(encodeString(), map4((_) => encoder6.encode(_)));
+var encode8 = () => map11(encodeString(), map4((_) => encoder7.encode(_)));
 var makeDecodePull = (upstream, step, flush) => {
   let failure2;
   let done4;
@@ -134653,7 +135100,7 @@ var decode8 = (options2) => fromTransform((upstream, _scope) => sync2(() => {
 }));
 
 // node_modules/effect/dist/UndefinedOr.js
-var map12 = /* @__PURE__ */ dual(2, (self2, f) => self2 === undefined ? undefined : f(self2));
+var map13 = /* @__PURE__ */ dual(2, (self2, f) => self2 === undefined ? undefined : f(self2));
 var match8 = /* @__PURE__ */ dual(2, (self2, {
   onDefined,
   onUndefined
@@ -134663,7 +135110,9 @@ var match8 = /* @__PURE__ */ dual(2, (self2, {
 var UpgradedTypeId = "~effect/http-api/HttpApiClient/Upgraded";
 var makeClient = (api, options2) => gen2(function* () {
   const services = yield* context2();
-  const httpClient = options2.httpClient.pipe(options2?.baseUrl === undefined ? identity : mapRequest(prependUrl(options2.baseUrl.toString())));
+  const baseUrl2 = options2?.baseUrl?.toString();
+  const fullPath = (path) => baseUrl2 === undefined ? path : toPath(prependUrl(get6(path), baseUrl2).url);
+  const httpClient = options2.httpClient.pipe(baseUrl2 === undefined ? identity : mapRequest(prependUrl(baseUrl2)));
   function executeMiddleware(group, endpoint, request, middlewareKeys, index3) {
     if (index3 === -1) {
       return httpClient.execute(request);
@@ -134696,7 +135145,7 @@ var makeClient = (api, options2) => gen2(function* () {
       const makeUrl = compilePath(endpoint.path, endpoint.params);
       const upgrade2 = getUpgradeSuccessSchema(endpoint);
       const decodeEndpointResponse = makeEndpointDecoder(onEndpointOptions);
-      const encodeParams = map12(endpoint.params, (schema3) => encodeUnknownEffect2(schema3, parseOptions.params));
+      const encodeParams = map13(endpoint.params, (schema3) => encodeUnknownEffect2(schema3, parseOptions.params));
       const payloadSchemas = [];
       let streamPayload;
       for (const schema3 of getPayloadSchemas(endpoint)) {
@@ -134706,20 +135155,31 @@ var makeClient = (api, options2) => gen2(function* () {
           payloadSchemas.push(schema3);
         }
       }
-      const streamPayloadEncoder = map12(streamPayload, (schema3) => ({
+      const streamPayloadEncoder = map13(streamPayload, (schema3) => ({
         contentType: schema3.contentType,
         encode: makeStreamPayloadEncoder(schema3, parseOptions.payload)
       }));
       const encodePayload = isArrayNonEmpty2(payloadSchemas) ? encodeUnknownEffect2(hasBody(endpoint.method) ? getEncodePayloadSchema(payloadSchemas, endpoint.method) : Union2(payloadSchemas), parseOptions.payload) : undefined;
-      const encodeHeaders = map12(endpoint.headers, (schema3) => encodeUnknownEffect2(schema3, parseOptions.headers));
-      const encodeQuery = map12(endpoint.query, (schema3) => encodeUnknownEffect2(schema3, parseOptions.query));
+      const encodeHeaders = map13(endpoint.headers, (schema3) => encodeUnknownEffect2(schema3, parseOptions.headers));
+      const encodeQuery = map13(endpoint.query, (schema3) => encodeUnknownEffect2(schema3, parseOptions.query));
       const middlewareKeys = Array.from(onEndpointOptions.middleware, (tag2) => `${tag2.key}/Client`);
+      const redactedNames2 = getEndpointRedactedNames(api, group, endpoint);
+      const redactedParams = getEndpointRedactedParams(api, group, endpoint);
+      const redactsPath = redactedParams.all || redactedParams.names.some((name) => endpoint.path.includes(`:${name}`));
       const endpointFn = fnUntraced2(function* (request) {
-        let httpRequest = make32(endpoint.method)(endpoint.path);
+        let httpRequest = make33(endpoint.method)(endpoint.path);
+        let redactedPath;
         if (request !== undefined) {
           if (encodeParams !== undefined) {
             const params2 = yield* encodeParams(request.params);
-            httpRequest = setUrl(httpRequest, makeUrl(params2));
+            const sent = makeUrl(params2);
+            httpRequest = setUrl(httpRequest, sent);
+            if (redactsPath) {
+              redactedPath = {
+                sent: fullPath(sent),
+                redacted: fullPath(makeUrl(params2, redactedParams.all ? "*" : redactedParams.names))
+              };
+            }
           }
           if (streamPayloadEncoder !== undefined && isStream(request.payload)) {
             const context3 = yield* context2();
@@ -134753,7 +135213,9 @@ var makeClient = (api, options2) => gen2(function* () {
         if (upgrade2 !== undefined) {
           httpRequest = upgrade(httpRequest, upgrade2.protocol);
         }
-        const response = yield* executeMiddleware(group, endpoint, httpRequest, middlewareKeys, middlewareKeys.length - 1);
+        const execute2 = executeMiddleware(group, endpoint, httpRequest, middlewareKeys, middlewareKeys.length - 1);
+        const named = redactedNames2 === undefined ? execute2 : withRedactedNames(execute2, redactedNames2);
+        const response = yield* redactedPath === undefined ? named : provideService2(named, CurrentClientPath, redactedPath);
         if (request?.responseMode === "response-only") {
           return response;
         }
@@ -134768,7 +135230,8 @@ var makeClient = (api, options2) => gen2(function* () {
     }
   });
 });
-var make42 = (api, options2) => flatMap4(HttpClient, (httpClient) => makeWith3(api, {
+var withRedactedNames = (effect2, redactedNames2) => effect2.pipe(updateService2(CurrentRedactedNames2, (names) => [...names, ...redactedNames2.query]), updateService2(CurrentRedactedNames, (names) => [...names, ...redactedNames2.headers]));
+var make43 = (api, options2) => flatMap4(HttpClient, (httpClient) => makeWith3(api, {
   ...options2,
   httpClient: options2?.transformClient ? options2.transformClient(httpClient) : httpClient
 }));
@@ -134850,16 +135313,17 @@ var urlBuilder = (api, options2) => {
 };
 var compilePath = (path, schema3) => {
   if (schema3 === undefined || !path.includes(":")) {
-    return (_) => path;
+    return (_, _redacted) => path;
   }
   const paramNames = getParamNames(schema3);
-  return (params2) => replaceParams(path, paramNames, (key5, optional3) => {
+  return (params2, redacted) => replaceParams(path, paramNames, (key5, optional3) => {
     const value3 = params2[key5];
     if (value3 === "." || value3 === "..") {
       throw new Error(`Invalid path parameter: ${key5}`);
     }
-    if (value3 !== undefined)
-      return encodeURIComponent(value3);
+    if (value3 !== undefined) {
+      return redacted === "*" || redacted?.includes(key5) ? "REDACTED" : encodeURIComponent(value3);
+    }
     if (optional3)
       return;
     throw new Error(`Missing path parameter: ${key5}`);
@@ -134893,7 +135357,7 @@ function toCodecArrayBufferWithHeaders(schema3, options2, headersOptions) {
     headers: Unknown2,
     toValue: (pair) => pair.body
   };
-  const decodeBody = decodeUnknownEffect2(fromArrayBuffer(parts2.body).pipe(decodeTo2(parts2.body)), options2);
+  const decodeBody = decodeUnknownEffect2(toBodyCodec(parts2.body), options2);
   const decodeHeaders = decodeUnknownEffect2(parts2.headers, headersOptions);
   return ResponsePair.pipe(decodeTo2(isWithHeaders(schema3) ? schema3 : toType2(schema3), transformEffect2({
     decode: (pair) => all2({
@@ -134961,11 +135425,11 @@ var makeEndpointDecoder = (options2) => {
   }
   return (response, sseOptions) => (decodeMap[response.status] ?? decodeMap.orElse)(response, sseOptions);
 };
-function addResponseAlternative(map13, status2, contentType, decode9) {
+function addResponseAlternative(map14, status2, contentType, decode9) {
   const normalizedContentType = normalize3(contentType);
-  const alternatives = map13.get(status2);
+  const alternatives = map14.get(status2);
   if (alternatives === undefined) {
-    map13.set(status2, [{
+    map14.set(status2, [{
       contentType: normalizedContentType,
       decode: decode9
     }]);
@@ -135106,7 +135570,7 @@ function decodeSseStream(stream2, declaration, decoder4) {
     });
   }));
   if (declaration.sseMode === "data") {
-    return map11(events, (event) => event.data);
+    return map12(events, (event) => event.data);
   }
   return events;
 }
@@ -135140,10 +135604,10 @@ var UnknownFromArrayBuffer = /* @__PURE__ */ StringFromArrayBuffer.pipe(/* @__PU
   UnknownFromJsonString
 ])));
 function toCodecArrayBuffer(schemas) {
-  return Union2(schemas.map(onSchema));
-  function onSchema(schema3) {
-    return fromArrayBuffer(schema3).pipe(decodeTo2(schema3));
-  }
+  return Union2(schemas.map(toBodyCodec));
+}
+function toBodyCodec(schema3) {
+  return fromArrayBuffer(schema3).pipe(decodeTo2(getResponseEncoding(schema3.ast)._tag === "FormUrlEncoded" ? toCodecArrayFromSingle2(schema3) : schema3));
 }
 function fromArrayBuffer(schema3) {
   const encoding = getResponseEncoding(schema3.ast);
@@ -135496,7 +135960,7 @@ var fetchRemoteEnvironmentDescriptor = fn2("clientRuntime.environment.fetchRemot
 });
 
 // node_modules/effect/dist/jose/JoseError.js
-var TypeId55 = "~effect/jose/JoseError";
+var TypeId56 = "~effect/jose/JoseError";
 var ReasonTypeId2 = "~effect/jose/JoseError/Reason";
 
 class InvalidToken extends (/* @__PURE__ */ TaggedError2("InvalidToken")) {
@@ -135510,6 +135974,13 @@ class InvalidKey2 extends (/* @__PURE__ */ TaggedError2("InvalidKey")) {
   [ReasonTypeId2] = ReasonTypeId2;
   get message() {
     return this.description;
+  }
+}
+
+class CryptoFailed extends (/* @__PURE__ */ TaggedError2("CryptoFailed")) {
+  [ReasonTypeId2] = ReasonTypeId2;
+  get message() {
+    return `${this.description} (${this.module}.${this.method}: ${this.reason})`;
   }
 }
 
@@ -135570,13 +136041,13 @@ class ClaimValidationFailed extends (/* @__PURE__ */ TaggedError2("ClaimValidati
 }
 
 class JoseError extends (/* @__PURE__ */ TaggedError2("JoseError")) {
-  [TypeId55] = TypeId55;
+  [TypeId56] = TypeId56;
   cause = "cause" in this.reason ? this.reason.cause : undefined;
   get message() {
     return this.reason.message;
   }
 }
-var isJoseError = (u) => hasProperty(u, TypeId55);
+var isJoseError = (u) => hasProperty(u, TypeId56);
 
 // node_modules/effect/dist/jose/internal/compact.js
 var fail14 = (reason) => fail7(new JoseError({
@@ -135593,9 +136064,14 @@ var invalidArgument = (description, cause) => fail14(new InvalidArgument2({
   description,
   cause
 }));
-var cryptoFailure = (description) => (_) => new JoseError({
-  reason: new InvalidKey2({
+var cryptoFailure = (description) => (error) => new JoseError({
+  reason: error.reason._tag === "InvalidKey" ? new InvalidKey2({
     description
+  }) : new CryptoFailed({
+    description,
+    module: error.module,
+    method: error.method,
+    reason: error.reason._tag
   })
 });
 var publicKeyFailure = (error) => new JoseError({
@@ -135626,7 +136102,7 @@ var isCanonicalSegment = (segment) => {
 var decodeSegment = (segment) => {
   if (!isCanonicalSegment(segment))
     return;
-  const decoded = decode4(segment);
+  const decoded = decode3(segment);
   return isSuccess2(decoded) ? decoded.success : undefined;
 };
 var parseJsonObject = (bytes2) => {
@@ -135674,7 +136150,7 @@ var encodeHeader = (fixed, kid, header, unsupported3) => {
     ...fixed
   };
   try {
-    return succeed7(encode3(JSON.stringify(value3)));
+    return succeed7(encode2(JSON.stringify(value3)));
   } catch {
     return invalidArgument("The protected header is not JSON serializable");
   }
@@ -135873,7 +136349,7 @@ var sign2 = /* @__PURE__ */ fnUntraced2(function* (payload, key5, header) {
   const protectedHeader = yield* encodeHeader({
     alg: key5.algorithm
   }, key5.kid, header, ["crit", "b64"]);
-  const signingInput = `${protectedHeader}.${encode3(payload)}`;
+  const signingInput = `${protectedHeader}.${encode2(payload)}`;
   const data = utf8(signingInput);
   let signature;
   if (key5._tag === "SecretKey") {
@@ -135883,7 +136359,7 @@ var sign2 = /* @__PURE__ */ fnUntraced2(function* (payload, key5, header) {
     const signer = yield* Signature;
     signature = yield* signer.sign(key5.key, data).pipe(mapError3(signFailure));
   }
-  return make14(`${signingInput}.${encode3(signature)}`);
+  return make14(`${signingInput}.${encode2(signature)}`);
 });
 var verify = /* @__PURE__ */ fnUntraced2(function* (token, key5) {
   const parsed = yield* parse3(token);
@@ -136079,10 +136555,10 @@ function normalizeSecureRelayUrl(value3) {
 }
 
 // node_modules/effect/dist/SynchronizedRef.js
-var TypeId56 = "~effect/SynchronizedRef";
+var TypeId57 = "~effect/SynchronizedRef";
 var Proto18 = {
   ...PipeInspectableProto,
-  [TypeId56]: TypeId56,
+  [TypeId57]: TypeId57,
   toJSON() {
     return {
       _id: "SynchronizedRef",
@@ -136090,13 +136566,13 @@ var Proto18 = {
     };
   }
 };
-var makeUnsafe10 = (value3) => {
+var makeUnsafe11 = (value3) => {
   const self2 = Object.create(Proto18);
-  self2.semaphore = makeUnsafe8(1);
-  self2.backing = makeUnsafe9(value3);
+  self2.semaphore = makeUnsafe9(1);
+  self2.backing = makeUnsafe10(value3);
   return self2;
 };
-var make43 = (value3) => sync2(() => makeUnsafe10(value3));
+var make44 = (value3) => sync2(() => makeUnsafe11(value3));
 var getUnsafe4 = (self2) => self2.backing.ref.current;
 var get12 = (self2) => sync2(() => getUnsafe4(self2));
 var modifyEffect2 = /* @__PURE__ */ dual(2, (self2, f) => self2.semaphore.withPermit(suspend2(() => {
@@ -136321,15 +136797,15 @@ function disabledManagedRelayClient(relayUrl) {
     resetTokenCache: void_3.pipe(withSpan2("clientRuntime.managedRelay.resetTokenCache"))
   });
 }
-var make44 = fn2("ManagedRelayClient.make")(function* (options2) {
+var make45 = fn2("ManagedRelayClient.make")(function* (options2) {
   const relayUrl = normalizeSecureRelayUrl(options2.relayUrl);
   if (relayUrl === null) {
     return disabledManagedRelayClient(options2.relayUrl);
   }
   const signer = yield* ManagedRelayDpopSigner;
-  const client = yield* make42(RelayApi, { baseUrl: relayUrl });
+  const client = yield* make43(RelayApi, { baseUrl: relayUrl });
   const initialTokens = options2.accessTokenStore ? yield* options2.accessTokenStore.load : [];
-  const cachedTokens = yield* make43(initialTokens.filter((token) => token.clientId === options2.clientId));
+  const cachedTokens = yield* make44(initialTokens.filter((token) => token.clientId === options2.clientId));
   const urlBuilder2 = urlBuilder(RelayApi, { baseUrl: relayUrl });
   const dpopProofTargets = {
     exchangeAccessToken: () => ({
@@ -136631,7 +137107,7 @@ function mapDpopSocketError(error) {
 var fetchDescriptor = fn2("clientRuntime.connection.remote.fetchDescriptor")(function* (httpBaseUrl, connectionMethod) {
   return yield* fetchRemoteEnvironmentDescriptor({ httpBaseUrl }).pipe(mapError3((error) => mapRemoteEnvironmentError(error, connectionMethod)));
 });
-var make45 = gen2(function* () {
+var make46 = gen2(function* () {
   const serviceScope = yield* Scope;
   const signer = yield* ManagedRelayDpopSigner;
   const relay = yield* ManagedRelayClient;
@@ -136640,7 +137116,7 @@ var make45 = gen2(function* () {
   const presentation = yield* ClientPresentation;
   const tokenStore = yield* RemoteDpopAccessTokenStore;
   const httpClient = yield* HttpClient;
-  const tokenLock = yield* make30(1);
+  const tokenLock = yield* make31(1);
   const tokenOwners = new Map;
   const pendingTokens = new Map;
   const checkedDescriptors = new Map;
@@ -136917,7 +137393,7 @@ var make45 = gen2(function* () {
     })
   });
 });
-var layer3 = effect(RemoteEnvironmentAuthorization, make45);
+var layer3 = effect(RemoteEnvironmentAuthorization, make46);
 
 // vendor/t3/packages/client-runtime/src/connection/profileStore.ts
 class ConnectionProfileStore extends Service()("@t3tools/client-runtime/connection/profileStore/ConnectionProfileStore") {
@@ -137422,7 +137898,7 @@ var makeSshBroker = fn2("clientRuntime.connection.broker.makeSsh")(function* () 
     };
   });
 });
-var make46 = gen2(function* () {
+var make47 = gen2(function* () {
   const primary = yield* makePrimaryBroker();
   const bearer = yield* makeBearerBroker();
   const relay = yield* makeRelayBroker();
@@ -137471,7 +137947,7 @@ var make46 = gen2(function* () {
   });
   return ConnectionResolver.of({ prepare, prepareForUpdate: authorize });
 });
-var layer4 = effect(ConnectionResolver, make46);
+var layer4 = effect(ConnectionResolver, make47);
 
 // vendor/t3/packages/shared/src/socketFrameParts.ts
 var SOCKET_FRAME_PARTS_QUERY_PARAM = "frameParts";
@@ -137479,7 +137955,7 @@ var SOCKET_FRAME_PART_BYTES = 48 * 1024;
 var PART_PREFIX = "\x1E";
 var PART_RECEIVED_FRAME = '{"_tag":"Pong"}';
 function joinSocketFrameParts(socket) {
-  return make33({
+  return make34({
     reader: map7(socket.reader, (reader) => {
       let pending = "";
       const join8 = (frame) => {
@@ -137513,7 +137989,7 @@ __export(exports_RpcClient, {
   layerProtocolHttp: () => layerProtocolHttp,
   layerProtocolSocket: () => layerProtocolSocket,
   layerProtocolWorker: () => layerProtocolWorker,
-  make: () => make48,
+  make: () => make49,
   makeNoSerialization: () => makeNoSerialization,
   makeProtocolHttp: () => makeProtocolHttp,
   makeProtocolSocket: () => makeProtocolSocket,
@@ -137522,11 +137998,11 @@ __export(exports_RpcClient, {
 });
 
 // node_modules/effect/dist/Pool.js
-var TypeId57 = "~effect/Pool";
+var TypeId58 = "~effect/Pool";
 var Acquire = /* @__PURE__ */ Symbol();
 var AcquireContext = /* @__PURE__ */ Symbol();
 var PoolClock = /* @__PURE__ */ Symbol();
-var make47 = (options2) => makeWithStrategy({
+var make48 = (options2) => makeWithStrategy({
   ...options2,
   min: options2.size,
   max: options2.size,
@@ -137554,7 +138030,7 @@ var makeWithStrategy = (options2) => uninterruptibleMask2(fnUntraced2(function* 
     scope: scope3,
     isShuttingDown: false,
     usage: 0,
-    resizeSemaphore: makeUnsafe8(1),
+    resizeSemaphore: makeUnsafe9(1),
     items: new Set,
     availableHead: undefined,
     availableTail: undefined,
@@ -137562,7 +138038,7 @@ var makeWithStrategy = (options2) => uninterruptibleMask2(fnUntraced2(function* 
     waiters: new Set
   };
   const self2 = {
-    [TypeId57]: TypeId57,
+    [TypeId58]: TypeId58,
     [Acquire]: options2.acquire,
     [AcquireContext]: services,
     [PoolClock]: yield* Clock,
@@ -137588,7 +138064,7 @@ var shutdown3 = /* @__PURE__ */ fnUntraced2(function* (self2) {
     return;
   self2.state.isShuttingDown = true;
   const size6 = self2.state.items.size;
-  const semaphore = makeUnsafe8(size6);
+  const semaphore = makeUnsafe9(size6);
   for (const item of self2.state.items) {
     if (item.refCount > 0) {
       item.finalizer = tap2(item.finalizer, semaphore.release(1));
@@ -137940,26 +138416,25 @@ var strategyUsageTTL = /* @__PURE__ */ fnUntraced2(function* (ttl) {
   const clock = yield* Clock;
   const ttlMillis = toMillis(fromInputUnsafe(ttl));
   return identity({
-    run: (pool) => {
-      const process2 = suspend2(() => {
-        if (activeSize(pool) <= targetSize(pool))
-          return void_3;
-        const expired = clock.currentTimeMillisUnsafe() - ttlMillis;
-        let oldest;
-        for (const item of pool.state.items) {
-          if (item.refCount > 0 || item.idleSince > expired)
-            continue;
-          if (pool.state.invalidated.has(item) || reservations.has(item))
-            continue;
-          if (oldest === undefined || item.idleSince < oldest.idleSince)
-            oldest = item;
+    run: (pool) => suspend2(() => {
+      const now2 = clock.currentTimeMillisUnsafe();
+      let wakeAt = now2 + ttlMillis;
+      const hasExcess = activeSize(pool) > targetSize(pool);
+      let oldest;
+      for (const item of pool.state.items) {
+        if (item.refCount > 0 || pool.state.invalidated.has(item))
+          continue;
+        const deadline = item.idleSince + ttlMillis;
+        if (deadline > now2) {
+          wakeAt = Math.min(wakeAt, deadline);
+        } else if (hasExcess && !reservations.has(item) && (oldest === undefined || item.idleSince < oldest.idleSince)) {
+          oldest = item;
         }
-        return oldest === undefined ? void_3 : flatMap4(invalidatePoolItem(pool, oldest), () => process2);
-      });
-      return process2.pipe(delay2(ttl), forever3({
-        disableYield: true
-      }));
-    },
+      }
+      return oldest === undefined ? clock.sleep(millis(wakeAt - now2)) : invalidatePoolItem(pool, oldest);
+    }).pipe(forever3({
+      disableYield: true
+    })),
     onAcquire: (_) => void_3,
     reclaim: (_) => undefined_2
   });
@@ -137990,7 +138465,7 @@ var makeCollectorUnsafe = () => {
 };
 
 // node_modules/effect/dist/workers/WorkerError.js
-var TypeId58 = "~effect/workers/WorkerError";
+var TypeId59 = "~effect/workers/WorkerError";
 class WorkerSpawnError extends (/* @__PURE__ */ Error4("effect/workers/WorkerError/WorkerSpawnError")({
   _tag: /* @__PURE__ */ tag("WorkerSpawnError"),
   message: String6,
@@ -138020,7 +138495,7 @@ class WorkerUnknownError extends (/* @__PURE__ */ Error4("effect/workers/WorkerE
 }
 var WorkerErrorReason = /* @__PURE__ */ Union2([WorkerSpawnError, WorkerSendError, WorkerReceiveError, WorkerUnknownError]);
 
-class WorkerError extends (/* @__PURE__ */ Error4(TypeId58)({
+class WorkerError extends (/* @__PURE__ */ Error4(TypeId59)({
   _tag: /* @__PURE__ */ tag("WorkerError"),
   reason: WorkerErrorReason
 })) {
@@ -138030,7 +138505,7 @@ class WorkerError extends (/* @__PURE__ */ Error4(TypeId58)({
       cause: props.reason.cause
     });
   }
-  [TypeId58] = TypeId58;
+  [TypeId59] = TypeId59;
   get message() {
     return this.reason.message;
   }
@@ -138054,7 +138529,7 @@ __export(exports_RpcClientError, {
   RpcClientDefect: () => RpcClientDefect,
   RpcClientError: () => RpcClientError
 });
-var TypeId59 = "~effect/rpc/RpcClientError";
+var TypeId60 = "~effect/rpc/RpcClientError";
 
 class RpcClientDefect extends (/* @__PURE__ */ Error4("effect/rpc/RpcClientError/RpcClientDefect")({
   _tag: /* @__PURE__ */ tag("RpcClientDefect"),
@@ -138063,11 +138538,11 @@ class RpcClientDefect extends (/* @__PURE__ */ Error4("effect/rpc/RpcClientError
 })) {
 }
 
-class RpcClientError extends (/* @__PURE__ */ Error4(TypeId59)({
+class RpcClientError extends (/* @__PURE__ */ Error4(TypeId60)({
   _tag: /* @__PURE__ */ tag("RpcClientError"),
   reason: /* @__PURE__ */ Union2([WorkerErrorReason, SocketErrorReason, HttpClientErrorSchema, RpcClientDefect])
 })) {
-  [TypeId59] = TypeId59;
+  [TypeId60] = TypeId60;
   get message() {
     return `${this.reason._tag}: ${this.reason.message}`;
   }
@@ -138188,20 +138663,36 @@ var makeNoSerialization = /* @__PURE__ */ fnUntraced2(function* (group2, options
       }
     }
   }, uninterruptible2);
+  const traceFields = (fiber2, clientSpan) => {
+    if (disableTracing || !fiber2.cache.tracerEnabled || fiber2.getRef(DisablePropagation))
+      return;
+    const span = clientSpan ?? fiber2.cache.span;
+    if (!span || get(span.annotations, DisablePropagation))
+      return;
+    return {
+      traceId: span.traceId,
+      spanId: span.spanId,
+      sampled: span.sampled
+    };
+  };
   const onRequest = (rpc2) => {
     const isStream2 = isStreamSchema2(rpc2.successSchema);
     const middleware2 = getRpcClientMiddleware(rpc2);
+    const tracing = get(rpc2.annotations, TracingEnabled);
+    const createSpan = !disableTracing && (tracing === "both" || tracing === "client");
     return (payload, opts) => {
       const headers = opts?.headers ? fromInput3(opts.headers) : empty9;
       const context3 = opts?.context ?? empty();
       if (!isStream2) {
         const onRequest2 = (span) => onEffectRequest(rpc2, middleware2, span, rpc2.payloadSchema.make(payload), headers, context3, opts?.discard ?? false);
-        return disableTracing ? onRequest2(undefined) : useSpan2(spanName(spanPrefix, rpc2._tag), {
+        if (!createSpan)
+          return onRequest2(undefined);
+        return useSpan2(spanName(spanPrefix, rpc2._tag), {
           kind: "client",
           attributes: spanAttributes(rpc2._tag, options2.spanAttributes)
         }, onRequest2);
       }
-      const queue = onStreamRequest(rpc2, middleware2, rpc2.payloadSchema.make(payload), headers, opts?.streamBufferSize ?? 16, context3);
+      const queue = onStreamRequest(rpc2, createSpan, middleware2, rpc2.payloadSchema.make(payload), headers, opts?.streamBufferSize ?? 16, context3);
       if (opts?.asQueue)
         return queue;
       return unwrap3(map7(queue, fromQueue));
@@ -138220,11 +138711,7 @@ var makeNoSerialization = /* @__PURE__ */ fnUntraced2(function* (group2, options
       id: id2,
       tag: rpc2._tag,
       payload,
-      ...span ? {
-        traceId: span.traceId,
-        spanId: span.spanId,
-        sampled: span.sampled
-      } : {},
+      ...traceFields(parentFiber, span),
       headers: merge2(parentFiber.getRef(CurrentHeaders), headers),
       ...discard ? {
         discard: true
@@ -138269,11 +138756,11 @@ var makeNoSerialization = /* @__PURE__ */ fnUntraced2(function* (group2, options
       return andThen2(interrupt5(fiber2), sendInterrupt(id2, Array.from(interruptors2), context3));
     });
   });
-  const onStreamRequest = fnUntraced2(function* (rpc2, middleware2, payload, headers, streamBufferSize, context3) {
+  const onStreamRequest = fnUntraced2(function* (rpc2, createSpan, middleware2, payload, headers, streamBufferSize, context3) {
     if (isShutdown) {
       return yield* interrupt4;
     }
-    const span = disableTracing ? undefined : yield* makeSpanScoped2(spanName(spanPrefix, rpc2._tag), {
+    const span = !createSpan ? undefined : yield* makeSpanScoped2(spanName(spanPrefix, rpc2._tag), {
       kind: "client",
       attributes: spanAttributes(rpc2._tag, options2.spanAttributes)
     });
@@ -138303,11 +138790,7 @@ var makeNoSerialization = /* @__PURE__ */ fnUntraced2(function* (group2, options
       id: id2,
       tag: rpc2._tag,
       payload,
-      ...span ? {
-        traceId: span.traceId,
-        spanId: span.spanId,
-        sampled: span.sampled
-      } : {},
+      ...traceFields(fiber2, span),
       headers: merge2(fiber2.getRef(CurrentHeaders), headers)
     }).pipe(span ? withParentSpan2(span, {
       captureStackTrace: false
@@ -138416,7 +138899,8 @@ var makeNoSerialization = /* @__PURE__ */ fnUntraced2(function* (group2, options
   };
 });
 var clientIdCounter = 0;
-var make48 = /* @__PURE__ */ fnUntraced2(function* (group2, options2) {
+var make49 = /* @__PURE__ */ fnUntraced2(function* (group2, options2) {
+  const scope3 = yield* scope2;
   const clientId = clientIdCounter++;
   const {
     codecFor,
@@ -138498,12 +138982,17 @@ var make48 = /* @__PURE__ */ fnUntraced2(function* (group2, options2) {
         if (!entry || isNone2(entry.schemas.decodeChunk))
           return void_3;
         const decodeChunk = entry.schemas.decodeChunk.value;
-        return uninterruptibleMask2((restore) => restore(decodeChunk(message.values).pipe(provideContext2(entry.context), orDie2, flatMap4((chunk) => write({
-          _tag: "Chunk",
-          clientId: 0,
-          requestId,
-          values: chunk
-        })))).pipe(onError2((cause) => write({
+        return uninterruptibleMask2((restore) => restore(decodeChunk(message.values).pipe(provideContext2(entry.context), orDie2, flatMap4((chunk) => {
+          const deliver = write({
+            _tag: "Chunk",
+            clientId: 0,
+            requestId,
+            values: chunk
+          });
+          return supportsAck ? forkIn2(deliver, scope3, {
+            startImmediately: true
+          }) : deliver;
+        }))).pipe(onError2((cause) => write({
           _tag: "Exit",
           clientId: 0,
           requestId,
@@ -138608,6 +139097,37 @@ var makeProtocolHttpUnbatched = (client) => Protocol.make(fnUntraced2(function* 
     codecFor: serialization.codecFor
   };
 }));
+var withBatchSpan = (effect2, requests) => {
+  const links = [];
+  const seen2 = new Set;
+  let sampled = false;
+  for (const request of requests) {
+    if (request.traceId === undefined || request.spanId === undefined || seen2.has(request.spanId))
+      continue;
+    seen2.add(request.spanId);
+    const span = externalSpan({
+      traceId: request.traceId,
+      spanId: request.spanId,
+      sampled: request.sampled
+    });
+    sampled ||= span.sampled;
+    links.push({
+      span,
+      attributes: {}
+    });
+  }
+  if (links.length === 0)
+    return effect2;
+  return withSpan2(effect2, "RpcClient.batch", {
+    root: true,
+    sampled,
+    links,
+    attributes: {
+      batchSize: requests.length
+    },
+    captureStackTrace: false
+  }).pipe(provideService2(DisablePropagation, false), withTracerEnabled2(true));
+};
 var makeProtocolHttpBatched = /* @__PURE__ */ fnUntraced2(function* (client, options2) {
   const {
     maxSize,
@@ -138632,7 +139152,7 @@ var makeProtocolHttpBatched = /* @__PURE__ */ fnUntraced2(function* (client, opt
     };
     const runBatch = (clientId, batch) => raceFirst2(sleep2(window2), batch.full.await).pipe(andThen2(suspend2(() => {
       closeBatch(clientId, batch);
-      return exchange.send(clientId, batch.requests);
+      return withBatchSpan(exchange.send(clientId, batch.requests), batch.requests);
     })), onExit2((exit3) => {
       closeBatch(clientId, batch);
       return done2(batch.done, exit3);
@@ -138642,7 +139162,7 @@ var makeProtocolHttpBatched = /* @__PURE__ */ fnUntraced2(function* (client, opt
       if (batch === undefined) {
         batch = {
           requests: [request],
-          full: makeUnsafe7(),
+          full: makeUnsafe8(),
           done: makeUnsafe2()
         };
         batches.set(clientId, batch);
@@ -138872,7 +139392,9 @@ var makeProtocolSocket = (options2) => Protocol.make(fnUntraced2(function* (writ
   }), forkScoped2);
   const write = (request) => suspend2(() => {
     const encoded = parser.encode(request);
-    return encoded === undefined ? void_3 : orDie2(writer.write(encoded));
+    return encoded === undefined ? void_3 : mapError3(writer.write(encoded), (error) => new RpcClientError({
+      reason: error.reason
+    }));
   });
   return {
     send(clientId, request) {
@@ -138898,7 +139420,7 @@ var makePinger = /* @__PURE__ */ fnUntraced2(function* (writePing, options2) {
   const timeoutMillis = toMillis(options2?.pingTimeout ?? interval);
   let lastSeen = clock.currentTimeMillisUnsafe();
   let awaitingResponse = false;
-  const latch = makeUnsafe7();
+  const latch = makeUnsafe8();
   const onFrame = () => {
     lastSeen = clock.currentTimeMillisUnsafe();
     awaitingResponse = false;
@@ -138995,7 +139517,7 @@ var makeProtocolWorker = (options2) => Protocol.make(fnUntraced2(function* (writ
     concurrency: options2.concurrency,
     targetUtilization: options2.targetUtilization,
     timeToLive: options2.timeToLive
-  }) : yield* make47({
+  }) : yield* make48({
     acquire,
     size: options2.size,
     concurrency: options2.concurrency,
@@ -139011,7 +139533,7 @@ var makeProtocolWorker = (options2) => Protocol.make(fnUntraced2(function* (writ
     switch (request._tag) {
       case "Request": {
         return get13(pool).pipe(flatMap4((worker2) => {
-          const latch = makeUnsafe7(false);
+          const latch = makeUnsafe8(false);
           entries3.set(request.id, {
             clientId,
             worker: worker2,
@@ -139217,7 +139739,7 @@ function mapSessionRpcError(error, networkHint, via) {
 function socketFailureLocation(via) {
   return { hop: via === "relay" ? "tunnel" : "server", via };
 }
-var make49 = fn2("RpcSessionFactory.make")(function* (options2 = {}) {
+var make50 = fn2("RpcSessionFactory.make")(function* (options2 = {}) {
   const webSocketConstructor = yield* WebSocketConstructor;
   const serverConfigInput = {
     ...options2.environmentThemes === true ? { environmentThemes: true } : {},
@@ -139238,7 +139760,7 @@ var make49 = fn2("RpcSessionFactory.make")(function* (options2 = {}) {
     });
     const connected = yield* make6();
     const disconnected = yield* make6();
-    const pingTimedOut = yield* make34(false);
+    const pingTimedOut = yield* make35(false);
     const hooks = ConnectionHooks.of({
       onConnect: succeed5(connected, undefined).pipe(asVoid2),
       onDisconnect: all2([isDone2(connected), get8(pingTimedOut)]).pipe(flatMap4(([wasConnected, timedOut]) => fail5(disconnected, new ConnectionTransientError({
@@ -139275,14 +139797,14 @@ var make49 = fn2("RpcSessionFactory.make")(function* (options2 = {}) {
     const initialConfigDeferred = yield* make6();
     const serverConfigExit = yield* make6();
     const configSubscriptionClosed = yield* make6();
-    const serverConfigState = yield* make34(none2());
+    const serverConfigState = yield* make35(none2());
     const serverConfigUpdates = yield* sliding(64);
     const configSubscriptionEndedError = new ConnectionTransientError({
       reason: "remote-unavailable",
       detail: `${connection.label} config subscription ended.`
     });
     const serverConfigSource = protocolClient[WS_METHODS.subscribeServerConfig](onDemandSnapshots(serverConfigInput)).pipe(runForEach2((event) => gen2(function* () {
-      const buffered = yield* modify4(serverConfigState, (current2) => {
+      const buffered = yield* modify3(serverConfigState, (current2) => {
         const projection = applyServerConfigProjection(map(current2, (state) => state.projection), event);
         if (isNone2(projection)) {
           return [none2(), current2];
@@ -139333,12 +139855,12 @@ var make49 = fn2("RpcSessionFactory.make")(function* (options2 = {}) {
       if (isNone2(snapshot2)) {
         return empty12;
       }
-      const updates = fromSubscription(subscription).pipe(filter9((buffered) => buffered.revision > snapshot2.value.revision), mapAccum3(() => snapshot2.value.revision, (revision, buffered) => [
+      const updates = fromSubscription(subscription).pipe(filter9((buffered) => buffered.revision > snapshot2.value.revision), mapAccum2(() => snapshot2.value.revision, (revision, buffered) => [
         buffered.revision,
         buffered.revision === revision + 1 ? [buffered.event] : serverConfigReplayEvents(buffered.replay)
       ]));
       const terminal2 = fromEffect2(_await(serverConfigExit)).pipe(drain2);
-      return concat2(fromIterable8(serverConfigReplayEvents(snapshot2.value)), merge4(updates, terminal2, { haltStrategy: "either" }));
+      return concat2(fromIterable7(serverConfigReplayEvents(snapshot2.value)), merge4(updates, terminal2, { haltStrategy: "either" }));
     })).pipe(catchCause4((cause) => {
       if (hasInterruptsOnly2(cause)) {
         return failCause7(cause);
@@ -139370,7 +139892,7 @@ var make49 = fn2("RpcSessionFactory.make")(function* (options2 = {}) {
   });
   return RpcSessionFactory.of({ connect });
 });
-var layer5 = (options2) => effect(RpcSessionFactory, make49(options2));
+var layer5 = (options2) => effect(RpcSessionFactory, make50(options2));
 
 // vendor/t3/packages/client-runtime/src/connection/driver.ts
 var ROUTE_CHECK_TIMEOUT_MS = 2500;
@@ -139428,7 +139950,7 @@ var connectOverRoutes = fn2("ConnectionDriver.connectOverRoutes")(function* (ent
     detail: `${entry.target.label} did not answer on any saved route.`
   });
 });
-var make50 = gen2(function* () {
+var make51 = gen2(function* () {
   const resolver = yield* ConnectionResolver;
   const sessions = yield* RpcSessionFactory;
   const remote = yield* RemoteEnvironmentAuthorization;
@@ -139474,7 +139996,7 @@ var make50 = gen2(function* () {
   const preflight = (entry, route) => (sendsTokenInClear(connectionRoutes(entry), route) ? succeed7("silent") : checkRoute(entry, route)).pipe(filterOrElse2((check2) => check2 !== "answered", () => resolver.prepare(routeEntry(entry, route)).pipe(as2("ready"), orElseSucceed2(() => "unprepared"))), withSpan2("ConnectionDriver.preflight"));
   return ConnectionDriver.of({ connect, preflight, checkHost });
 });
-var layer6 = effect(ConnectionDriver, make50);
+var layer6 = effect(ConnectionDriver, make51);
 
 // vendor/t3/packages/client-runtime/src/platform/persistence.ts
 class ConnectionPersistenceError extends TaggedError3()("ConnectionPersistenceError", {
@@ -139567,10 +140089,10 @@ function readErrorTag(error) {
 }
 function readTraceId(error) {
   try {
-    const seen = new Set;
+    const seen2 = new Set;
     let current2 = error;
-    while (typeof current2 === "object" && current2 !== null && !seen.has(current2)) {
-      seen.add(current2);
+    while (typeof current2 === "object" && current2 !== null && !seen2.has(current2)) {
+      seen2.add(current2);
       const record3 = current2;
       if (typeof record3.traceId === "string" && SAFE_TRACE_ID.test(record3.traceId)) {
         return record3.traceId;
@@ -139718,7 +140240,7 @@ function failureFromExit(target2, exit3, established, stable) {
 
 class EnvironmentSupervisor extends Service()("@t3tools/client-runtime/connection/supervisor/EnvironmentSupervisor") {
 }
-var make51 = fn2("EnvironmentSupervisor.make")(function* (entry, options2) {
+var make52 = fn2("EnvironmentSupervisor.make")(function* (entry, options2) {
   const target2 = entry.target;
   const usesRelay = connectionRoutes(entry).some((route) => route.target._tag === "RelayConnectionTarget");
   const setupTimeoutDetail = `${target2.label} did not respond during connection setup.${usesRelay ? ` ${NETWORK_BLOCKING_HINT}` : ""}`;
@@ -139731,18 +140253,18 @@ var make51 = fn2("EnvironmentSupervisor.make")(function* (entry, options2) {
     desired: options2?.initiallyDesired ?? false,
     network: targetNetwork(yield* connectivity.status)
   };
-  const intent = yield* make34(initialIntent);
+  const intent = yield* make35(initialIntent);
   const signals = yield* unbounded2();
-  const resetRetryState = yield* make34(false);
-  const probeUnanswered = yield* make34(false);
-  const state = yield* make41(!initialIntent.desired ? availableState(initialIntent, 0) : initialIntent.network === "offline" ? offlineState(initialIntent, 0, 0, null) : connectingState(initialIntent, 0, 1, null));
-  const session = yield* make41(none2());
-  const prepared = yield* make41(none2());
-  const currentEntry = yield* make34(entry);
+  const resetRetryState = yield* make35(false);
+  const probeUnanswered = yield* make35(false);
+  const state = yield* make42(!initialIntent.desired ? availableState(initialIntent, 0) : initialIntent.network === "offline" ? offlineState(initialIntent, 0, 0, null) : connectingState(initialIntent, 0, 1, null));
+  const session = yield* make42(none2());
+  const prepared = yield* make42(none2());
+  const currentEntry = yield* make35(entry);
   const currentRoutes = get8(currentEntry).pipe(map7(connectionRoutes));
-  const preferredRouteId = yield* make34(none2());
-  const routeCooldowns = yield* make34(new Map);
-  const silentRoutes = yield* make34({
+  const preferredRouteId = yield* make35(none2());
+  const routeCooldowns = yield* make35(new Map);
+  const silentRoutes = yield* make35({
     generation: 0,
     routes: new Map
   });
@@ -139763,7 +140285,7 @@ var make51 = fn2("EnvironmentSupervisor.make")(function* (entry, options2) {
     const activeRoute = lease.activeRoute;
     if (activeRoute === undefined)
       return;
-    yield* lease.session.subscribeServerConfig().pipe(filter9((event) => event.type === "snapshot"), map11((event) => event.config.directEndpoints), filter9((reported) => reported !== undefined), changesWith((previous, next2) => JSON.stringify(previous) === JSON.stringify(next2)), runForEach2((reported) => gen2(function* () {
+    yield* lease.session.subscribeServerConfig().pipe(filter9((event) => event.type === "snapshot"), map12((event) => event.config.directEndpoints), filter9((reported) => reported !== undefined), changesWith((previous, next2) => JSON.stringify(previous) === JSON.stringify(next2)), runForEach2((reported) => gen2(function* () {
       const updated = yield* learn({ activeRoute, reported });
       if (isSome2(updated)) {
         yield* set8(currentEntry, updated.value);
@@ -140092,7 +140614,7 @@ var make51 = fn2("EnvironmentSupervisor.make")(function* (entry, options2) {
   const runAttempt = fnUntraced2(function* (attempt2, generation, lastFailure, pendingRetry, ignoreOffline) {
     const switchingTo = yield* get8(preferredRouteId);
     yield* set9(prepared, none2());
-    const synchronizedRoutes = yield* make34(0);
+    const synchronizedRoutes = yield* make35(0);
     const establishment = yield* raceAllFirst2([
       exitUnlessInterrupted(establishTracedConnection(attempt2, generation, lastFailure, pendingRetry, synchronizedRoutes)).pipe(map7((exit3) => ({
         _tag: "Completed",
@@ -140348,7 +140870,7 @@ var make51 = fn2("EnvironmentSupervisor.make")(function* (entry, options2) {
       }
     }
   });
-  yield* connectivity.changes.pipe(runForEach2((network) => modify4(intent, (current2) => {
+  yield* connectivity.changes.pipe(runForEach2((network) => modify3(intent, (current2) => {
     const next2 = targetNetwork(network);
     return current2.network === next2 ? [false, current2] : [true, { ...current2, network: next2 }];
   }).pipe(flatMap4((changed) => changed ? (network === "offline" ? void_3 : forgetSilentRoutes).pipe(andThen2(signal({ _tag: "NetworkChanged", network }))) : void_3))), forkScoped2);
@@ -140403,7 +140925,7 @@ class PlatformEnvironmentRemovalError extends TaggedError3()("PlatformEnvironmen
 
 class EnvironmentRegistry extends Service()("@t3tools/client-runtime/connection/registry/EnvironmentRegistry") {
 }
-var make52 = gen2(function* () {
+var make53 = gen2(function* () {
   const registryScope = yield* Scope;
   const storage = yield* ConnectionTargetStore;
   const registrations = yield* ConnectionRegistrationStore;
@@ -140430,12 +140952,12 @@ var make52 = gen2(function* () {
   }
   const initialEntries = new Map(yield* forEach2(persistedRoutesByEnvironment, fn2("EnvironmentRegistry.loadCatalogEntry")(function* ([environmentId, targets2]) {
     const loaded = yield* forEach2(targets2, loadRoute, { concurrency: "unbounded" });
-    const seen = new Set;
+    const seen2 = new Set;
     const usable = loaded.filter((route) => {
       const id2 = connectionRouteId(route.target);
-      if (seen.has(id2))
+      if (seen2.has(id2))
         return false;
-      seen.add(id2);
+      seen2.add(id2);
       return !(id2.startsWith("learned:") && isNone2(route.profile));
     });
     const routes = usable.length > 0 ? usable : loaded.slice(0, 1);
@@ -140449,14 +140971,14 @@ var make52 = gen2(function* () {
       }, routes)
     ];
   }), { concurrency: "unbounded" }));
-  const entries3 = yield* make41(initialEntries);
-  const networkStatus = yield* make41(yield* connectivity.status);
-  const serviceScopes = yield* make41(new Map);
-  const platformEnvironmentIds = yield* make34(new Set);
-  const persistedEnvironmentIds = yield* make34(new Set(persistedRoutesByEnvironment.keys()));
-  const leaseLocks = yield* make34(new Map);
-  const leaseLocksGuard = yield* make30(1);
-  const started = yield* make34(false);
+  const entries3 = yield* make42(initialEntries);
+  const networkStatus = yield* make42(yield* connectivity.status);
+  const serviceScopes = yield* make42(new Map);
+  const platformEnvironmentIds = yield* make35(new Set);
+  const persistedEnvironmentIds = yield* make35(new Set(persistedRoutesByEnvironment.keys()));
+  const leaseLocks = yield* make35(new Map);
+  const leaseLocksGuard = yield* make31(1);
+  const started = yield* make35(false);
   const withLeaseLock = (environmentId, effect2) => acquireUseRelease2(leaseLocksGuard.withPermits(1)(gen2(function* () {
     const current2 = yield* get8(leaseLocks);
     const existing = current2.get(environmentId);
@@ -140467,7 +140989,7 @@ var make52 = gen2(function* () {
       }));
       return existing.semaphore;
     }
-    const semaphore = yield* make30(1);
+    const semaphore = yield* make31(1);
     yield* set8(leaseLocks, new Map(current2).set(environmentId, { semaphore, users: 1 }));
     return semaphore;
   })), (semaphore) => semaphore.withPermits(1)(effect2), (semaphore) => leaseLocksGuard.withPermits(1)(update(leaseLocks, (current2) => {
@@ -140509,7 +141031,7 @@ var make52 = gen2(function* () {
   const createServiceScope = fn2("EnvironmentRegistry.createServiceScope")((entry) => uninterruptible2(gen2(function* () {
     const environmentId = entry.target.environmentId;
     const scope3 = yield* fork(registryScope);
-    const supervisor = yield* make51(entry, {
+    const supervisor = yield* make52(entry, {
       initiallyDesired: entry.enabled && entry.unsupportedReason === undefined,
       learnRoutes: (input) => learnRoutes({ environmentId, ...input })
     }).pipe(provideService2(Connectivity, connectivity), provideService2(ConnectionDriver, driver), provideService2(ConnectionWakeups, wakeups), provide(scope3), onError2(() => close(scope3, void_2)));
@@ -140539,7 +141061,7 @@ var make52 = gen2(function* () {
     return yield* provideService2(effect2, EnvironmentSupervisor, supervisor);
   });
   const runStream = (environmentId, stream2) => unwrap3(acquireSupervisor(environmentId).pipe(map7((supervisor) => provideService4(stream2, EnvironmentSupervisor, supervisor))));
-  const followStream = (environmentId, stream2) => concat2(fromEffect2(get11(entries3)), changes2(entries3)).pipe(map11((current2) => fromUndefinedOr(current2.get(environmentId))), changesWith((previous, current2) => getOrNull(previous) === getOrNull(current2)), switchMap2(match({
+  const followStream = (environmentId, stream2) => concat2(fromEffect2(get11(entries3)), changes2(entries3)).pipe(map12((current2) => fromUndefinedOr(current2.get(environmentId))), changesWith((previous, current2) => getOrNull(previous) === getOrNull(current2)), switchMap2(match({
     onNone: () => empty12,
     onSome: () => unwrap3(acquireSupervisor(environmentId).pipe(match5({
       onFailure: () => empty12,
@@ -140747,7 +141269,7 @@ var make52 = gen2(function* () {
     const installed = yield* forEach2(platformRegistrations, installPlatformRegistration);
     return [...removed, ...installed].every(Boolean);
   });
-  const reconcileLock = yield* make30(1);
+  const reconcileLock = yield* make31(1);
   let appliedPlatformRegistrations;
   const reconcilePlatform = fnUntraced2(function* (platformRegistrations) {
     if (equals(appliedPlatformRegistrations, platformRegistrations))
@@ -140791,7 +141313,7 @@ var make52 = gen2(function* () {
       }
     }
   });
-  const remove9 = fn2("EnvironmentRegistry.remove")(function* (environmentId) {
+  const remove8 = fn2("EnvironmentRegistry.remove")(function* (environmentId) {
     return yield* withLeaseLock(environmentId, removeLocked(environmentId));
   });
   const disconnectSsh = (environmentId, profile) => ssh.disconnect(profile.target).pipe(tapError2((error) => logWarning("Could not disconnect the managed SSH environment.", {
@@ -140970,7 +141492,7 @@ var make52 = gen2(function* () {
     register,
     assertKnownAddress,
     reconcilePlatform,
-    remove: remove9,
+    remove: remove8,
     removeRoute,
     reorderRoutes,
     removeRelayEnvironments,
@@ -140984,7 +141506,7 @@ var make52 = gen2(function* () {
     followStream
   });
 });
-var layer7 = effect(EnvironmentRegistry, make52);
+var layer7 = effect(EnvironmentRegistry, make53);
 
 // vendor/t3/packages/shared/src/remote.ts
 var PAIRING_TOKEN_PARAM = "token";
@@ -141322,7 +141844,7 @@ var registerSshConnection = fn2("clientRuntime.connection.onboarding.registerSsh
   yield* registry.register(registration);
   return registration.target.environmentId;
 });
-var make53 = gen2(function* () {
+var make54 = gen2(function* () {
   const registry = yield* EnvironmentRegistry;
   const presentation = yield* ClientPresentation;
   const httpClient = yield* HttpClient;
@@ -141340,7 +141862,7 @@ var make53 = gen2(function* () {
     }, provideService2(EnvironmentRegistry, registry), provideService2(ConnectionCredentialStore, credentials))
   });
 });
-var layer8 = effect(ConnectionOnboarding, make53);
+var layer8 = effect(ConnectionOnboarding, make54);
 
 // vendor/t3/packages/client-runtime/src/platform/source.ts
 class PlatformConnectionSource extends Service()("@t3tools/client-runtime/platform/source/PlatformConnectionSource") {
@@ -141382,18 +141904,18 @@ var relayAccountId2 = fn2("clientRuntime.discovery.relayAccountId")(function* (c
   const sub = isSome2(claims) ? claims.value.sub : undefined;
   return typeof sub === "string" && sub.length > 0 ? some2(sub) : none2();
 });
-var make54 = fn2("RelayEnvironmentDiscovery.make")(function* () {
+var make55 = fn2("RelayEnvironmentDiscovery.make")(function* () {
   const relay = yield* ManagedRelayClient;
   const session = yield* CloudSession;
   const connectivity = yield* Connectivity;
   const wakeups = yield* ConnectionWakeups;
-  const state = yield* make41(EMPTY_RELAY_ENVIRONMENT_DISCOVERY_STATE);
-  const refreshLock = yield* make30(1);
-  const hasRefreshed = yield* make34(false);
-  const accountGeneration = yield* make34(0);
-  const activeAccountId = yield* make34(none2());
-  const refreshGeneration = yield* make34(0);
-  const offlineReportFingerprints = yield* make34(new Map);
+  const state = yield* make42(EMPTY_RELAY_ENVIRONMENT_DISCOVERY_STATE);
+  const refreshLock = yield* make31(1);
+  const hasRefreshed = yield* make35(false);
+  const accountGeneration = yield* make35(0);
+  const activeAccountId = yield* make35(none2());
+  const refreshGeneration = yield* make35(0);
+  const offlineReportFingerprints = yield* make35(new Map);
   const clearOfflineReport = fn2("RelayEnvironmentDiscovery.clearOfflineReport")(function* (environmentId) {
     yield* update(offlineReportFingerprints, (current2) => {
       if (!current2.has(environmentId)) {
@@ -141428,7 +141950,7 @@ var make54 = fn2("RelayEnvironmentDiscovery.make")(function* () {
       if (result3.success.status === "offline") {
         const fingerprint = `${result3.success.endpoint.httpBaseUrl}
 ${result3.success.error ?? ""}`;
-        const shouldReport = yield* modify4(offlineReportFingerprints, (current2) => {
+        const shouldReport = yield* modify3(offlineReportFingerprints, (current2) => {
           if (current2.get(environment2.environmentId) === fingerprint) {
             return [false, current2];
           }
@@ -141559,7 +142081,7 @@ ${result3.success.error ?? ""}`;
   }) : void_3), forkScoped2);
   return RelayEnvironmentDiscovery.of({ state, refresh });
 });
-var layer9 = effect(RelayEnvironmentDiscovery, make54());
+var layer9 = effect(RelayEnvironmentDiscovery, make55());
 
 // vendor/t3/packages/client-runtime/src/connection/layer.ts
 var watchDiscoveredCompatibility = fn2("connection.watchDiscoveredCompatibility")(function* () {
@@ -141612,7 +142134,7 @@ var layer10 = layerWithOptions({});
 var exports_AsyncResult = {};
 __export(exports_AsyncResult, {
   Schema: () => Schema,
-  TypeId: () => TypeId60,
+  TypeId: () => TypeId61,
   all: () => all3,
   builder: () => builder,
   cause: () => cause,
@@ -141634,7 +142156,7 @@ __export(exports_AsyncResult, {
   isNotInitial: () => isNotInitial,
   isSuccess: () => isSuccess5,
   isWaiting: () => isWaiting,
-  map: () => map13,
+  map: () => map14,
   match: () => match9,
   matchWithError: () => matchWithError,
   matchWithWaiting: () => matchWithWaiting,
@@ -141646,10 +142168,10 @@ __export(exports_AsyncResult, {
   waiting: () => waiting,
   waitingFrom: () => waitingFrom
 });
-var TypeId60 = "~effect/reactivity/AsyncResult";
-var isAsyncResult = (u) => hasProperty(u, TypeId60);
+var TypeId61 = "~effect/reactivity/AsyncResult";
+var isAsyncResult = (u) => hasProperty(u, TypeId61);
 var ResultProto = {
-  [TypeId60]: {
+  [TypeId61]: {
     E: identity,
     A: identity
   },
@@ -141774,7 +142296,7 @@ var toExit = (self2) => {
     }
   }
 };
-var map13 = /* @__PURE__ */ dual(2, (self2, f) => {
+var map14 = /* @__PURE__ */ dual(2, (self2, f) => {
   switch (self2._tag) {
     case "Initial":
       return self2;
@@ -141848,7 +142370,7 @@ var matchWithWaiting = /* @__PURE__ */ dual(2, (self2, options2) => {
 });
 var all3 = (results2) => {
   const isIter = isIterable(results2);
-  const entries3 = isIter ? Array.from(results2, (result3, i) => [i, result3]) : Object.entries(results2);
+  const entries3 = isIter ? Array.from(results2, (result3, i) => [i, result3]) : ownEnumerableKeys(results2).map((key5) => [key5, results2[key5]]);
   const successes = isIter ? [] : {};
   let waiting2 = false;
   for (let i = 0;i < entries3.length; i++) {
@@ -142071,7 +142593,7 @@ __export(exports_Atom, {
   Reset: () => Reset,
   SerializableTypeId: () => SerializableTypeId2,
   ServerValueTypeId: () => ServerValueTypeId,
-  TypeId: () => TypeId63,
+  TypeId: () => TypeId64,
   WritableTypeId: () => WritableTypeId,
   autoDispose: () => autoDispose,
   batch: () => batch2,
@@ -142089,11 +142611,11 @@ __export(exports_Atom, {
   isWritable: () => isWritable,
   keepAlive: () => keepAlive,
   kvs: () => kvs,
-  make: () => make57,
+  make: () => make58,
   makeRefreshOnSignal: () => makeRefreshOnSignal,
-  map: () => map14,
+  map: () => map15,
   mapResult: () => mapResult,
-  modify: () => modify5,
+  modify: () => modify4,
   mount: () => mount2,
   optimistic: () => optimistic,
   optimisticFn: () => optimisticFn,
@@ -142125,9 +142647,9 @@ __export(exports_Atom, {
 });
 
 // node_modules/effect/dist/reactivity/Reactivity.js
-var TypeId61 = "~effect/reactivity/Reactivity";
+var TypeId62 = "~effect/reactivity/Reactivity";
 var Reactivity = /* @__PURE__ */ Service("effect/reactivity/Reactivity");
-var make55 = /* @__PURE__ */ sync2(() => {
+var make56 = /* @__PURE__ */ sync2(() => {
   const handlers = new Map;
   const runHandlers = (hashes) => {
     const ran = new Set;
@@ -142183,7 +142705,7 @@ var make55 = /* @__PURE__ */ sync2(() => {
   const query2 = (keys3, effect2) => gen2(function* () {
     const services = yield* context2();
     const scope3 = get(services, Scope);
-    const results2 = yield* make29();
+    const results2 = yield* make30();
     const runFork3 = flow(runForkWith2(services), runIn(scope3));
     let running = false;
     let pending = false;
@@ -142227,7 +142749,7 @@ var make55 = /* @__PURE__ */ sync2(() => {
     return effect2.pipe(provideService2(PendingInvalidation, pending), onExit2((_) => sync2(() => runHandlers(pending))));
   });
   return Reactivity.of({
-    [TypeId61]: TypeId61,
+    [TypeId62]: TypeId62,
     mutation,
     query: query2,
     stream: stream2,
@@ -142242,7 +142764,7 @@ class PendingInvalidation extends (/* @__PURE__ */ Service()("effect/reactivity/
 }
 var mutation = /* @__PURE__ */ dual(2, (effect2, keys3) => Reactivity.use((_) => _.mutation(keys3, effect2)));
 var invalidate = (keys3) => Reactivity.use((r) => r.invalidate(keys3));
-var layer11 = /* @__PURE__ */ effect(Reactivity)(make55);
+var layer11 = /* @__PURE__ */ effect(Reactivity)(make56);
 function stringOrHash(u) {
   switch (typeof u) {
     case "string":
@@ -142288,7 +142810,7 @@ var toSchemaStore = (self2, schema3) => {
     onDefined: (value4) => asSome2(decode9(value4))
   }));
   const set11 = (key5, value4) => flatMap4(encode9(value4), (json4) => self2.set(key5, json4));
-  const modify5 = (key5, f) => flatMap4(get14(key5), (o) => {
+  const modify4 = (key5, f) => flatMap4(get14(key5), (o) => {
     if (isNone2(o)) {
       return succeedNone2;
     }
@@ -142299,7 +142821,7 @@ var toSchemaStore = (self2, schema3) => {
     [SchemaStoreTypeId]: SchemaStoreTypeId,
     get: get14,
     set: set11,
-    modify: modify5,
+    modify: modify4,
     remove: self2.remove,
     clear: self2.clear,
     size: self2.size,
@@ -142314,7 +142836,7 @@ var exports_AtomRegistry = {};
 __export(exports_AtomRegistry, {
   AtomRegistry: () => AtomRegistry,
   BatchPhase: () => BatchPhase,
-  TypeId: () => TypeId62,
+  TypeId: () => TypeId63,
   batch: () => batch,
   batchState: () => batchState,
   consumeSkipInitialRun: () => consumeSkipInitialRun,
@@ -142322,7 +142844,7 @@ __export(exports_AtomRegistry, {
   isAtomRegistry: () => isAtomRegistry,
   layer: () => layer12,
   layerOptions: () => layerOptions,
-  make: () => make56,
+  make: () => make57,
   mount: () => mount,
   toStream: () => toStream,
   toStreamResult: () => toStreamResult
@@ -142343,13 +142865,13 @@ var shouldHydrate = (current2, incoming) => {
 };
 
 // node_modules/effect/dist/reactivity/AtomRegistry.js
-var TypeId62 = "~effect/reactivity/AtomRegistry";
-var isAtomRegistry = (u) => hasProperty(u, TypeId62);
-var make56 = (options2) => new RegistryImpl(options2?.initialValues, options2?.scheduleTask, options2?.timeoutResolution, options2?.defaultIdleTTL);
-var AtomRegistry = /* @__PURE__ */ Service(TypeId62);
+var TypeId63 = "~effect/reactivity/AtomRegistry";
+var isAtomRegistry = (u) => hasProperty(u, TypeId63);
+var make57 = (options2) => new RegistryImpl(options2?.initialValues, options2?.scheduleTask, options2?.timeoutResolution, options2?.defaultIdleTTL);
+var AtomRegistry = /* @__PURE__ */ Service(TypeId63);
 var layerOptions = (options2) => effect(AtomRegistry, gen2(function* () {
   const scope3 = yield* scope2;
-  const registry = make56({
+  const registry = make57({
     ...options2,
     scheduleTask: options2?.scheduleTask
   });
@@ -142407,7 +142929,7 @@ var SerializableTypeId = "~effect-atom/atom/Atom/Serializable";
 var atomKey = (atom) => (SerializableTypeId in atom) ? atom[SerializableTypeId].key : atom;
 
 class RegistryImpl {
-  [TypeId62];
+  [TypeId63];
   timeoutResolution;
   defaultIdleTTL;
   scheduler;
@@ -142416,7 +142938,7 @@ class RegistryImpl {
   onNodeAdded;
   onNodeRemoved;
   constructor(initialValues, scheduleTask, timeoutResolution, defaultIdleTTL) {
-    this[TypeId62] = TypeId62;
+    this[TypeId63] = TypeId63;
     this.scheduler = new MixedScheduler("sync", scheduleTask);
     this.schedulerAsync = new MixedScheduler("async", scheduleTask);
     this.dispatcher = this.schedulerAsync.makeDispatcher();
@@ -142464,6 +142986,8 @@ class RegistryImpl {
     atom.write(node.writeContext, f(node.value()));
   }
   refresh = (atom) => {
+    if (SerializableTypeId in atom)
+      atom = this.ensureNode(atom).atom;
     if (atom.refresh !== undefined) {
       atom.refresh(this.refresh);
     } else {
@@ -142482,11 +143006,11 @@ class RegistryImpl {
           throw error2;
       }
     }
-    const remove9 = node.subscribe(function() {
+    const remove8 = node.subscribe(function() {
       f(node._value);
     });
     return () => {
-      remove9();
+      remove8();
       if (node.canBeRemoved) {
         this.scheduleNodeRemoval(node);
       }
@@ -142542,6 +143066,8 @@ class RegistryImpl {
   }
   invalidateAtom = (atom) => {
     const node = this.ensureNode(atom);
+    if (node.skipInitialRun)
+      node.preserveInitialValueOnBuild = false;
     node.skipInitialRun = false;
     node.invalidate();
   };
@@ -142742,6 +143268,10 @@ class NodeImpl {
       }
     }
     if (this.lifetime === lifetime && (this.state & NodeFlags.waitingForValue) !== 0) {
+      if (this.skipInitialRun && isAsyncResult(this._value) && this._value.waiting && isAsyncResult(value4) && isFailure5(value4)) {
+        this.preserveInitialValueOnBuild = false;
+        this.skipInitialRun = false;
+      }
       if (this.preserveInitialValueOnBuild) {
         this.preserveInitialValueOnBuild = false;
         if (this.skipInitialRun) {
@@ -142963,6 +143493,10 @@ var consumeSkipInitialRun = (ctx) => {
   const keptParents = node.keptParents;
   node.skipInitialRun = false;
   node.keptParents = undefined;
+  if (node._value.waiting) {
+    node.preserveInitialValueOnBuild = false;
+    return false;
+  }
   return !lifetime.isFn && !isInitial(node._value) && (keptParents === undefined || keptParents.every(([parent, lifetime2]) => parent.lifetime === lifetime2));
 };
 var LifetimeProto = {
@@ -143215,8 +143749,8 @@ function batchRebuildNode(node) {
 }
 
 // node_modules/effect/dist/reactivity/Atom.js
-var TypeId63 = "~effect/reactivity/Atom";
-var isAtom = (u) => hasProperty(u, TypeId63);
+var TypeId64 = "~effect/reactivity/Atom";
+var isAtom = (u) => hasProperty(u, TypeId64);
 var WritableTypeId = "~effect/reactivity/Atom/Writable";
 var setIdleTTL = /* @__PURE__ */ dual(2, (self2, durationInput) => {
   const duration = fromInputUnsafe(durationInput);
@@ -143229,7 +143763,7 @@ var setIdleTTL = /* @__PURE__ */ dual(2, (self2, durationInput) => {
 });
 var removeTtl = /* @__PURE__ */ setIdleTTL(0);
 var AtomProto = {
-  [TypeId63]: TypeId63,
+  [TypeId64]: TypeId64,
   equals: Object.is,
   ...PipeInspectableProto,
   toJSON() {
@@ -143237,7 +143771,7 @@ var AtomProto = {
       _id: "Atom",
       keepAlive: this.keepAlive,
       lazy: this.lazy,
-      label: this.label
+      label: this.label && [this.label[0], this.label[1]]
     };
   }
 };
@@ -143248,6 +143782,9 @@ var RuntimeProto = {
     return readable((get14) => {
       const previous = get14.self();
       const runtimeResult = get14(this);
+      if (runtimeResult._tag === "Initial" && runtimeResult.waiting) {
+        return waitingFrom(previous);
+      }
       if (runtimeResult._tag !== "Success") {
         return replacePrevious(runtimeResult, previous);
       }
@@ -143327,9 +143864,9 @@ var writable = (read2, write, refresh) => {
 function constSetSelf(ctx, value4) {
   ctx.setSelf(value4);
 }
-var make57 = (arg, options2) => {
+var make58 = (arg, options2) => {
   const readOrAtom = makeRead(arg, options2);
-  if (TypeId63 in readOrAtom) {
+  if (TypeId64 in readOrAtom) {
     return readOrAtom;
   }
   return readable(readOrAtom);
@@ -143422,9 +143959,9 @@ function runCallbackSync(services, effect3, onExit4, uninterruptible3 = false) {
     onExit4(result3);
     return;
   }
-  const remove9 = fiber2.addObserver(onExit4);
+  const remove8 = fiber2.addObserver(onExit4);
   function cancel() {
-    remove9();
+    remove8();
     if (!uninterruptible3) {
       fiber2.interruptUnsafe();
     }
@@ -143432,7 +143969,7 @@ function runCallbackSync(services, effect3, onExit4, uninterruptible3 = false) {
   return cancel;
 }
 function context3(options2) {
-  const memoMap = options2?.memoMap ?? removeTtl(make57(() => makeMemoMapUnsafe()));
+  const memoMap = options2?.memoMap ?? removeTtl(make58(() => makeMemoMapUnsafe()));
   const resolveMemoMap = (get14) => isAtom(memoMap) ? get14(memoMap) : memoMap;
   let globalLayer = layer11;
   function factory(create) {
@@ -143458,7 +143995,7 @@ function context3(options2) {
   factory.addGlobalLayer = (layer13) => {
     globalLayer = provideMerge(globalLayer, provide2(layer13, layer11));
   };
-  const reactivityAtom = removeTtl(make57((get14) => contextWith2((services) => buildWithMemoMap(layer11, resolveMemoMap(get14), get(services, Scope))).pipe(map7(get(Reactivity)))));
+  const reactivityAtom = removeTtl(make58((get14) => contextWith2((services) => buildWithMemoMap(layer11, resolveMemoMap(get14), get(services, Scope))).pipe(map7(get(Reactivity)))));
   factory.withReactivity = (keys3) => (atom) => transform5(atom, (get14) => {
     const reactivity = getOrThrow3(get14(reactivityAtom));
     get14.addFinalizer(reactivity.registerUnsafe(keys3, () => {
@@ -143483,25 +144020,26 @@ function makeStream(ctx, stream3, initialValue, services = empty()) {
     return previous.value;
   }
   services = add(services, AtomRegistry, ctx.registry);
+  let emitted = false;
   const run3 = scopedWith2((scope3) => flatMap4(toPullScoped(stream3.channel, scope3), (pull) => whileLoop2({
     while: constTrue,
     body: () => pull,
     step(arr) {
+      emitted = true;
       ctx.setSelf(success(lastNonEmpty(arr), {
         waiting: true
       }));
     }
   }))).pipe(catchCause2((cause2) => {
+    const current2 = ctx.self();
     if (isDoneCause(cause2)) {
-      pipe(ctx.self(), flatMap(value3), match({
-        onNone: () => ctx.setSelf(failWithPrevious(new NoSuchElementError2, {
-          previous: ctx.self()
-        })),
-        onSome: (a) => ctx.setSelf(success(a))
+      const value4 = emitted ? flatMap(current2, value3) : none2();
+      ctx.setSelf(isSome2(value4) ? success(value4.value) : failWithPrevious(new NoSuchElementError2, {
+        previous: current2
       }));
     } else {
       ctx.setSelf(failureWithPrevious(cause2, {
-        previous: ctx.self()
+        previous: current2
       }));
     }
     return void_3;
@@ -143537,9 +144075,9 @@ var makeSubRef = (refAtom, read2) => {
   function write(ctx, value4) {
     const ref = ctx.get(refAtom);
     if (isSubscriptionRef(ref)) {
-      runSync2(set9(ref, value4));
+      runFork2(set9(ref, value4));
     } else if (isSuccess5(ref)) {
-      runSync2(set9(ref.value, value4));
+      runFork2(set9(ref.value, value4));
     }
   }
   return writable((get14) => {
@@ -143763,18 +144301,34 @@ var withEquality = /* @__PURE__ */ dual(2, (self2, equals4) => Object.assign(Obj
 }));
 var withLabel = /* @__PURE__ */ dual(2, (self2, name) => Object.assign(Object.create(Object.getPrototypeOf(self2)), {
   ...self2,
-  label: [name, getStackTraceLimit() === 0 ? "" : new Error().stack?.split(`
-`)[5] ?? ""]
+  label: makeLabel(name, getStackTraceLimit() === 0 ? undefined : new Error)
 }));
+function makeLabel(name, error2) {
+  const label = [name, ""];
+  if (error2 === undefined) {
+    return label;
+  }
+  let location2 = "";
+  Object.defineProperty(label, 1, {
+    configurable: true,
+    enumerable: true,
+    get: () => {
+      if (error2 !== undefined) {
+        location2 = error2.stack?.split(`
+`)[5] ?? "";
+        error2 = undefined;
+      }
+      return location2;
+    }
+  });
+  return label;
+}
 var initialValue = /* @__PURE__ */ dual((args2) => args2.length >= 2, (self2, initialValue2, options2) => options2 === undefined ? [self2, initialValue2] : [self2, initialValue2, options2]);
 var transform5 = /* @__PURE__ */ dual((args2) => isAtom(args2[0]), (self2, f, options2) => {
+  const refresh = (refresh2) => refresh2(self2);
   const atom = removeTtl(isWritable(self2) ? writable((get14) => f(get14, self2), function(ctx, value4) {
     ctx.set(self2, value4);
-  }, self2.refresh ?? function(refresh) {
-    refresh(self2);
-  }) : readable((get14) => f(get14, self2), self2.refresh ?? function(refresh) {
-    refresh(self2);
-  }));
+  }, refresh) : readable((get14) => f(get14, self2), refresh));
   if (options2?.initialValueTarget) {
     atom.initialValueTarget = getInitialValueTarget(options2.initialValueTarget);
   }
@@ -143787,8 +144341,8 @@ var getInitialValueTarget = (atom) => {
   }
   return target2;
 };
-var map14 = /* @__PURE__ */ dual(2, (self2, f) => transform5(self2, (get14) => f(get14(self2))));
-var mapResult = /* @__PURE__ */ dual(2, (self2, f) => map14(self2, map13(f)));
+var map15 = /* @__PURE__ */ dual(2, (self2, f) => transform5(self2, (get14) => f(get14(self2))));
+var mapResult = /* @__PURE__ */ dual(2, (self2, f) => map15(self2, map14(f)));
 var debounce = /* @__PURE__ */ dual(2, (self2, duration) => {
   const millis3 = toMillis(fromInputUnsafe(duration));
   return transform5(self2, function(get14) {
@@ -143983,7 +144537,7 @@ var optimisticFn = /* @__PURE__ */ dual(2, (self2, options2) => {
       get14.subscribe(fn4, (result3) => {
         if (result3._tag === "Initial" || result3.waiting)
           return;
-        get14.set(transition, map13(result3, () => value4));
+        get14.set(transition, map14(result3, () => value4));
         resume(toExit(result3));
       }, {
         immediate: true
@@ -144018,20 +144572,23 @@ var makeRefreshOnSignal = (signal) => (self2) => transform5(self2, (get14) => {
 });
 var refreshOnWindowFocus = /* @__PURE__ */ makeRefreshOnSignal(windowFocusSignal);
 var kvs = (options2) => {
-  const setAtom = options2.runtime.fn((value4) => KeyValueStore.use((store) => toSchemaStore(store, options2.schema).set(options2.key, value4)));
+  const setAtom = options2.runtime.fn((value4, get14) => KeyValueStore.use((store) => map7(toSchemaStore(store, options2.schema).set(options2.key, value4), () => get14.set(persistedAtom, value4))));
   const resultAtom = options2.runtime.atom(KeyValueStore.use((store) => toSchemaStore(store, options2.schema).get(options2.key)));
+  const persistedAtom = writable((get14) => get14(resultAtom), (ctx, value4) => ctx.setSelf(success(some2(value4))));
   return writable(options2.mode === "async" ? (get14) => {
     get14.mount(setAtom);
-    const mapper = map13(getOrElse(() => {
+    get14.mount(persistedAtom);
+    const mapper = map14(getOrElse(() => {
       const value4 = options2.defaultValue();
       get14.set(setAtom, value4);
       return value4;
     }));
     get14.subscribe(resultAtom, (result3) => get14.setSelf(mapper(result3)));
-    return mapper(get14.once(resultAtom));
+    return mapper(get14.once(persistedAtom));
   } : (get14) => {
     get14.mount(setAtom);
-    get14.subscribe(resultAtom, (result3) => {
+    get14.mount(persistedAtom);
+    const update3 = (result3) => {
       if (!isSuccess5(result3))
         return;
       if (isSome2(result3.value)) {
@@ -144041,9 +144598,9 @@ var kvs = (options2) => {
         get14.setSelf(value4);
         get14.set(setAtom, value4);
       }
-    }, {
-      immediate: true
-    });
+    };
+    get14.subscribe(resultAtom, update3);
+    update3(get14.once(persistedAtom));
     return getOrElse(get14.self(), options2.defaultValue);
   }, (ctx, value4) => {
     ctx.set(setAtom, value4);
@@ -144068,11 +144625,15 @@ var searchParam = (name, options2) => {
         get14.setSelf(newValue);
       }
     };
+    searchParamState.readers++;
+    window.addEventListener("popstate", cancelSearchParamUpdates);
     window.addEventListener("popstate", handleUpdate);
     window.addEventListener("pushstate", handleUpdate);
     get14.addFinalizer(() => {
       window.removeEventListener("popstate", handleUpdate);
       window.removeEventListener("pushstate", handleUpdate);
+      searchParamState.readers--;
+      releaseSearchParamCancel();
     });
     const value4 = new URLSearchParams(window.location.search).get(name) || "";
     return decode9 ? getSuccess2(decode9(value4)) : value4;
@@ -144088,20 +144649,34 @@ var searchParam = (name, options2) => {
     } else {
       searchParamState.updates.set(name, value4);
     }
-    ctx.setSelf(value4);
+    window.addEventListener("popstate", cancelSearchParamUpdates);
     if (searchParamState.timeout) {
       clearTimeout(searchParamState.timeout);
     }
     searchParamState.timeout = setTimeout(updateSearchParams, 500);
+    ctx.setSelf(value4);
   });
 };
 var searchParamState = {
   timeout: undefined,
   updates: /* @__PURE__ */ new Map,
+  readers: 0,
   updating: false
 };
+function cancelSearchParamUpdates() {
+  clearTimeout(searchParamState.timeout);
+  searchParamState.timeout = undefined;
+  searchParamState.updates.clear();
+  releaseSearchParamCancel();
+}
+function releaseSearchParamCancel() {
+  if (searchParamState.readers === 0 && searchParamState.timeout === undefined) {
+    window.removeEventListener("popstate", cancelSearchParamUpdates);
+  }
+}
 function updateSearchParams() {
   searchParamState.timeout = undefined;
+  releaseSearchParamCancel();
   searchParamState.updating = true;
   const searchParams = new URLSearchParams(window.location.search);
   for (const [key5, value4] of searchParamState.updates.entries()) {
@@ -144120,7 +144695,7 @@ function updateSearchParams() {
 var toStream2 = (self2) => unwrap3(AtomRegistry.use((r) => succeed7(toStream(r, self2))));
 var toStreamResult2 = (self2) => unwrap3(AtomRegistry.use((r) => succeed7(toStreamResult(r, self2))));
 var get14 = (self2) => AtomRegistry.use((r) => succeed7(r.get(self2)));
-var modify5 = /* @__PURE__ */ dual(2, (self2, f) => map7(AtomRegistry, (_) => _.modify(self2, f)));
+var modify4 = /* @__PURE__ */ dual(2, (self2, f) => map7(AtomRegistry, (_) => _.modify(self2, f)));
 var set11 = /* @__PURE__ */ dual(2, (self2, value4) => map7(AtomRegistry, (_) => _.set(self2, value4)));
 var update3 = /* @__PURE__ */ dual(2, (self2, f) => map7(AtomRegistry, (_) => _.update(self2, f)));
 var getResult2 = (self2, options2) => AtomRegistry.use(getResult(self2, options2));
@@ -144132,8 +144707,7 @@ var serializable = /* @__PURE__ */ dual(2, (self2, options2) => {
   const codecJson = toCodecJson2(options2.schema);
   return Object.assign(Object.create(Object.getPrototypeOf(self2)), {
     ...self2,
-    label: self2.label ?? [options2.key, getStackTraceLimit() === 0 ? "" : new Error().stack?.split(`
-`)[5] ?? ""],
+    label: self2.label ?? makeLabel(options2.key, getStackTraceLimit() === 0 ? undefined : new Error),
     [SerializableTypeId2]: {
       key: options2.key,
       encode: encodeSync2(codecJson),
@@ -144414,7 +144988,7 @@ function subscribeDynamic(tag2, makeInput, options2) {
   return subscribeDynamicMapped(tag2, makeInput, (_session, stream3) => stream3, options2);
 }
 function subscribeDynamicWithSession(tag2, makeInput, options2) {
-  return subscribeDynamicMapped(tag2, makeInput, (session, stream3) => stream3.pipe(map11((value4) => [session, value4])), options2);
+  return subscribeDynamicMapped(tag2, makeInput, (session, stream3) => stream3.pipe(map12((value4) => [session, value4])), options2);
 }
 function subscribe2(tag2, input, options2) {
   return subscribeDynamic(tag2, () => succeed7(input), options2);
@@ -144597,13 +145171,13 @@ var makeEnvironmentServerConfigState = fn2("EnvironmentServerConfigState.make")(
     environmentId,
     ...safeErrorLogAttributes(error2)
   }), as2(none2()))));
-  const state2 = yield* make41(map(cachedConfig, (cached3) => ({
+  const state2 = yield* make42(map(cachedConfig, (cached3) => ({
     config: withoutEnvironmentThemes(cached3),
     latestEvent: cachedConfigSnapshotEvent(withoutEnvironmentThemes(cached3)),
     source: "cache"
   })));
   const persistence = yield* sliding2(1);
-  const pendingPersistence = yield* make34(none2());
+  const pendingPersistence = yield* make35(none2());
   let lastPersisted;
   const persist = fn2("EnvironmentServerConfigState.persist")(function* (config) {
     const {
@@ -144660,7 +145234,7 @@ function applyServerWelcomeEvent(current2, session, event) {
 var makeEnvironmentServerWelcomeState = fn2("EnvironmentServerWelcomeState.make")(function* () {
   const supervisor = yield* EnvironmentSupervisor;
   const initialSession = getOrNull(yield* get11(supervisor.session));
-  const state2 = yield* make41({
+  const state2 = yield* make42({
     currentSession: initialSession,
     welcomeSession: null,
     welcome: null
@@ -144740,7 +145314,7 @@ var updateOutdatedHost = fn2("clientRuntime.connection.updateOutdatedHost")(func
     }).pipe(provide2(succeed6(WebSocketConstructor, webSocketConstructor))), layerJson))));
     const client = yield* makeWsRpcProtocolClient.pipe(provide4(protocolContext));
     const updateResult = capabilities.serverSelfUpdateProgress === true ? yield* gen2(function* () {
-      const terminal2 = yield* make34(none2());
+      const terminal2 = yield* make35(none2());
       let receivedProgress = false;
       const streamExit = yield* client[WS_METHODS.serverUpdateServerWithProgress](input).pipe(runForEach2((event) => event.type === "complete" ? set8(terminal2, some2(event.result)) : sync2(() => {
         receivedProgress = true;
@@ -145897,11 +146471,11 @@ function makeThreadPullRequests(registry) {
   function normalizeThreadPullRequestKey(key5) {
     const parsed = key5.url === undefined ? null : parse4(key5.url);
     const authority = key5.authority ?? (parsed?.repository === key5.repository.trim().toLowerCase() && parsed.number === key5.number ? parsed.authority : undefined);
-    const canonical = registry.canonicalRepositoryKey(`${(authority ?? key5.host).trim().toLowerCase()}/${key5.repository.trim().toLowerCase()}`);
-    const separator = canonical.indexOf("/");
+    const canonical2 = registry.canonicalRepositoryKey(`${(authority ?? key5.host).trim().toLowerCase()}/${key5.repository.trim().toLowerCase()}`);
+    const separator = canonical2.indexOf("/");
     return {
-      host: canonical.slice(0, separator),
-      repository: canonical.slice(separator + 1),
+      host: canonical2.slice(0, separator),
+      repository: canonical2.slice(separator + 1),
       number: key5.number
     };
   }
@@ -146357,9 +146931,9 @@ function makeSourceControlDefinitionRegistry(definitions, options2) {
   const recognitionOrder = inOrder(definitions, options2?.recognizeRemotesIn);
   const repositoryKeyOwner = (key5) => {
     for (const definition of definitions) {
-      const canonical = definition.canonicalRepositoryKey?.(key5);
-      if (canonical != null)
-        return { definition, canonical };
+      const canonical2 = definition.canonicalRepositoryKey?.(key5);
+      if (canonical2 != null)
+        return { definition, canonical: canonical2 };
     }
     return;
   };
@@ -146645,8 +147219,8 @@ function repositoryKeyFromRemote(key5) {
   return host === "ssh.dev.azure.com" ? `dev.azure.com/${organization}/${project2}/_git/${repository}` : `${organization}.visualstudio.com/${project2}/_git/${repository}`;
 }
 function canonicalRepositoryKey(key5) {
-  const canonical = key5.replace(/^(?:ssh\.dev\.azure\.com|vs-ssh\.visualstudio\.com)\/v3\/([^/]+)\/([^/]+)\/([^/]+)$/u, "dev.azure.com/$1/$2/_git/$3").replace(/^([^.]+)\.visualstudio\.com\/(?:defaultcollection\/)?([^/]+)\/_git\/([^/]+)$/u, "dev.azure.com/$1/$2/_git/$3");
-  return canonical.startsWith("dev.azure.com/") ? canonical : null;
+  const canonical2 = key5.replace(/^(?:ssh\.dev\.azure\.com|vs-ssh\.visualstudio\.com)\/v3\/([^/]+)\/([^/]+)\/([^/]+)$/u, "dev.azure.com/$1/$2/_git/$3").replace(/^([^.]+)\.visualstudio\.com\/(?:defaultcollection\/)?([^/]+)\/_git\/([^/]+)$/u, "dev.azure.com/$1/$2/_git/$3");
+  return canonical2.startsWith("dev.azure.com/") ? canonical2 : null;
 }
 function decodeUrlPathSegment(segment) {
   try {
@@ -147566,13 +148140,13 @@ function snapshotBodySource(projection) {
     subagent: (id2) => (subagents ??= new Map(projection.subagents.map((subagent) => [subagent.id, subagent]))).get(id2)
   };
 }
-function mapLocalTurnItems(projection, map15) {
+function mapLocalTurnItems(projection, map16) {
   const mapped = new Map;
   let changed = false;
   const once = (item) => {
     let next2 = mapped.get(item);
     if (next2 === undefined) {
-      next2 = map15(item);
+      next2 = map16(item);
       mapped.set(item, next2);
       changed ||= next2 !== item;
     }
@@ -148187,11 +148761,11 @@ function applyShellStreamEvent(snapshot2, event) {
 }
 
 // node_modules/effect/dist/ManagedRuntime.js
-var TypeId64 = "~effect/ManagedRuntime";
+var TypeId65 = "~effect/ManagedRuntime";
 var DisposingRuntimes = /* @__PURE__ */ Reference("effect/ManagedRuntime/DisposingRuntimes", {
   defaultValue: () => new Set
 });
-var make58 = (layer13, options2) => {
+var make59 = (layer13, options2) => {
   const memoMap = options2?.memoMap ?? makeMemoMapUnsafe();
   const scope3 = makeUnsafe3("sequential");
   const layerScope = forkUnsafe2(scope3, "sequential");
@@ -148230,7 +148804,7 @@ var make58 = (layer13, options2) => {
     return flatten4(await_(buildFiber));
   });
   const self2 = {
-    [TypeId64]: TypeId64,
+    [TypeId65]: TypeId65,
     memoMap,
     scope: scope3,
     contextEffect,
@@ -148297,7 +148871,7 @@ function isRejected(error2) {
 }
 function createClient(boundary, managedToken, now2 = Date.now) {
   const registry = exports_AtomRegistry.make();
-  const runtime2 = make58(empty3);
+  const runtime2 = make59(empty3);
   const status2 = exports_Atom.make("connecting").pipe(exports_Atom.keepAlive);
   const snapshot2 = exports_Atom.make(null).pipe(exports_Atom.keepAlive);
   const archives = exports_Atom.make([]).pipe(exports_Atom.keepAlive);
@@ -150024,7 +150598,7 @@ function RequestPanel({
       setBusy(false);
     }
   }
-  function append4(text5) {
+  function append5(text5) {
     value4.current += text5;
     setEntered(value4.current.length > 0);
     if (other)
@@ -150034,7 +150608,7 @@ function RequestPanel({
     if (!editable || card.kind !== "secret" && !other)
       return;
     event.preventDefault();
-    append4(decodePasteBytes(event.bytes));
+    append5(decodePasteBytes(event.bytes));
   });
   useKeyboard((key5) => {
     if (!enabled || done4)
@@ -150074,7 +150648,7 @@ function RequestPanel({
         setCustomText("");
         setEntered(false);
       } else if (!key5.ctrl && !key5.meta && key5.sequence && Array.from(key5.sequence).every((char) => char.charCodeAt(0) >= 32 && char.charCodeAt(0) !== 127))
-        append4(key5.sequence);
+        append5(key5.sequence);
     } else if (/^[1-9]$/.test(key5.sequence)) {
       const n = Number(key5.sequence) - 1;
       if (n < labels2.length)
@@ -151325,13 +151899,13 @@ function sideChatRequest(thread) {
 function pendingSubagentRequestsByThread(threads, delegated = []) {
   const requests = new Map;
   let byId;
-  const flag = (firstParentId, request2, seen) => {
+  const flag = (firstParentId, request2, seen2) => {
     if (request2 === "user_input")
       return;
     byId ??= new Map(threads.map((thread) => [thread.id, thread]));
     let parentId = firstParentId;
-    while (parentId !== null && !seen.has(parentId)) {
-      seen.add(parentId);
+    while (parentId !== null && !seen2.has(parentId)) {
+      seen2.add(parentId);
       if (requests.get(parentId) !== "approval")
         requests.set(parentId, request2);
       const parent = byId.get(parentId);
@@ -159110,7 +159684,7 @@ var MAX_THREADS = 100;
 var MAX_CONTENT_BLOCKS = 32;
 var MAX_ENVELOPE_DEPTH = 4;
 var MAX_ENVELOPE_NODES = 128;
-var encoder7 = new TextEncoder;
+var encoder8 = new TextEncoder;
 function readResult(value4, budget, depth = 0) {
   if (depth > MAX_ENVELOPE_DEPTH || budget.remainingNodes-- <= 0) {
     budget.exceeded = true;
@@ -159121,7 +159695,7 @@ function readResult(value4, budget, depth = 0) {
       budget.exceeded = true;
       return { failed: false };
     }
-    const bytes2 = encoder7.encode(value4).byteLength;
+    const bytes2 = encoder8.encode(value4).byteLength;
     if (bytes2 > budget.remainingBytes) {
       budget.exceeded = true;
       return { failed: false };
@@ -159226,7 +159800,7 @@ function compactDynamicToolOutput(value4) {
       }
     }
   }
-  const oversized = () => encoder7.encode(JSON.stringify(output)).byteLength > MAX_METADATA_BYTES;
+  const oversized = () => encoder8.encode(JSON.stringify(output)).byteLength > MAX_METADATA_BYTES;
   if (oversized()) {
     delete output.threads;
     delete output.threadId;
@@ -159572,20 +160146,20 @@ var CURRENCY = new Intl.NumberFormat("en-US", {
 });
 var INTEGER = new Intl.NumberFormat("en-US");
 function formatTokens(value4) {
-  const abs2 = Math.abs(value4);
-  if (abs2 >= 1000000000000)
+  const abs3 = Math.abs(value4);
+  if (abs3 >= 1000000000000)
     return `${trim5(value4 / 1000000000000)}T`;
-  if (abs2 >= 1e9)
+  if (abs3 >= 1e9)
     return `${trim5(value4 / 1e9)}B`;
-  if (abs2 >= 1e6)
+  if (abs3 >= 1e6)
     return `${trim5(value4 / 1e6)}M`;
-  if (abs2 >= 1000)
+  if (abs3 >= 1000)
     return `${trim5(value4 / 1000)}K`;
   return INTEGER.format(Math.round(value4));
 }
 function trim5(value4) {
-  const abs2 = Math.abs(value4);
-  const digits = abs2 >= 100 ? 0 : abs2 >= 10 ? 1 : 2;
+  const abs3 = Math.abs(value4);
+  const digits = abs3 >= 100 ? 0 : abs3 >= 10 ? 1 : 2;
   return value4.toFixed(digits).replace(/\.0+$/, "");
 }
 var HOUR_MS2 = 60 * 60 * 1000;
