@@ -1,5 +1,13 @@
 # Changelog
 
+## tercet 0.1.11 (2026-11-28)
+
+Works with T3 Code servers >=0.1.9 <0.2.0, tested on 0.1.9.
+
+Changes since v0.1.10:
+
+- images: clear them when one of several tmux clients switches away (5c01d54)
+
 ## tercet 0.1.10 (2026-11-26)
 
 Works with T3 Code servers >=0.1.9 <0.2.0, tested on 0.1.9.
