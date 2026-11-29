@@ -235,6 +235,10 @@ bindings. The defaults:
 
 Click the Context meter or press `Alt+u` to see provider-reported usage and a breakdown of loaded transcript text. The breakdown estimates tokens for messages, visible reasoning, and tool arguments and results. It lists the four largest tools by loaded text, with call counts.
 
+Click `[!]` beside the Context meter, or pick **Needs you** in the palette, to list the threads
+waiting on you, such as failed runs and replies ready to review. The number on the button is how
+many there are. Set `"extras": { "needsYou": false }` to hide it.
+
 Files and Diff temporarily hide the thread list when keeping it open would leave fewer than 60 columns for the transcript. Closing the panel restores your previous layout.
 
 Drag to highlight transcript text, then right-click **Copy**; completed drags also copy

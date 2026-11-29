@@ -83052,7 +83052,7 @@ var defaultSettings = () => ({
   spell: { enabled: true },
   dictation: { language: "auto" },
   messageTag: { clients: {} },
-  extras: { needsYou: false, laptopSave: false, routeBadges: false }
+  extras: { needsYou: true, laptopSave: false, routeBadges: false }
 });
 
 class SettingsError extends Error {

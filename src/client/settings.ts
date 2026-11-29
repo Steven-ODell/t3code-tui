@@ -70,7 +70,7 @@ export const settingsTargetKeys = (settings: Pick<Settings, "targets">) =>
   );
 
 export interface Settings {
-  /** Optional extras; each is off, and its buttons are hidden, unless turned on. */
+  /** Optional extras; a turned-off one hides its buttons. Only needsYou is on by default. */
   extras: { needsYou: boolean; laptopSave: boolean; routeBadges: boolean };
   readback: {
     enabled: boolean;
@@ -186,7 +186,7 @@ export const defaultSettings = (): Settings => ({
   spell: { enabled: true },
   dictation: { language: "auto" },
   messageTag: { clients: {} },
-  extras: { needsYou: false, laptopSave: false, routeBadges: false },
+  extras: { needsYou: true, laptopSave: false, routeBadges: false },
 });
 
 /** A bad settings file. The message is one line naming the file, line and key. */
