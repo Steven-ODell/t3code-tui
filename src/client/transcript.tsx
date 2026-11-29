@@ -34,7 +34,7 @@ export function ThreadTranscript({
   /** A subagent item with a child thread opens that thread instead of expanding. */
   openAgent?: (threadId: import("@t3tools/contracts").ThreadId) => void;
   effects?: import("../actions").Actions;
-  openFile?: (path: string) => void;
+  openFile?: (path: string, save?: boolean) => void;
   openDiff?: (target: import("./diff").DiffTarget) => void;
   client: Client;
   width: number;

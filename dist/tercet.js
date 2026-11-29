@@ -80745,6 +80745,36 @@ function sshHostLookup(env, output, read) {
     }
   };
 }
+function laptopHostLookup(env, output, read) {
+  return async () => {
+    if (!env.TMUX)
+      return sshClientHost(env.SSH_CONNECTION);
+    if (!env.TMUX_PANE)
+      return;
+    const [window2, ...clients] = (await output([
+      "tmux",
+      "display-message",
+      "-p",
+      "-t",
+      env.TMUX_PANE,
+      "#{window_id}",
+      ";",
+      "list-clients",
+      "-F",
+      "#{window_id} #{client_pid} #{client_readonly}"
+    ])).trim().split(`
+`);
+    const writers = clients.flatMap((line) => {
+      const [id, pid, readOnly] = line.split(" ");
+      return id === window2 && readOnly !== "1" && /^\d+$/.test(pid ?? "") ? [pid] : [];
+    });
+    const hosts = new Set(await Promise.all(writers.map(async (pid) => sshHostFromEnviron(await read(`/proc/${pid}/environ`)))));
+    hosts.delete(undefined);
+    if (hosts.size > 1)
+      throw new Error("More than one SSH client can control this tmux window");
+    return hosts.values().next().value;
+  };
+}
 function clipboardLocalLookup(env, output, read) {
   const local = (values) => !values.SSH_CONNECTION && !values.SSH_CLIENT && !values.SSH_TTY;
   return async () => {
@@ -81392,7 +81422,8 @@ function createSpellChecker(options = {}) {
 }
 
 // src/portable.ts
-import { isAbsolute as isAbsolute2, win32 as win322, resolve as resolve2 } from "path";
+import { basename, isAbsolute as isAbsolute2, win32 as win322, resolve as resolve2 } from "path";
+import { isIP } from "net";
 
 // src/windows.ts
 function powershell(script, data = null) {
@@ -81420,7 +81451,8 @@ function windowsTerminal(cwd, argv) {
 
 // src/portable.ts
 import { spawn as spawn3 } from "child_process";
-import { readFile as readFile2, stat } from "fs/promises";
+import { constants } from "fs";
+import { open as openFile, readFile as readFile2, stat } from "fs/promises";
 
 // src/dictation.ts
 import { spawn as spawn2 } from "child_process";
@@ -83674,7 +83706,7 @@ function runArgs(host, args, options = {}) {
       cwd: options.cwd,
       env: host.env,
       detached: options.graceMs !== undefined,
-      stdio: ["pipe", options.capture ? "pipe" : "ignore", "pipe"]
+      stdio: [options.stdinFd ?? "pipe", options.capture ? "pipe" : "ignore", "pipe"]
     });
     const out = [];
     let err = "";
@@ -83877,6 +83909,25 @@ async function openTmuxEditor(host, program, cwd) {
     throw new Error(`Editor is running in tmux session ${id}; switching to it failed.`);
   }
 }
+var RECEIVE_LAPTOP_FILE = `set -eu
+umask 077
+dir="$HOME/Downloads"
+mkdir -p "$dir"
+tmp=$(mktemp "$dir/.tercet-save.XXXXXXXX")
+trap 'rm -f "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+cat > "$tmp"
+if [ "$(wc -c < "$tmp")" -ne "$2" ]; then
+  echo "Transfer incomplete" >&2
+  exit 1
+fi
+# A hard link publishes atomically. Treat a destination directory as a conflict too.
+if ! ln -T "$tmp" "$dir/$1" 2>/dev/null; then
+  echo "Cannot save to Downloads. A file with that name may already exist." >&2
+  exit 1
+fi
+printf '%s
+' "$dir/$1"`;
 function hostActions(deps) {
   const { settings, host } = deps;
   const { commands, launchers } = settings;
@@ -83942,6 +83993,50 @@ function hostActions(deps) {
     await runArgs(host, opener.args(target2, await vars(launchers.opener, own)), { graceMs: grace });
   };
   const actions = { copy };
+  if (deps.localWorkspace && deps.laptopHost && host.which("ssh") && (host.env.TMUX || host.env.SSH_CONNECTION)) {
+    const laptopHost = deps.laptopHost;
+    actions.prepareLaptopSave = async ({ cwd, path }) => {
+      const laptop = await laptopHost();
+      if (!laptop || !isIP(laptop))
+        throw new Error("No active SSH client to save to");
+      const source = resolve2(cwd, path);
+      const name = basename(source);
+      if (!name || /[\x00-\x1f\x7f]/.test(name))
+        throw new Error("Unsupported file name");
+      return {
+        destination: `${laptop}:~/Downloads/${name}`,
+        async save() {
+          if (await laptopHost() !== laptop)
+            throw new Error("SSH client changed. Choose Save again.");
+          if (!(await stat(source)).isFile())
+            throw new Error("Choose a regular file to save");
+          const file = await openFile(source, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+          try {
+            const info = await file.stat();
+            if (!info.isFile())
+              throw new Error("Choose a regular file to save");
+            const command3 = ["sh", "-c", RECEIVE_LAPTOP_FILE, "tercet-save", name, String(info.size)].map(shellQuote).join(" ");
+            const result = await runArgs(host, [
+              "ssh",
+              "-T",
+              "-o",
+              "BatchMode=yes",
+              "-o",
+              "StrictHostKeyChecking=yes",
+              "-o",
+              "ConnectTimeout=5",
+              "--",
+              laptop,
+              command3
+            ], { capture: true, stdinFd: file.fd, timeoutMs: 600000 });
+            return decode(result).trimEnd();
+          } finally {
+            await file.close();
+          }
+        }
+      };
+    };
+  }
   if (settings.spell.enabled)
     actions.spell = createSpellChecker({
       personalFile: settings.spell.dictionary ?? deps.personalDictionary
@@ -84490,9 +84585,9 @@ async function tmuxClientsShowing(pane, output) {
 
 // src/client/image-preview-source.ts
 import { lookup } from "dns/promises";
-import { constants } from "fs";
+import { constants as constants2 } from "fs";
 import { open } from "fs/promises";
-import { BlockList, isIP } from "net";
+import { BlockList, isIP as isIP2 } from "net";
 import { resolve as resolve4 } from "path";
 import { fileURLToPath } from "url";
 var MAX_PREVIEW_BYTES = 32 * 1024 * 1024;
@@ -84524,8 +84619,8 @@ async function assertPublicUrl(url, resolveHost = systemLookup) {
   if (!["http:", "https:"].includes(url.protocol))
     throw new Error("Unsupported image source");
   const host = url.hostname.replace(/^\[(.*)\]$/, "$1");
-  const addresses = isIP(host) ? [host] : await resolveHost(host);
-  if (!addresses.length || addresses.some((address) => PRIVATE.check(address, isIP(address) === 6 ? "ipv6" : "ipv4")))
+  const addresses = isIP2(host) ? [host] : await resolveHost(host);
+  if (!addresses.length || addresses.some((address) => PRIVATE.check(address, isIP2(address) === 6 ? "ipv6" : "ipv4")))
     throw new Error("Image blocked: private network address");
 }
 async function fetchPublic(source, signal, resolveHost) {
@@ -84584,7 +84679,7 @@ async function loadPreviewImage(source, cwd, attachmentUrl, resolveHost = system
   const file = source.startsWith("file:") ? fileURLToPath(source) : source;
   if (!/^[a-z]:[\\/]/i.test(source) && !source.startsWith("file:") && /^[a-z][a-z0-9+.-]*:/i.test(source))
     throw new Error("Unsupported image source");
-  const handle = await open(resolve4(cwd ?? process.cwd(), file), constants.O_RDONLY | constants.O_NONBLOCK);
+  const handle = await open(resolve4(cwd ?? process.cwd(), file), constants2.O_RDONLY | constants2.O_NONBLOCK);
   try {
     const info = await handle.stat();
     if (!info.isFile() || info.size > MAX_PREVIEW_BYTES)
@@ -92287,6 +92382,7 @@ var READ_ONLY_POLICY = {
   openPage: "block",
   openUrl: "block",
   openPath: "block",
+  prepareLaptopSave: "drop",
   play: "block",
   playHere: "block",
   probeMedia: "allow",
@@ -132898,7 +132994,7 @@ import { dirname as dirname4 } from "path";
 // src/client/favorites-file.ts
 import { randomUUID } from "crypto";
 import { mkdir as mkdir4, readFile as readFile4, rename, rm as rm3, writeFile as writeFile3 } from "fs/promises";
-import { basename, dirname as dirname3, join as join7 } from "path";
+import { basename as basename2, dirname as dirname3, join as join7 } from "path";
 var isObject4 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 function readSettings(text4) {
   let root;
@@ -133081,7 +133177,7 @@ async function writeFavorite(path, entry, on2) {
   if (next !== text4) {
     const dir = dirname3(path);
     await mkdir4(dir, { recursive: true });
-    const tmp = join7(dir, `.${basename(path)}.${randomUUID()}.tmp`);
+    const tmp = join7(dir, `.${basename2(path)}.${randomUUID()}.tmp`);
     try {
       await writeFile3(tmp, next, "utf8");
       await rename(tmp, path);
@@ -144831,6 +144927,9 @@ function followThread(url, token, threadId, receive) {
     requestCompletionMarker: true
   }).pipe(runForEach2((item) => sync2(() => receive(item)))));
 }
+function getThreadProjection(url, token, threadId) {
+  return withConnection(url, token, (session) => session.client[ORCHESTRATION_V2_WS_METHODS.getThreadProjection]({ threadId }));
+}
 function getTurnItem(url, token, input) {
   return withConnection(url, token, (session) => session.client[ORCHESTRATION_V2_WS_METHODS.getTurnItem](input));
 }
@@ -145154,6 +145253,7 @@ function platform(config, sshHost, env = process.env) {
     }),
     follow: (token, receive, receiveConfig, receiveArchive) => followShell(config.url, token, receive, receiveConfig, receiveArchive),
     followThread: (token, id2, receive) => followThread(config.url, token, id2, receive),
+    threadProjection: (token, id2) => getThreadProjection(config.url, token, id2),
     itemDetail: (token, input) => getTurnItem(config.url, token, input),
     historyPage: (token, id2, cursor) => tryPromise2(async () => {
       const url = new URL(`/api/orchestration/threads/${encodeURIComponent(id2)}/history`, config.url);
@@ -148561,6 +148661,11 @@ function createClient(boundary, managedToken, now2 = Date.now) {
     visitedThreads,
     transcripts,
     getThread,
+    fetchThreadProjection(id2, signal) {
+      if (!token || !boundary.threadProjection)
+        return Promise.reject(new Error("Thread detail unavailable"));
+      return runtime2.runPromise(boundary.threadProjection(token, id2).pipe(timeout2("5 seconds")), { signal });
+    },
     fetchItem(input) {
       if (!token || !boundary.itemDetail)
         return Promise.reject(new Error("Detail unavailable"));
@@ -155215,6 +155320,7 @@ function FilesPanel({
   edit,
   cwd,
   path,
+  saveOnOpen,
   enabled,
   effects,
   close: close2,
@@ -155248,6 +155354,10 @@ function FilesPanel({
   const [loading, setLoading] = import_react48.useState(false);
   const [error2, setError] = import_react48.useState("");
   const [notice, setNotice] = import_react48.useState("");
+  const [saveTarget, setSaveTarget] = import_react48.useState();
+  const [saveNotice, setSaveNotice] = import_react48.useState("");
+  const [saving, setSaving] = import_react48.useState(false);
+  const saveBusy = import_react48.useRef(false);
   const [retry5, setRetry] = import_react48.useState(0);
   const readGeneration = import_react48.useRef(0);
   const listings = import_react48.useRef(new Map);
@@ -155394,6 +155504,45 @@ function FilesPanel({
   const peekRows = peeking && !file2 && visible >= 12 ? Math.floor(visible * 0.55) - 1 : 0;
   const listRows = peekRows ? visible - peekRows - 1 : visible;
   const cursor = file2 ? undefined : rows[index3];
+  const savePath = file2 ?? (cursor?.kind === "file" ? cursor.path : undefined);
+  const prepareSave = async (target2 = savePath) => {
+    if (saveBusy.current || !cwd || !target2 || !effects?.prepareLaptopSave)
+      return;
+    saveBusy.current = true;
+    setSaving(true);
+    setSaveNotice("");
+    try {
+      setSaveTarget(await effects.prepareLaptopSave({ cwd, path: target2 }));
+    } catch (error3) {
+      setSaveNotice(error3 instanceof Error ? error3.message : "Could not find the laptop");
+    } finally {
+      saveBusy.current = false;
+      setSaving(false);
+    }
+  };
+  const openedForSave = import_react48.useRef(false);
+  import_react48.useEffect(() => {
+    if (!saveOnOpen || !file2 || !cwd || openedForSave.current)
+      return;
+    openedForSave.current = true;
+    prepareSave(file2);
+  }, [cwd, file2, saveOnOpen]);
+  const confirmSave = async () => {
+    if (saveBusy.current || !saveTarget)
+      return;
+    saveBusy.current = true;
+    setSaving(true);
+    setSaveTarget(undefined);
+    setSaveNotice("Saving to laptop\u2026");
+    try {
+      setSaveNotice(`Saved to ${await saveTarget.save()}`);
+    } catch (error3) {
+      setSaveNotice(error3 instanceof Error ? error3.message : "Could not save the file");
+    } finally {
+      saveBusy.current = false;
+      setSaving(false);
+    }
+  };
   const peekPath = peekRows && cursor?.kind === "file" ? cursor.path : undefined;
   import_react48.useEffect(() => {
     setPeek(peekPath ? { path: peekPath } : undefined);
@@ -155449,6 +155598,14 @@ function FilesPanel({
   useKeyboard((key5) => {
     if (!enabled || key5.defaultPrevented || key5.ctrl || key5.meta || key5.name === "tab")
       return;
+    if (saveTarget) {
+      key5.preventDefault();
+      if (key5.name === "escape")
+        setSaveTarget(undefined);
+      if (key5.name === "return")
+        confirmSave();
+      return;
+    }
     if (key5.name === "escape") {
       if (!editing && !file2)
         return;
@@ -155501,6 +155658,8 @@ function FilesPanel({
       edit?.(file2);
     else if (key5.sequence === "o")
       editor2();
+    else if (key5.sequence === "d")
+      prepareSave();
     else if (key5.sequence === "p")
       setPeeking((v) => !v);
     else if (key5.sequence === "g" || key5.sequence === "G") {
@@ -155609,6 +155768,29 @@ function FilesPanel({
           })
         ]
       }),
+      savePath && effects?.prepareLaptopSave && !saveTarget && !editing && button2(saving ? "[Working\u2026]" : "[d Save to this laptop]", () => void prepareSave()),
+      saveTarget && /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+        flexDirection: "column",
+        flexShrink: 0,
+        children: [
+          /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.plain,
+            children: saveTarget.destination
+          }),
+          /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+            flexDirection: "row",
+            flexWrap: "wrap",
+            children: [
+              button2("[Enter Save]", () => void confirmSave()),
+              button2("[Esc Cancel]", () => setSaveTarget(undefined))
+            ]
+          })
+        ]
+      }),
+      saveNotice && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        fg: theme.plain,
+        children: saveNotice
+      }),
       loading && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
         fg: theme.plain,
         children: "Loading files\u2026"
@@ -155714,6 +155896,27 @@ function FilesPanel({
 
 // src/client/thread-palette.tsx
 var import_react50 = __toESM(require_react(), 1);
+var oneLine = (value4) => value4.replace(/\s+/g, " ").trim().slice(0, 220);
+function attentionReason(thread, visited, now2) {
+  if (thread.archivedAt || thread.deletedAt || thread.settledOverride === "settled" || thread.lineage.relationshipToParent === "subagent")
+    return;
+  if (thread.snoozedUntil && effectiveSnoozed(presentThreadShell(EnvironmentId.make("tercet"), thread), { now: now2 }))
+    return;
+  const request2 = thread.pendingRuntimeRequest;
+  if (request2?.kind === "user_input")
+    return { priority: 0, label: "Question" };
+  if (request2 && request2.kind !== "dynamic_tool_call" && request2.kind !== "auth_refresh") {
+    return { priority: 0, label: "Approval" };
+  }
+  const badge = threadBadge(thread, visited);
+  if (badge === "? waiting" && !request2)
+    return { priority: 0, label: "Waiting" };
+  if (badge === "\xD7 failed" || badge.startsWith("\u25F7 limited")) {
+    return { priority: 1, label: thread.lastError ? `Failed: ${oneLine(thread.lastError)}` : badge };
+  }
+  if (badge === "\u25CF unread")
+    return { priority: 2, label: "Ready to review" };
+}
 function ThreadPalette({
   client,
   mode: mode2,
@@ -155721,12 +155924,14 @@ function ThreadPalette({
   actions,
   close: close2,
   newThread,
+  attention,
   width: width2,
   height
 }) {
   const compact2 = useLayout().compact;
   useClientAtom(client, client.snapshot);
   useClientAtom(client, client.archives);
+  const visited = useClientAtom(client, client.visitedThreads);
   const [query2, setQuery] = import_react50.useState("");
   const [cursor, setCursor] = import_react50.useState(0);
   const [prompt, setPrompt] = import_react50.useState();
@@ -155759,16 +155964,50 @@ function ThreadPalette({
     };
   }, [client, mode2, query2]);
   const threads = allThreads(client);
+  const attentionRows = mode2 === "attention" ? threads.flatMap((thread) => {
+    const reason = attentionReason(thread, visited.get(thread.id), new Date(client.now()).toISOString());
+    return reason ? [{ thread, ...reason }] : [];
+  }).sort((a, b) => a.priority - b.priority || toEpochMillis2(b.thread.updatedAt) - toEpochMillis2(a.thread.updatedAt)) : [];
+  const [details, setDetails] = import_react50.useState({});
+  const requests = JSON.stringify(attentionRows.flatMap(({ thread }) => thread.pendingRuntimeRequest ? [[thread.id, thread.pendingRuntimeRequest.id]] : []));
+  import_react50.useEffect(() => {
+    if (mode2 !== "attention")
+      return;
+    const abort = new AbortController;
+    (async () => {
+      for (const [id2, requestId] of JSON.parse(requests)) {
+        if (abort.signal.aborted)
+          break;
+        const loaded = pendingCard(client.getThread(id2).projection);
+        try {
+          const card = loaded && requestKey(loaded) === requestId ? loaded : pendingCard(await client.fetchThreadProjection(id2, abort.signal));
+          if (!card || requestKey(card) !== requestId || abort.signal.aborted)
+            continue;
+          const detail = card.kind === "question" ? card.item.questions[0]?.question : card.kind === "approval" ? card.item.detail || card.item.reason : undefined;
+          if (detail)
+            setDetails((previous) => ({ ...previous, [requestId]: oneLine(detail) }));
+        } catch {}
+      }
+    })();
+    return () => abort.abort();
+  }, [client, mode2, requests]);
+  const title = mode2 === "attention" ? "Needs you" : mode2 === "search" ? "Cross-thread search" : mode2 === "menu" ? "Thread actions" : "Actions and thread search";
+  const noResults = mode2 === "attention" && !query2 ? "You're caught up" : "No results";
   const candidates = mode2 === "search" ? matches.map((match10, index4) => ({
     key: `${match10.threadId}:${index4}`,
     id: match10.threadId,
     label: `${threads.find((t) => t.id === match10.threadId)?.title ?? match10.threadId} \xB7 ${match10.source}: ${match10.snippet}`
-  })) : [
+  })) : mode2 === "attention" ? attentionRows.map(({ thread, label }) => {
+    const request2 = thread.pendingRuntimeRequest;
+    const detail = request2 && details[request2.id];
+    return { key: thread.id, thread, label: `${thread.title} \xB7 ${label}${detail ? `: ${detail}` : ""}` };
+  }) : [
     ...[...threadActions, "undo"].map((action) => ({
       key: action,
       action,
       label: action === "undo" ? "Undo last action" : `${action === "delete" ? "Delete permanently\u2026" : action[0].toUpperCase() + action.slice(1)}${action === "new" ? " thread" : ""}`
     })),
+    ...mode2 === "palette" && attention ? [{ key: "attention", action: "attention", label: "Needs you" }] : [],
     ...mode2 === "palette" ? threads.map((thread) => ({
       key: thread.id,
       thread,
@@ -155781,6 +156020,10 @@ function ThreadPalette({
     if (busy || !row)
       return;
     setError("");
+    if (row.action === "attention") {
+      attention?.();
+      return;
+    }
     if (row.action === "new" && newThread) {
       newThread();
       return;
@@ -155845,11 +156088,10 @@ function ThreadPalette({
   const { top: wheelTop, onWheel } = useWheelTop(index3, rows.length + (prompt ? 1000 : 0));
   if (compact2) {
     const inner = panelWidth - 2;
-    const title = prompt ? prompt === "delete" ? "Permanent delete \xB7 cannot be undone" : "Rename thread" : mode2 === "search" ? "Cross-thread search" : mode2 === "menu" ? "Thread actions" : "Actions and thread search";
-    const titleLines = wrapWords2(title, inner);
+    const titleLines = wrapWords2(prompt === "delete" ? "Permanent delete \xB7 cannot be undone" : prompt === "rename" ? "Rename thread" : title, inner);
     const targetLines = target2 ? wrapWords2(target2.title, inner) : [];
     const errorLines = error2 ? wrapWords2(error2, inner) : [];
-    const note = prompt ? "" : loading && !rows.length ? "Searching\u2026" : !rows.length ? mode2 === "search" && query2.length < 2 ? "Enter at least two characters" : "No results" : "";
+    const note = prompt ? "" : loading && !rows.length ? "Searching\u2026" : !rows.length ? mode2 === "search" && query2.length < 2 ? "Enter at least two characters" : noResults : "";
     const noteLines = note ? wrapWords2(note, inner) : [];
     const hint = busy ? "Working\u2026" : "\u2191/\u2193 choose \xB7 Enter select \xB7 Esc close";
     const hintLines = wrapWords2(hint, inner);
@@ -155999,7 +156241,7 @@ function ThreadPalette({
       children: [
         /* @__PURE__ */ import_jsx_runtime.jsx("text", {
           fg: theme.accent,
-          children: prompt ? prompt === "delete" ? "Permanent delete \xB7 cannot be undone" : "Rename thread" : mode2 === "search" ? "Cross-thread search" : mode2 === "menu" ? "Thread actions" : "Actions and thread search"
+          children: prompt ? prompt === "delete" ? "Permanent delete \xB7 cannot be undone" : "Rename thread" : title
         }),
         target2 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
           fg: theme.muted,
@@ -156034,7 +156276,7 @@ function ThreadPalette({
             }, row.key)),
             !prompt && !rows.length && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
               fg: theme.plain,
-              children: loading ? "Searching\u2026" : mode2 === "search" && query2.length < 2 ? "Enter at least two characters" : "No results"
+              children: loading ? "Searching\u2026" : mode2 === "search" && query2.length < 2 ? "Enter at least two characters" : noResults
             })
           ]
         }),
@@ -161690,7 +161932,7 @@ function TranscriptViewport({
   activate,
   effects,
   cwd,
-  openFile
+  openFile: openFile2
 }) {
   const renderer = useRenderer();
   const { width: screenWidth, height: screenHeight } = useTerminalDimensions();
@@ -161765,6 +162007,10 @@ function TranscriptViewport({
   const perform = (action, value4 = target2) => {
     if (!effects || !value4)
       return;
+    if (action === "save to this laptop" && value4.kind === "file" && effects.prepareLaptopSave) {
+      openFile2?.(value4.text, true);
+      return;
+    }
     if (action === "read" && value4.kind === "message") {
       read2(value4.text, value4.id ?? "");
       return;
@@ -161819,9 +162065,9 @@ function TranscriptViewport({
           return effects.openPage(value4.text);
         }
         if (value4.kind === "file") {
-          if (!openFile)
+          if (!openFile2)
             throw new Error("File routing unavailable");
-          return openFile(value4.text);
+          return openFile2(value4.text);
         }
         if (!effects.openUrl)
           throw new Error("Browser unavailable");
@@ -162327,6 +162573,7 @@ function TranscriptViewport({
                   target2.kind === "file" ? "copy path" : "copy",
                   ...target2.kind === "inline" ? offeredActions(effects).filter((a) => a !== "run") : []
                 ],
+                ...target2.kind === "file" && effects.prepareLaptopSave && openFile2 ? ["save to this laptop"] : [],
                 ...["file", "url"].includes(target2.kind) ? ["open", ...effects.send ? ["send"] : []] : target2.kind === "page" ? ["open"] : []
               ].map((action) => /* @__PURE__ */ import_jsx_runtime.jsx("box", {
                 onMouseUp: (e) => {
@@ -162454,7 +162701,7 @@ function ThreadTranscript({
   enabled,
   keyboardEnabled = true,
   effects,
-  openFile,
+  openFile: openFile2,
   openDiff,
   openAgent,
   threadId
@@ -162568,7 +162815,7 @@ ${detail.message}` } : message;
       }),
       /* @__PURE__ */ import_jsx_runtime.jsx(TranscriptViewport, {
         effects,
-        openFile,
+        openFile: openFile2,
         cwd: shell2?.threads.find((t) => t.id === id3)?.worktreePath ?? shell2?.projects.find((p) => p.id === shell2.threads.find((t) => t.id === id3)?.projectId)?.workspaceRoot,
         activate,
         measuredCache: caches.get(id3),
@@ -164014,10 +164261,11 @@ function AppFrame({
                         setRight("diff");
                         setFocus("right");
                       },
-                      openFile: agentId ? undefined : (path) => {
+                      openFile: agentId ? undefined : (path, save) => {
                         setFilePath((previous) => ({
                           threadId: selectedId,
                           path,
+                          save,
                           serial: (previous?.serial ?? 0) + 1
                         }));
                         setRight("files");
@@ -164130,6 +164378,7 @@ function AppFrame({
                 } : undefined,
                 cwd: selected?.worktreePath ?? snapshot2?.projects.find((p) => p.id === selected?.projectId)?.workspaceRoot,
                 path: filePath?.threadId === selectedId ? filePath.path : undefined,
+                saveOnOpen: filePath?.threadId === selectedId && filePath.save,
                 enabled: !overlay && focus === "right",
                 effects,
                 height: height - 5 - chromeRows,
@@ -164219,12 +164468,16 @@ function AppFrame({
               })
             }, binding.id))
           }),
-          (overlay === "palette" || overlay === "search" || overlay === "menu") && /* @__PURE__ */ import_jsx_runtime.jsx(ThreadPalette, {
+          (overlay === "palette" || overlay === "attention" || overlay === "search" || overlay === "menu") && /* @__PURE__ */ import_jsx_runtime.jsx(ThreadPalette, {
             client,
             mode: overlay,
             target: menuTarget,
             actions,
             newThread: () => setOverlay("workspace"),
+            attention: () => {
+              setMenuTarget(undefined);
+              setOverlay("attention");
+            },
             close: () => setOverlay(null),
             width: width2,
             height
@@ -165316,6 +165569,7 @@ ${lines.join(`
       clipboardLocal: clipboardLocalLookup(process.env, output, (path) => Bun.file(path).text()),
       clipboardPassthrough: ["on", "all"].includes(tmuxCapabilities.passthrough ?? ""),
       sshHost,
+      laptopHost: laptopHostLookup(process.env, output, (path) => Bun.file(path).text()),
       loadImage,
       personalDictionary: join10(settingsDir(process.env, homedir7()), "dictionary.txt")
     });

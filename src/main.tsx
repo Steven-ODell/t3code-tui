@@ -34,7 +34,7 @@ import { terminalLifecycle } from "./terminal-lifecycle";
 import { createCliRenderer } from "@opentui/core";
 import * as Effect from "effect/Effect";
 import { createRoot } from "@opentui/react";
-import { clipboardLocalLookup, sshHostLookup, terminalActions } from "./actions";
+import { clipboardLocalLookup, laptopHostLookup, sshHostLookup, terminalActions } from "./actions";
 import { hostActions, systemHost } from "./portable";
 import { Hello } from "./hello";
 import { ConfigError, USAGE, connectionConfig, isLoopback } from "./client/config";
@@ -234,6 +234,7 @@ try {
       clipboardLocal: clipboardLocalLookup(process.env, output, (path) => Bun.file(path).text()),
       clipboardPassthrough: ["on", "all"].includes(tmuxCapabilities.passthrough ?? ""),
       sshHost,
+      laptopHost: laptopHostLookup(process.env, output, (path) => Bun.file(path).text()),
       loadImage,
       personalDictionary: join(settingsDir(process.env, homedir()), "dictionary.txt"),
     });

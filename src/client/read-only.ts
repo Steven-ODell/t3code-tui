@@ -34,6 +34,7 @@ export const READ_ONLY_POLICY: { [K in keyof Required<Actions>]: "block" | "drop
   openPage: "block",
   openUrl: "block",
   openPath: "block",
+  prepareLaptopSave: "drop",
   play: "block",
   playHere: "block",
   probeMedia: "allow",

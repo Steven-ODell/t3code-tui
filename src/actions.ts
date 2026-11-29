@@ -55,6 +55,11 @@ export interface Actions {
   openUrl?(url: string): Promise<unknown>;
   /** Opens a local file with the opener. */
   openPath?(path: string): Promise<unknown>;
+  /** Resolve a destination for confirmation, then recheck the SSH client before sending bytes. */
+  prepareLaptopSave?(input: { cwd: string; path: string }): Promise<{
+    destination: string;
+    save(): Promise<string>;
+  }>;
   /** Plays video/audio: explicit player, SSH-aware opener for a remote client, else mpv/opener. */
   play?(target: string): Promise<unknown>;
   /** mpv inside this terminal with `--vo=<vo>`; the caller suspends the renderer around it. */
@@ -176,6 +181,32 @@ export function sshHostLookup(
     } catch {
       return sshClientHost(env.SSH_CONNECTION);
     }
+  };
+}
+
+/** Identify the one remote address among clients that can control this pane's window. */
+export function laptopHostLookup(
+  env: Record<string, string | undefined>,
+  output: (args: string[]) => Promise<string>,
+  read: (path: string) => Promise<string>,
+) {
+  return async () => {
+    if (!env.TMUX) return sshClientHost(env.SSH_CONNECTION);
+    if (!env.TMUX_PANE) return undefined;
+    const [window, ...clients] = (await output([
+      "tmux", "display-message", "-p", "-t", env.TMUX_PANE, "#{window_id}",
+      ";", "list-clients", "-F", "#{window_id} #{client_pid} #{client_readonly}",
+    ])).trim().split("\n");
+    const writers = clients.flatMap((line) => {
+      const [id, pid, readOnly] = line.split(" ");
+      return id === window && readOnly !== "1" && /^\d+$/.test(pid ?? "") ? [pid] : [];
+    });
+    const hosts = new Set(await Promise.all(writers.map(async (pid) =>
+      sshHostFromEnviron(await read(`/proc/${pid}/environ`)),
+    )));
+    hosts.delete(undefined);
+    if (hosts.size > 1) throw new Error("More than one SSH client can control this tmux window");
+    return hosts.values().next().value;
   };
 }
 

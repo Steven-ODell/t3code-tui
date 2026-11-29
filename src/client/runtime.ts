@@ -133,6 +133,10 @@ export interface Boundary {
     query: string,
     instanceId: import("@t3tools/contracts").ProviderInstanceId,
   ) => Effect.Effect<readonly string[], unknown>;
+  threadProjection?: (
+    token: string,
+    id: ThreadId,
+  ) => Effect.Effect<import("@t3tools/contracts").OrchestrationV2ThreadProjection, unknown>;
   itemDetail?: (
     token: string,
     input: import("@t3tools/contracts").OrchestrationV2GetTurnItemInput,
@@ -509,6 +513,10 @@ export function createClient(
     visitedThreads,
     transcripts,
     getThread,
+    fetchThreadProjection(id: ThreadId, signal: AbortSignal) {
+      if (!token || !boundary.threadProjection) return Promise.reject(new Error("Thread detail unavailable"));
+      return runtime.runPromise(boundary.threadProjection(token, id).pipe(Effect.timeout("5 seconds")), { signal });
+    },
     fetchItem(input: import("@t3tools/contracts").OrchestrationV2GetTurnItemInput) {
       if (!token || !boundary.itemDetail) return Promise.reject(new Error("Detail unavailable"));
       return runtime.runPromise(boundary.itemDetail(token, input));

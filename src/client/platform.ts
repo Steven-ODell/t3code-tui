@@ -35,6 +35,7 @@ import {
   searchThreads,
   followShell,
   followThread,
+  getThreadProjection,
   getTurnItem,
   dispatchCommand,
   completeComposer,
@@ -274,6 +275,7 @@ export function platform(
     ) => followShell(config.url, token, receive, receiveConfig, receiveArchive),
     followThread: (token: string, id: ThreadId, receive: Parameters<typeof followThread>[3]) =>
       followThread(config.url, token, id, receive),
+    threadProjection: (token: string, id: ThreadId) => getThreadProjection(config.url, token, id),
     itemDetail: (
       token: string,
       input: import("@t3tools/contracts").OrchestrationV2GetTurnItemInput,

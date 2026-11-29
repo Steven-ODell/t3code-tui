@@ -51,7 +51,7 @@ import { NoticeRows, noticeLayout, useLimitNotice, useProviderUpdateNotice, type
 type Pane = "sidebar" | "transcript" | "composer" | "right";
 type RightPanel = "files" | "diff" | "launchers" | "terminal" | "editor";
 type Overlay =
-  "pullRequests" | "branches" | "workspace" | "model" | "effort" | "palette" | "search" | "menu" | "help" | "keys" | "context";
+  "pullRequests" | "branches" | "workspace" | "model" | "effort" | "palette" | "attention" | "search" | "menu" | "help" | "keys" | "context";
 
 /** Outer width of the right pane. Files and diff show file contents, so they take a real share. */
 function rightWidth(kind: RightPanel, width: number) {
@@ -235,6 +235,7 @@ export function AppFrame({
   const [filePath, setFilePath] = useState<{
     threadId: typeof selectedId;
     path: string;
+    save?: boolean;
     serial: number;
   }>();
   const [diffTarget, setDiffTarget] = useState<DiffTarget>();
@@ -898,10 +899,11 @@ export function AppFrame({
                     openFile={
                       agentId
                         ? undefined
-                        : (path) => {
+                        : (path, save) => {
                             setFilePath((previous) => ({
                               threadId: selectedId,
                               path,
+                              save,
                               serial: (previous?.serial ?? 0) + 1,
                             }));
                             setRight("files");
@@ -1057,6 +1059,7 @@ export function AppFrame({
                       snapshot?.projects.find((p) => p.id === selected?.projectId)?.workspaceRoot
                     }
                     path={filePath?.threadId === selectedId ? filePath.path : undefined}
+                    saveOnOpen={filePath?.threadId === selectedId && filePath.save}
                     enabled={!overlay && focus === "right"}
                     effects={effects}
                     height={height - 5 - chromeRows}
@@ -1154,7 +1157,7 @@ export function AppFrame({
               ))}
           </box>
         )}
-        {(overlay === "palette" || overlay === "search" || overlay === "menu") && (
+        {(overlay === "palette" || overlay === "attention" || overlay === "search" || overlay === "menu") && (
           <ThreadPalette
             key={overlay}
             client={client}
@@ -1162,6 +1165,10 @@ export function AppFrame({
             target={menuTarget}
             actions={actions}
             newThread={() => setOverlay("workspace")}
+            attention={() => {
+              setMenuTarget(undefined);
+              setOverlay("attention");
+            }}
             close={() => setOverlay(null)}
             width={width}
             height={height}

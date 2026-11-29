@@ -128,6 +128,10 @@ export function followThread(
   );
 }
 
+export function getThreadProjection(url: string, token: string, threadId: ThreadId) {
+  return withConnection(url, token, (session) => session.client[RPC.getThreadProjection]({ threadId }));
+}
+
 export function getTurnItem(
   url: string,
   token: string,

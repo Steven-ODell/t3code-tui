@@ -24,6 +24,7 @@ export function FilesPanel({
   edit,
   cwd,
   path,
+  saveOnOpen,
   enabled,
   effects,
   close,
@@ -35,6 +36,7 @@ export function FilesPanel({
   edit?: (path: string) => void;
   cwd?: string;
   path?: string;
+  saveOnOpen?: boolean;
   enabled: boolean;
   effects?: Actions;
   close: () => void;
@@ -70,6 +72,10 @@ export function FilesPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [saveTarget, setSaveTarget] = useState<Awaited<ReturnType<NonNullable<Actions["prepareLaptopSave"]>>>>();
+  const [saveNotice, setSaveNotice] = useState("");
+  const [saving, setSaving] = useState(false);
+  const saveBusy = useRef(false);
   const [retry, setRetry] = useState(0);
   const readGeneration = useRef(0);
   // Expanding a folder lists only that folder; everything already listed is reused until a retry.
@@ -233,6 +239,42 @@ export function FilesPanel({
   const peekRows = peeking && !file && visible >= 12 ? Math.floor(visible * 0.55) - 1 : 0;
   const listRows = peekRows ? visible - peekRows - 1 : visible;
   const cursor = file ? undefined : rows[index];
+  const savePath = file ?? (cursor?.kind === "file" ? cursor.path : undefined);
+  const prepareSave = async (target = savePath) => {
+    if (saveBusy.current || !cwd || !target || !effects?.prepareLaptopSave) return;
+    saveBusy.current = true;
+    setSaving(true);
+    setSaveNotice("");
+    try {
+      setSaveTarget(await effects.prepareLaptopSave({ cwd, path: target }));
+    } catch (error) {
+      setSaveNotice(error instanceof Error ? error.message : "Could not find the laptop");
+    } finally {
+      saveBusy.current = false;
+      setSaving(false);
+    }
+  };
+  const openedForSave = useRef(false);
+  useEffect(() => {
+    if (!saveOnOpen || !file || !cwd || openedForSave.current) return;
+    openedForSave.current = true;
+    void prepareSave(file);
+  }, [cwd, file, saveOnOpen]);
+  const confirmSave = async () => {
+    if (saveBusy.current || !saveTarget) return;
+    saveBusy.current = true;
+    setSaving(true);
+    setSaveTarget(undefined);
+    setSaveNotice("Saving to laptop…");
+    try {
+      setSaveNotice(`Saved to ${await saveTarget.save()}`);
+    } catch (error) {
+      setSaveNotice(error instanceof Error ? error.message : "Could not save the file");
+    } finally {
+      saveBusy.current = false;
+      setSaving(false);
+    }
+  };
   const peekPath = peekRows && cursor?.kind === "file" ? cursor.path : undefined;
   useEffect(() => {
     setPeek(peekPath ? { path: peekPath } : undefined);
@@ -293,6 +335,12 @@ export function FilesPanel({
   };
   useKeyboard((key) => {
     if (!enabled || key.defaultPrevented || key.ctrl || key.meta || key.name === "tab") return;
+    if (saveTarget) {
+      key.preventDefault();
+      if (key.name === "escape") setSaveTarget(undefined);
+      if (key.name === "return") void confirmSave();
+      return;
+    }
     if (key.name === "escape") {
       // At the top level Esc is left for the frame, which leaves the panel.
       if (!editing && !file) return;
@@ -339,6 +387,7 @@ export function FilesPanel({
     } else if (key.name === "return") choose(rows[index]);
     else if (key.sequence === "e" && file) edit?.(file);
     else if (key.sequence === "o") void editor();
+    else if (key.sequence === "d") void prepareSave();
     else if (key.sequence === "p") setPeeking((v) => !v);
     else if (key.sequence === "g" || key.sequence === "G") {
       const last = Math.max(0, (file ? lines.length : rows.length) - 1);
@@ -414,6 +463,18 @@ export function FilesPanel({
           })}
         </>
       )}
+      {savePath && effects?.prepareLaptopSave && !saveTarget && !editing &&
+        button(saving ? "[Working…]" : "[d Save to this laptop]", () => void prepareSave())}
+      {saveTarget && (
+        <box flexDirection="column" flexShrink={0}>
+          <text fg={theme.plain}>{saveTarget.destination}</text>
+          <box flexDirection="row" flexWrap="wrap">
+            {button("[Enter Save]", () => void confirmSave())}
+            {button("[Esc Cancel]", () => setSaveTarget(undefined))}
+          </box>
+        </box>
+      )}
+      {saveNotice && <text fg={theme.plain}>{saveNotice}</text>}
       {loading && <text fg={theme.plain}>Loading files…</text>}
       {error && button(error, () => setRetry((n) => n + 1))}
       {notice && <text fg={theme.plain}>{notice}</text>}

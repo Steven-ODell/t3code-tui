@@ -5,10 +5,12 @@ import { createReadback, playReadback, playReadbackVia } from "./readback";
 // This is the only file in src/ that names desktop tools; anything personal lives in the user's
 // settings file as a template.
 import { createSpellChecker } from "./client/spell";
-import { isAbsolute, win32, resolve } from "node:path";
+import { basename, isAbsolute, win32, resolve } from "node:path";
+import { isIP } from "node:net";
 import { windowsClipboard, windowsOpen, windowsPicker, windowsTerminal } from "./windows";
 import { spawn } from "node:child_process";
-import { readFile, stat } from "node:fs/promises";
+import { constants } from "node:fs";
+import { open as openFile, readFile, stat } from "node:fs/promises";
 import type { Actions } from "./actions";
 import { LinkCopied, shellQuote } from "./actions";
 import { recorderStatus, startRecording } from "./dictation";
@@ -376,6 +378,7 @@ function runBoth(host: Host, args: readonly string[], timeoutMs: number) {
 
 export interface RunOptions {
   stdin?: string | Uint8Array;
+  stdinFd?: number;
   cwd?: string;
   /** Collect stdout and wait for the program to finish. */
   capture?: boolean;
@@ -394,7 +397,7 @@ export function runArgs(host: Host, args: readonly string[], options: RunOptions
       cwd: options.cwd,
       env: host.env as NodeJS.ProcessEnv,
       detached: options.graceMs !== undefined,
-      stdio: ["pipe", options.capture ? "pipe" : "ignore", "pipe"],
+      stdio: [options.stdinFd ?? "pipe", options.capture ? "pipe" : "ignore", "pipe"],
     });
     const out: Buffer[] = [];
     let err = "";
@@ -627,6 +630,7 @@ export interface HostDeps {
   writeTerminal(bytes: string): void;
   /** The machine the user types from when it is not this one (SSH), for `{sshHost}`. */
   sshHost?(): Promise<string | undefined>;
+  laptopHost?(): Promise<string | undefined>;
   /** Image bytes for copy-image; set by the caller, which knows the server. */
   loadImage?(source: string, cwd?: string): Promise<Uint8Array>;
   /** Rechecked per action: a tmux pane may move between local and remote clients. */
@@ -637,6 +641,26 @@ export interface HostDeps {
   /** Where added words go when settings `spell.dictionary` is not set. */
   personalDictionary?: string;
 }
+
+// Check the byte count before publishing: an interrupted SSH stream can look like EOF to cat.
+const RECEIVE_LAPTOP_FILE = `set -eu
+umask 077
+dir="$HOME/Downloads"
+mkdir -p "$dir"
+tmp=$(mktemp "$dir/.tercet-save.XXXXXXXX")
+trap 'rm -f "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+cat > "$tmp"
+if [ "$(wc -c < "$tmp")" -ne "$2" ]; then
+  echo "Transfer incomplete" >&2
+  exit 1
+fi
+# A hard link publishes atomically. Treat a destination directory as a conflict too.
+if ! ln -T "$tmp" "$dir/$1" 2>/dev/null; then
+  echo "Cannot save to Downloads. A file with that name may already exist." >&2
+  exit 1
+fi
+printf '%s\n' "$dir/$1"`;
 
 /** Every host effect, built from settings and what is installed. Absent actions are not drawn. */
 export function hostActions(deps: HostDeps): Actions {
@@ -712,6 +736,38 @@ export function hostActions(deps: HostDeps): Actions {
     await runArgs(host, opener.args(target, await vars(launchers.opener, own)), { graceMs: grace });
   };
   const actions: Actions = { copy };
+  if (deps.localWorkspace && deps.laptopHost && host.which("ssh") &&
+      (host.env.TMUX || host.env.SSH_CONNECTION)) {
+    const laptopHost = deps.laptopHost;
+    actions.prepareLaptopSave = async ({ cwd, path }) => {
+      const laptop = await laptopHost();
+      if (!laptop || !isIP(laptop)) throw new Error("No active SSH client to save to");
+      const source = resolve(cwd, path);
+      const name = basename(source);
+      if (!name || /[\x00-\x1f\x7f]/.test(name)) throw new Error("Unsupported file name");
+      return {
+        destination: `${laptop}:~/Downloads/${name}`,
+        async save() {
+          if (await laptopHost() !== laptop) throw new Error("SSH client changed. Choose Save again.");
+          if (!(await stat(source)).isFile()) throw new Error("Choose a regular file to save");
+          const file = await openFile(source, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+          try {
+            const info = await file.stat();
+            if (!info.isFile()) throw new Error("Choose a regular file to save");
+            const command = ["sh", "-c", RECEIVE_LAPTOP_FILE, "tercet-save", name, String(info.size)]
+              .map(shellQuote).join(" ");
+            const result = await runArgs(host, [
+              "ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
+              "-o", "ConnectTimeout=5", "--", laptop, command,
+            ], { capture: true, stdinFd: file.fd, timeoutMs: 600_000 });
+            return decode(result).trimEnd();
+          } finally {
+            await file.close();
+          }
+        },
+      };
+    };
+  }
   if (settings.spell.enabled)
     actions.spell = createSpellChecker({
       personalFile: settings.spell.dictionary ?? deps.personalDictionary,

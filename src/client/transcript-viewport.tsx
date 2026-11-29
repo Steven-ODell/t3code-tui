@@ -165,7 +165,7 @@ export function TranscriptViewport({
 }: {
   effects?: Actions;
   cwd?: string;
-  openFile?: (path: string) => void;
+  openFile?: (path: string, save?: boolean) => void;
   activate?: (id: string) => void;
   items: readonly Message[];
   width: number;
@@ -243,6 +243,10 @@ export function TranscriptViewport({
   const targets = targetNames(effects);
   const perform = (action: string, value = target) => {
     if (!effects || !value) return;
+    if (action === "save to this laptop" && value.kind === "file" && effects.prepareLaptopSave) {
+      openFile?.(value.text, true);
+      return;
+    }
     if (action === "read" && value.kind === "message") { read(value.text, value.id ?? ""); return; }
     if (
       value.kind === "code" ? !value.actions?.includes(action as BlockAction) : action === "run"
@@ -840,6 +844,8 @@ export function TranscriptViewport({
                           ? offeredActions(effects).filter((a) => a !== "run")
                           : []),
                       ]),
+                ...(target.kind === "file" && effects.prepareLaptopSave && openFile
+                  ? ["save to this laptop"] : []),
                 ...(["file", "url"].includes(target.kind)
                   ? ["open", ...(effects.send ? ["send"] : [])]
                   : target.kind === "page"

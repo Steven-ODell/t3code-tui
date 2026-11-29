@@ -1,9 +1,11 @@
 import { theme } from "./theme";
 import { useEffect, useState } from "react";
 import { useKeyboard } from "@opentui/react";
-import type {
-  OrchestrationV2ThreadShell,
-  OrchestrationThreadSearchMatch,
+import {
+  EnvironmentId,
+  type OrchestrationV2ThreadShell,
+  type OrchestrationThreadSearchMatch,
+  type ThreadId,
 } from "@t3tools/contracts";
 import {
   allThreads,
@@ -14,7 +16,11 @@ import {
 } from "./thread-actions";
 import type { Client } from "./runtime";
 import { useClientAtom } from "./screen";
-import { wrapName } from "./sidebar";
+import { threadBadge, wrapName } from "./sidebar";
+import { pendingCard, requestKey } from "./requests";
+import { presentThreadShell } from "@t3tools/client-runtime/state/models";
+import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import * as DateTime from "effect/DateTime";
 import { useLayout } from "./layout-context";
 import {
   rowText,
@@ -23,6 +29,25 @@ import {
   wrapWords,
 } from "./model-picker";
 
+const oneLine = (value: string) => value.replace(/\s+/g, " ").trim().slice(0, 220);
+
+export function attentionReason(thread: OrchestrationV2ThreadShell, visited: number | undefined, now: string) {
+  if (thread.archivedAt || thread.deletedAt || thread.settledOverride === "settled" ||
+      thread.lineage.relationshipToParent === "subagent") return;
+  if (thread.snoozedUntil && effectiveSnoozed(presentThreadShell(EnvironmentId.make("tercet"), thread), { now })) return;
+  const request = thread.pendingRuntimeRequest;
+  if (request?.kind === "user_input") return { priority: 0, label: "Question" };
+  if (request && request.kind !== "dynamic_tool_call" && request.kind !== "auth_refresh") {
+    return { priority: 0, label: "Approval" };
+  }
+  const badge = threadBadge(thread, visited);
+  if (badge === "? waiting" && !request) return { priority: 0, label: "Waiting" };
+  if (badge === "× failed" || badge.startsWith("◷ limited")) {
+    return { priority: 1, label: thread.lastError ? `Failed: ${oneLine(thread.lastError)}` : badge };
+  }
+  if (badge === "● unread") return { priority: 2, label: "Ready to review" };
+}
+
 export function ThreadPalette({
   client,
   mode,
@@ -30,21 +55,24 @@ export function ThreadPalette({
   actions,
   close,
   newThread,
+  attention,
   width,
   height,
 }: {
   client: Client;
-  mode: "palette" | "search" | "menu";
+  mode: "palette" | "attention" | "search" | "menu";
   target?: OrchestrationV2ThreadShell;
   actions: ReturnType<typeof createThreadActions>;
   close: () => void;
   newThread?: () => void;
+  attention?: () => void;
   width: number;
   height: number;
 }) {
   const compact = useLayout().compact;
   useClientAtom(client, client.snapshot);
   useClientAtom(client, client.archives);
+  const visited = useClientAtom(client, client.visitedThreads);
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
   const [prompt, setPrompt] = useState<"rename" | "delete">();
@@ -78,10 +106,48 @@ export function ThreadPalette({
     };
   }, [client, mode, query]);
   const threads = allThreads(client);
+  const attentionRows = mode === "attention" ? threads
+    .flatMap((thread) => {
+      const reason = attentionReason(thread, visited.get(thread.id), new Date(client.now()).toISOString());
+      return reason ? [{ thread, ...reason }] : [];
+    })
+    .sort((a, b) => a.priority - b.priority ||
+      DateTime.toEpochMillis(b.thread.updatedAt) - DateTime.toEpochMillis(a.thread.updatedAt)) : [];
+  const [details, setDetails] = useState<Record<string, string>>({});
+  // A new request ID gets a new lookup. Loading is read-only and stops when the view closes.
+  const requests = JSON.stringify(attentionRows.flatMap(({ thread }) =>
+    thread.pendingRuntimeRequest ? [[thread.id, thread.pendingRuntimeRequest.id]] : [],
+  ));
+  useEffect(() => {
+    if (mode !== "attention") return;
+    const abort = new AbortController();
+    void (async () => {
+      for (const [id, requestId] of JSON.parse(requests) as [ThreadId, string][]) {
+        if (abort.signal.aborted) break;
+        const loaded = pendingCard(client.getThread(id).projection);
+        try {
+          const card = loaded && requestKey(loaded) === requestId
+            ? loaded
+            : pendingCard(await client.fetchThreadProjection(id, abort.signal));
+          if (!card || requestKey(card) !== requestId || abort.signal.aborted) continue;
+          const detail = card.kind === "question" ? card.item.questions[0]?.question
+            : card.kind === "approval" ? card.item.detail || card.item.reason : undefined;
+          if (detail) setDetails((previous) => ({ ...previous, [requestId]: oneLine(detail) }));
+        } catch {
+          // The row still shows the request kind if the details are unavailable.
+        }
+      }
+    })();
+    return () => abort.abort();
+  }, [client, mode, requests]);
+  const title = mode === "attention" ? "Needs you"
+    : mode === "search" ? "Cross-thread search"
+      : mode === "menu" ? "Thread actions" : "Actions and thread search";
+  const noResults = mode === "attention" && !query ? "You're caught up" : "No results";
   type Row = {
     key: string;
     label: string;
-    action?: ThreadAction | "undo";
+    action?: ThreadAction | "undo" | "attention";
     thread?: OrchestrationV2ThreadShell;
     id?: OrchestrationThreadSearchMatch["threadId"];
   };
@@ -92,6 +158,11 @@ export function ThreadPalette({
           id: match.threadId,
           label: `${threads.find((t) => t.id === match.threadId)?.title ?? match.threadId} · ${match.source}: ${match.snippet}`,
         }))
+      : mode === "attention" ? attentionRows.map(({ thread, label }) => {
+          const request = thread.pendingRuntimeRequest;
+          const detail = request && details[request.id];
+          return { key: thread.id, thread, label: `${thread.title} · ${label}${detail ? `: ${detail}` : ""}` };
+        })
       : [
           ...[...threadActions, "undo" as const].map((action) => ({
             key: action,
@@ -101,6 +172,8 @@ export function ThreadPalette({
                 ? "Undo last action"
                 : `${action === "delete" ? "Delete permanently…" : action[0]!.toUpperCase() + action.slice(1)}${action === "new" ? " thread" : ""}`,
           })),
+          ...(mode === "palette" && attention
+            ? [{ key: "attention", action: "attention" as const, label: "Needs you" }] : []),
           ...(mode === "palette"
             ? threads.map((thread) => ({
                 key: thread.id,
@@ -121,6 +194,10 @@ export function ThreadPalette({
   async function execute(row?: Row) {
     if (busy || !row) return;
     setError("");
+    if (row.action === "attention") {
+      attention?.();
+      return;
+    }
     if (row.action === "new" && newThread) {
       newThread();
       return;
@@ -190,16 +267,8 @@ export function ThreadPalette({
     // Phone sizes: the panel takes the whole screen; rows are wrapped whole and counted so the
     // filter, at least three rows and the buttons always show.
     const inner = panelWidth - 2;
-    const title = prompt
-      ? prompt === "delete"
-        ? "Permanent delete · cannot be undone"
-        : "Rename thread"
-      : mode === "search"
-        ? "Cross-thread search"
-        : mode === "menu"
-          ? "Thread actions"
-          : "Actions and thread search";
-    const titleLines = wrapWords(title, inner);
+    const titleLines = wrapWords(prompt === "delete" ? "Permanent delete · cannot be undone"
+      : prompt === "rename" ? "Rename thread" : title, inner);
     const targetLines = target ? wrapWords(target.title, inner) : [];
     const errorLines = error ? wrapWords(error, inner) : [];
     const note = prompt
@@ -209,7 +278,7 @@ export function ThreadPalette({
         : !rows.length
           ? mode === "search" && query.length < 2
             ? "Enter at least two characters"
-            : "No results"
+            : noResults
           : "";
     const noteLines = note ? wrapWords(note, inner) : [];
     const hint = busy ? "Working…" : "↑/↓ choose · Enter select · Esc close";
@@ -351,11 +420,7 @@ export function ThreadPalette({
             ? prompt === "delete"
               ? "Permanent delete · cannot be undone"
               : "Rename thread"
-            : mode === "search"
-              ? "Cross-thread search"
-              : mode === "menu"
-                ? "Thread actions"
-                : "Actions and thread search"}
+            : title}
         </text>
         {target && <text fg={theme.muted}>{target.title}</text>}
         <input
@@ -395,7 +460,7 @@ export function ThreadPalette({
                 ? "Searching…"
                 : mode === "search" && query.length < 2
                   ? "Enter at least two characters"
-                  : "No results"}
+                  : noResults}
             </text>
           )}
         </scrollbox>

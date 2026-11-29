@@ -35,6 +35,7 @@ import {
   wrapName,
   type SidebarShelf,
 } from "./sidebar";
+import { attentionReason } from "./thread-palette";
 import { projectColor } from "./project-color";
 import { baseThread as base, fixtureNow, flatFixture } from "./sidebar-fixture";
 import { createClient, waitForLive } from "./runtime";
@@ -1089,4 +1090,22 @@ test("a click on ✓ settles the thread without opening it; s settles the highli
     await act(async () => view.renderer.destroy());
     await client.dispose();
   }
+});
+
+test("Needs you shows current failures and reviews while respecting visits and settled threads", () => {
+  const now = DateTime.formatIso(at);
+  const failed = { ...base, status: "failed" as const, lastError: "Build\nfailed" };
+  expect(attentionReason(failed, undefined, now)?.label).toBe("Failed: Build failed");
+  expect(attentionReason({ ...failed, settledOverride: "settled" }, undefined, now)).toBeUndefined();
+  expect(attentionReason({ ...failed, archivedAt: at }, undefined, now)).toBeUndefined();
+  const reply = {
+    ...base,
+    status: "idle" as const,
+    latestVisibleMessage: {
+      id: messageId("reply"), role: "assistant" as const, text: "Done", updatedAt: at,
+    },
+    lastVisitedAt: null,
+  };
+  expect(attentionReason(reply, undefined, now)?.label).toBe("Ready to review");
+  expect(attentionReason(reply, DateTime.toEpochMillis(at), now)).toBeUndefined();
 });

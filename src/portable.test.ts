@@ -6,6 +6,7 @@ import {
   imageActions,
   keyHints,
   LinkCopied,
+  laptopHostLookup,
   offeredActions,
   sshHostLookup,
   targetKeys,
@@ -776,4 +777,45 @@ test("region selection routes PNG output to the caller, locally or over SSH", as
   expect((await fake.log()).join("\n")).toContain("ConnectTimeout=5 laptop sh -c");
   await fake.fail("ssh");
   await expect(actions.captureRegion!()).rejects.toThrow("ssh broke");
+});
+
+test("Save to laptop confirms the SSH client, transfers bytes, and preserves an existing download", async () => {
+  if (process.platform !== "linux") return;
+  const { dir } = await fakePath([]);
+  const ssh = `${dir}/ssh`;
+  await writeFile(ssh, '#!/bin/sh\nfor arg do command=$arg; done\nexec /bin/sh -c "$command"\n');
+  await chmod(ssh, 0o755);
+  const host = systemHost({ HOME: dir, PATH: `${dir}:/usr/bin:/bin`, SSH_CONNECTION: "192.0.2.5" });
+  let laptop = "192.0.2.5";
+  const { actions } = build(host, defaultSettings(), { localWorkspace: true, laptopHost: async () => laptop });
+  const name = "report's data.bin";
+  const bytes = Buffer.from([0, 255, 42, 13]);
+  await writeFile(`${dir}/${name}`, bytes);
+  const prepare = () => actions.prepareLaptopSave!({ cwd: dir, path: name });
+  const target = await prepare();
+  expect(target.destination).toBe(`192.0.2.5:~/Downloads/${name}`);
+  expect(await target.save()).toBe(`${dir}/Downloads/${name}`);
+  expect(await readFile(`${dir}/Downloads/${name}`)).toEqual(bytes);
+  await writeFile(`${dir}/${name}`, "replacement");
+  await expect(target.save()).rejects.toThrow("may already exist");
+  expect(await readFile(`${dir}/Downloads/${name}`)).toEqual(bytes);
+  laptop = "192.0.2.6";
+  await expect(target.save()).rejects.toThrow("SSH client changed");
+});
+
+test("Save to laptop uses the current tmux window and fails closed with multiple remote destinations", async () => {
+  const env = { TMUX: "x", TMUX_PANE: "%1", SSH_CONNECTION: "192.0.2.42" };
+  let clients = "@2\n@2 11 0\n@3 12 0\n";
+  const lookup = laptopHostLookup(env, async () => clients, async (path) => {
+    if (path === "/proc/13/environ") return "PATH=/bin";
+    const address = path === "/proc/11/environ" ? "192.0.2.5" : "192.0.2.6";
+    return `SSH_CONNECTION=${address} 5000 192.0.2.1 22\0`;
+  });
+  expect(await lookup()).toBe("192.0.2.5");
+  clients += "@2 13 0\n";
+  expect(await lookup()).toBe("192.0.2.5");
+  clients += "@2 14 0\n";
+  await expect(lookup()).rejects.toThrow("More than one SSH client");
+  clients = "@2\n@3 12 0\n";
+  expect(await lookup()).toBeUndefined();
 });
