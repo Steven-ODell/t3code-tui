@@ -70,6 +70,8 @@ export const settingsTargetKeys = (settings: Pick<Settings, "targets">) =>
   );
 
 export interface Settings {
+  /** Optional extras; each is off, and its buttons are hidden, unless turned on. */
+  extras: { needsYou: boolean; laptopSave: boolean; routeBadges: boolean };
   readback: {
     enabled: boolean;
     engine: "local" | "http";
@@ -184,6 +186,7 @@ export const defaultSettings = (): Settings => ({
   spell: { enabled: true },
   dictation: { language: "auto" },
   messageTag: { clients: {} },
+  extras: { needsYou: false, laptopSave: false, routeBadges: false },
 });
 
 /** A bad settings file. The message is one line naming the file, line and key. */
@@ -615,6 +618,7 @@ const schema = struct({
     ),
     recorder: template([]),
   }),
+  extras: struct({ needsYou: bool, laptopSave: bool, routeBadges: bool }),
   messageTag: struct({
     local: text,
     ssh: text,
@@ -670,6 +674,7 @@ export function parseSettings(
     spell: { ...base.spell, ...raw.spell },
     dictation: { ...base.dictation, ...raw.dictation },
     messageTag: { ...base.messageTag, ...raw.messageTag },
+    extras: { ...base.extras, ...raw.extras },
   };
   try {
     resolveKeymap(settings.keys, settingsTargetKeys(settings));

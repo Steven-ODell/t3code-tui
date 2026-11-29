@@ -958,7 +958,7 @@ test.each([
     expect(footerY).toBeGreaterThan(height / 2);
     // The context chip sits at the right end of the top row; a click drops the breakdown down.
     const top = frame.split("\n")[0]!;
-    expect(top).toMatch(/430k \/ 1M ▾ \[! *(?:[0-9]+)?\]/);
+    expect(top.trimEnd().endsWith("430k / 1M ▾")).toBe(true);
     await act(async () => view.mockMouse.click(top.indexOf("Context 43%") + 2, 0));
     await view.flush();
     frame = view.captureCharFrame();
@@ -1112,6 +1112,7 @@ test("Needs you shows current failures and reviews while respecting visits and s
 
 test("the top-right attention icon opens Needs you directly", async () => {
   const client = fakeClient();
+  (client.boundary as { needsYou?: boolean }).needsYou = true;
   client.now = () => Date.parse(fixtureNow);
   const snapshot = flatFixture();
   client.registry.set(client.snapshot, {

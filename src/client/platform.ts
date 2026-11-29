@@ -1,4 +1,5 @@
 import { assertGitPolicy } from "./git-workflows.ts";
+import { createModelRouteReader } from "./model-route";
 import type { GitBoundary, GitOperation, GitInput, GitOutput } from "./git-workflows.ts";
 import {
   ModelFavorites,
@@ -197,6 +198,10 @@ export function platform(
       return messageTagFor(tag, host);
     },
     sidebarWorkingShelf: async () => config.settings.defaults.sidebarWorkingShelf,
+    needsYou: config.settings.extras.needsYou,
+    ...(config.settings.extras.routeBadges
+      ? { modelRoutes: createModelRouteReader({ baseDir: config.baseDir }) }
+      : {}),
     showHints: async () => config.settings.defaults.hints,
     layoutMode: async () => layoutModeFromEnv(env, config.settings.layout),
     newThreadDefaults: {

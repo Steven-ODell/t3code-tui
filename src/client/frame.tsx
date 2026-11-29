@@ -4,6 +4,7 @@ import { BranchPanel, createBranchWorkflow, type BranchTarget } from "./git-work
 import { EditorPanel } from "./editor";
 import type { EditorSession } from "../embedded-editor";
 import { theme } from "./theme";
+import { routeParts, useModelRoutes } from "./model-route";
 import { LaunchersPanel } from "./launchers";
 import { TerminalPanel, type QueuedRun } from "./terminal";
 import { NewThreadPicker } from "./workspace";
@@ -169,10 +170,21 @@ export function AppFrame({
   const oneView = layout.narrow && compact;
   // Slim chrome hides the model and branch rows on a short screen until the strip's info tap.
   const [infoOpen, setInfoOpen] = useState(false);
+  // An open agent has its own runs and transcript, so the badge follows it.
+  const routedId = agentId ?? selected?.id;
+  const route = useModelRoutes(client.boundary.modelRoutes, routedId ? [routedId] : []).get(
+    routedId ?? "",
+  );
+  const routeText = route
+    ? routeParts(route)
+        .map((part) => (part === "REROUTED" ? `REROUTED to ${route.rerouted!.got}` : part))
+        .map((part) => ` · ${part}`)
+        .join("")
+    : "";
   const allHeaderRows = selected
     ? [
         ...wrapName(
-          `${modelLogo?.glyph} ${agentId ? "agent · " : ""}${modelSelection?.model ?? "model unknown"} · effort ${effort ?? "default"}`,
+          `${modelLogo?.glyph} ${agentId ? "agent · " : ""}${modelSelection?.model ?? "model unknown"} · effort ${effort ?? "default"}${routeText}`,
           width,
         ),
         ...wrapName(
@@ -802,7 +814,7 @@ export function AppFrame({
               <box flexGrow={1} />
               <ContextChip
                 detail={contextDetail}
-                columns={chipColumns - Bun.stringWidth(attentionLabel) - 1}
+                columns={chipColumns - (client.boundary.needsYou ? Bun.stringWidth(attentionLabel) + 1 : 0)}
                 open={overlay === "context"}
                 onToggle={() => {
                   if (!overlay || overlay === "context") dispatch("context");
@@ -810,7 +822,7 @@ export function AppFrame({
               />
             </>
           )}
-          {snapshot && (
+          {client.boundary.needsYou && snapshot && (
             <box
               marginLeft={1}
               flexShrink={0}
@@ -1183,10 +1195,14 @@ export function AppFrame({
             target={menuTarget}
             actions={actions}
             newThread={() => setOverlay("workspace")}
-            attention={() => {
-              setMenuTarget(undefined);
-              setOverlay("attention");
-            }}
+            {...(client.boundary.needsYou
+              ? {
+                  attention: () => {
+                    setMenuTarget(undefined);
+                    setOverlay("attention");
+                  },
+                }
+              : {})}
             close={() => setOverlay(null)}
             width={width}
             height={height}

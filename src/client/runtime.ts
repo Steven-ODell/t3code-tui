@@ -116,6 +116,10 @@ export interface Boundary {
   /** The `messageTag` for whoever is typing right now, looked up per send; none when it is off. */
   messageTag?: () => Promise<string | undefined>;
   sidebarWorkingShelf?: () => Promise<boolean>;
+  /** The `extras.needsYou` setting. */
+  needsYou?: boolean;
+  /** Per-thread routing badges (client/model-route.ts); absent unless `extras.routeBadges`. */
+  modelRoutes?: import("./model-route").ModelRouteReader;
   /** Whether the key hint rows start shown. */
   showHints?: () => Promise<boolean>;
   /** The layout mode: the `layout` setting, or TERCET_LAYOUT when set. */

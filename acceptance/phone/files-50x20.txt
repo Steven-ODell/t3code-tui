@@ -1,4 +1,4 @@
-[Threads] [Chat] [Files] [Info]                [!]
+[Threads] [Chat] [Files] [Info]  Context unknown ▾
 ╭─● ▤ Files──────────────────────────────────────╮
 │[b Tree][/ Find][s Search][p Preview on]        │
 │[Alt+c Close]                                   │

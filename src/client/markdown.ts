@@ -170,9 +170,15 @@ function inline(text: string): Span[] {
                   underline: true,
                   target: linkTarget(part.slice(part.indexOf("](") + 2, -1)),
                 }
-              : barePaths(part),
+              : barePathLinks ? barePaths(part) : [{ text: part }],
     );
 }
+
+/** Paths written straight into chat are links only with `extras.laptopSave`. */
+let barePathLinks = false;
+export const setBarePathLinks = (on: boolean) => {
+  barePathLinks = on;
+};
 
 function barePaths(text: string): Span[] {
   return text.split(/((?:^|(?<=\s))(?:\/|~\/|\.{1,2}\/)[^\s<>]+)/g).flatMap((part, i) => {

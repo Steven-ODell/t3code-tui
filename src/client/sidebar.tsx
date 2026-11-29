@@ -29,6 +29,7 @@ import {
 import { pendingSubagentRequestsByThread } from "../ext/thread-shell";
 import * as DateTime from "effect/DateTime";
 import { modelIcon, projectGlyph, selectionIcon, type Icon } from "./icons";
+import { ROUTE_WORDS, routeLabel, useModelRoutes, type ModelRoute } from "./model-route";
 import { projectColor } from "./project-color";
 import type { Client } from "./runtime";
 import { useClientAtom } from "./screen";
@@ -91,6 +92,8 @@ export interface SidebarEntry {
   running?: boolean;
   /** Gets a `✓` cell that settles the thread (not on settled or snoozed rows). */
   settleable?: boolean;
+  /** Routing badges; their words are already in `text`. */
+  route?: ModelRoute;
   shelf?: SidebarShelf;
   /** Key of the first thread a Show more row reveals. */
   more?: string;
@@ -571,6 +574,18 @@ export function ThreadSidebar({
     providers,
     wakeTick,
   ]);
+  const routes = useModelRoutes(
+    client.boundary.modelRoutes,
+    entries.flatMap((entry) => (entry.thread ? [entry.thread.id] : [])),
+  );
+  const badged = useMemo(
+    () =>
+      entries.map((entry) => {
+        const route = entry.thread && routes.get(entry.thread.id);
+        return route ? { ...entry, route, text: `${entry.text} ${routeLabel(route)}` } : entry;
+      }),
+    [entries, routes],
+  );
   // Before the first move the cursor rests on the open thread, or else the first thread.
   const current =
     entries.find((e) => e.key === cursor) ??
@@ -579,8 +594,8 @@ export function ThreadSidebar({
   const menuKey =
     wrapNames && onMenu ? ((keyboardEnabled ? current?.key : cursor) ?? current?.key) : undefined;
   const rows = useMemo(
-    () => sidebarRows(entries, width, { wrapNames, menuKey }),
-    [entries, width, wrapNames, menuKey],
+    () => sidebarRows(badged, width, { wrapNames, menuKey }),
+    [badged, width, wrapNames, menuKey],
   );
   const limits = useUsageLimits(client);
   const footer: LimitPart[][] = limits.flatMap((provider) => [
@@ -733,7 +748,17 @@ export function ThreadSidebar({
                   {row.lead}
                 </span>
               ) : null}
-              {row.text}
+              {row.entry.route
+                ? row.text.split(ROUTE_WORDS).map((part, at) =>
+                    at % 2 ? (
+                      <span key={at} fg={part === "REROUTED" ? theme.red : theme.yellow}>
+                        {part}
+                      </span>
+                    ) : (
+                      part
+                    ),
+                  )
+                : row.text}
               {row.projectText ? (
                 <span fg={row.entry.running ? theme.plain : row.entry.projectColor}>
                   {row.projectText}

@@ -121,18 +121,6 @@ it stays closed until the thread settles. Both commands take the connection opti
 Inside the app, Enter while a turn runs queues your message after it, Alt+Enter steers it into
 the running turn, and `Ctrl+x` drops a queued one.
 
-## Work from a laptop over SSH
-
-Click **Save to laptop** on an image, video, or attachment in chat. For a file or folder
-path in a message, hover over the path and click **save to laptop** in the chat action bar.
-Tercet shows the SSH destination before you confirm. Files land in the client's
-`~/Downloads`. Folders arrive as `.tar.gz` archives. An existing download stays intact
-if the name is already taken. The PC needs non-interactive SSH back to the Linux client
-with its host key already trusted.
-
-Click **[!]** beside Context to open **Needs you**. Its badge counts pending questions,
-approvals, failures and unread replies. Scroll the list and select a row to open the thread.
-
 ## Read responses aloud
 
 Click **[read]** below an assistant response to hear it through Kokoro. It plays on the machine you

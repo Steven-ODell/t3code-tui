@@ -95,6 +95,9 @@ Command-line flags (`--url`, `--base-dir`, `--token-file`) win over the file. Se
 | `defaults.autoFavorites`                               | list of `{ provider, model }` (`*` wildcard in `model`)         | `[]`                                       | now       |
 | `defaults.sidebarWorkingShelf`                        | boolean                                                         | `false`                                    | now       |
 | `defaults.hints`                                      | boolean                                                         | `true`                                     | now       |
+| `extras.needsYou`                                     | boolean                                                         | `false`                                    | restart   |
+| `extras.laptopSave`                                   | boolean                                                         | `false`                                    | restart   |
+| `extras.routeBadges`                                  | boolean                                                         | `false`                                    | restart   |
 | `layout`                                              | `auto`, `compact`, `full` (see Layout)                          | `auto`                                     | now       |
 | `theme.preset`, `theme.accent`, `theme.link`                        | a preset name or `auto` (see Theme); `#rrggbb`                  | `cyberdream`, its own accent               | now       |
 | `keys`                                                | command name to key                                             | built-in keys                              | now       |

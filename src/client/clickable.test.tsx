@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { setBarePathLinks } from "./markdown";
 import { act } from "react";
 import { testRender } from "@opentui/react/test-utils";
 import { setTheme, theme } from "./theme";
@@ -354,6 +355,7 @@ test("link color override applies to nested links independently of prose", () =>
 });
 
 test("folder paths written directly in chat are actionable spans", () => {
+  setBarePathLinks(true);
   const rows = measureMarkdown(
     { id: "folder", kind: "assistant", text: "Find the export in ~/Downloads/demo, or /tmp/out." },
     80,
@@ -361,5 +363,6 @@ test("folder paths written directly in chat are actionable spans", () => {
   const paths = rows.flatMap((row) => row.spans)
     .filter((span) => span.target?.kind === "file")
     .map((span) => span.target?.text);
+  setBarePathLinks(false);
   expect(paths).toEqual(["~/Downloads/demo", "/tmp/out"]);
 });

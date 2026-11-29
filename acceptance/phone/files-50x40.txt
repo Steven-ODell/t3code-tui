@@ -1,4 +1,4 @@
-[Threads] [Chat] [Files]     Context unknown ▾ [!]
+[Threads] [Chat] [Files]         Context unknown ▾
 ✻ long · effort default
 ↱ phone-layout · /fixture/a
 ╭─● ▤ Files──────────────────────────────────────╮
