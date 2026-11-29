@@ -20,6 +20,7 @@ import {
 } from "./client/page-shot";
 import {
   decideMedia,
+  fileSource,
   media,
   mediaKind,
   mpvOutput,
@@ -29,7 +30,8 @@ import {
 } from "./client/media";
 import { appendFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { terminalLifecycle } from "./terminal-lifecycle";
 import { createCliRenderer } from "@opentui/core";
 import * as Effect from "effect/Effect";
@@ -288,6 +290,38 @@ try {
     }
     const mediaTarget = (source: string, cwd?: string) =>
       resolveMediaTarget(source, cwd, attachmentsDir, (id, mime) => client!.pageUrl(id, mime));
+    const { prepareLaptopSave } = effects;
+    if (prepareLaptopSave) {
+      effects.prepareChatSave = async (source, cwd = process.cwd()) => {
+        const attachment = fileSource(source) ?? attachmentSource(source);
+        if (attachment) {
+          const { target } = await mediaTarget(source, cwd);
+          const name = attachment.name ?? `image-${attachment.id}.${attachment.mime.split("/")[1]}`;
+          if (!isRemoteSource(target)) return prepareLaptopSave({ cwd, path: target, name });
+          return prepareLaptopSave({
+            cwd, path: name, name,
+            materialize: async (path) => {
+              const response = await fetch(target, { signal: AbortSignal.timeout(120_000) });
+              if (!response.ok || !response.body) {
+                await response.body?.cancel();
+                throw new Error("Attachment unavailable");
+              }
+              await Bun.write(path, response);
+            },
+          });
+        }
+        if (isPageSource(source) || (isRemoteSource(source) && mediaKind(source) === "image")) {
+          const name = isPageSource(source) ? "screenshot.png" : basename(new URL(source).pathname) || "image.png";
+          return prepareLaptopSave({
+            cwd, path: name, name,
+            materialize: async (path) => { await Bun.write(path, await loadImage(source, cwd)); },
+          });
+        }
+        if (isRemoteSource(source)) throw new Error("Only local media and chat attachments can be saved");
+        const path = source.startsWith("file:") ? fileURLToPath(source) : source.replace(/:\d+(?::\d+)?$/, "");
+        return prepareLaptopSave({ cwd, path });
+      };
+    }
     const playable = (source: string) => ["video", "audio"].includes(mediaKind(source));
     // A missing ffmpeg leaves probeMedia out: the card shows name and size, never an error.
     // A transcript's own http(s) URL is never probed: ffmpeg would fetch it, redirects and all.

@@ -336,7 +336,7 @@ export function workMessages(rows: readonly WorkRow[], expanded: ReadonlySet<str
             (a) =>
               `![${a.name.replace(/[[\]\n]/g, " ")}](${
                 a.type === "image"
-                  ? `tercet-image:${encodeURIComponent(JSON.stringify({ id: a.id, mime: a.mimeType }))}`
+                  ? `tercet-image:${encodeURIComponent(JSON.stringify({ id: a.id, mime: a.mimeType, name: a.name }))}`
                   : fileSourceText({
                       id: a.id,
                       mime: a.mimeType,

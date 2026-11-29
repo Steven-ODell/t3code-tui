@@ -1,7 +1,7 @@
 // Tests for the portable clipboard/opener chains and the template engine. Every program here is a
 // stub script in a temp directory that is the whole PATH, so the real desktop is never touched.
 import { afterAll, expect, test } from "bun:test";
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import {
   imageActions,
   keyHints,
@@ -799,6 +799,15 @@ test("Save to laptop confirms the SSH client, transfers bytes, and preserves an 
   await writeFile(`${dir}/${name}`, "replacement");
   await expect(target.save()).rejects.toThrow("may already exist");
   expect(await readFile(`${dir}/Downloads/${name}`)).toEqual(bytes);
+  const folder = `${dir}/my export`;
+  await mkdir(folder);
+  await writeFile(`${folder}/data.bin`, bytes);
+  const archive = await actions.prepareLaptopSave!({ cwd: dir, path: folder });
+  expect(archive.destination).toEndWith("Downloads/my export.tar.gz");
+  const savedArchive = await archive.save();
+  const unpack = Bun.spawn(["tar", "-xOzf", savedArchive, "my export/data.bin"]);
+  expect(Buffer.from(await new Response(unpack.stdout).arrayBuffer())).toEqual(bytes);
+  expect(await unpack.exited).toBe(0);
   laptop = "192.0.2.6";
   await expect(target.save()).rejects.toThrow("SSH client changed");
 });

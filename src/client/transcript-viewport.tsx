@@ -165,7 +165,7 @@ export function TranscriptViewport({
 }: {
   effects?: Actions;
   cwd?: string;
-  openFile?: (path: string, save?: boolean) => void;
+  openFile?: (path: string) => void;
   activate?: (id: string) => void;
   items: readonly Message[];
   width: number;
@@ -187,6 +187,18 @@ export function TranscriptViewport({
   const [target, setTarget] = useState<Target>();
   const [hoveredImage, setHoveredImage] = useState<Target>();
   const [feedback, setFeedback] = useState("");
+  const [laptopSave, setLaptopSave] = useState<Awaited<ReturnType<NonNullable<Actions["prepareChatSave"]>>>>();
+  const preparingSave = useRef(false);
+  const confirmLaptopSave = () => {
+    if (!laptopSave || preparingSave.current) return;
+    preparingSave.current = true;
+    setLaptopSave(undefined);
+    setFeedback("Saving to laptop…");
+    void laptopSave.save().then(
+      (path) => setFeedback(`Saved to ${path}`),
+      (error) => setFeedback(error instanceof Error ? error.message : "Could not save to laptop"),
+    ).finally(() => { preparingSave.current = false; });
+  };
   // Which message is being read, and whether its speech is still being made or is playing.
   const [readState, setReadState] = useState<{ id: string; phase: "preparing" | "speaking" }>();
   const reading = !!readState;
@@ -243,8 +255,14 @@ export function TranscriptViewport({
   const targets = targetNames(effects);
   const perform = (action: string, value = target) => {
     if (!effects || !value) return;
-    if (action === "save to this laptop" && value.kind === "file" && effects.prepareLaptopSave) {
-      openFile?.(value.text, true);
+    if (action === "save to laptop" && (value.kind === "file" || value.kind === "image") && effects.prepareChatSave) {
+      if (preparingSave.current || laptopSave) return;
+      preparingSave.current = true;
+      setFeedback("Finding laptop…");
+      void effects.prepareChatSave(value.text, cwd).then(
+        (save) => { setFeedback(""); setLaptopSave(save); },
+        (error) => setFeedback(error instanceof Error ? error.message : "Could not find laptop"),
+      ).finally(() => { preparingSave.current = false; });
       return;
     }
     if (action === "read" && value.kind === "message") { read(value.text, value.id ?? ""); return; }
@@ -365,7 +383,7 @@ export function TranscriptViewport({
     row.id.slice(0, row.id.lastIndexOf(":", row.id.lastIndexOf(":") - 1));
   // With hints hidden the action row is one line: block buttons, then feedback or the vim mode.
   const hints = useContext(HintsShown);
-  const viewport = Math.max(1, height - (effects ? (hints ? 3 : 2) : 1));
+  const viewport = Math.max(1, height - (effects ? (hints ? 3 : 2) : 1) - (laptopSave ? 2 : 0));
   const start = anchorIndex(rows, anchor, viewport);
   const scroll = (delta: number) => {
     const next = Math.max(0, Math.min(Math.max(0, rows.length - viewport), start + delta));
@@ -453,6 +471,12 @@ export function TranscriptViewport({
   useKeyboard((key) => {
     if (!enabled || !keyboardEnabled || key.meta || key.defaultPrevented) return;
     if (searching) return;
+    if (laptopSave && (key.name === "escape" || key.name === "return")) {
+      key.preventDefault();
+      if (key.name === "escape") setLaptopSave(undefined);
+      else confirmLaptopSave();
+      return;
+    }
     if (menu) {
       if (key.name === "escape") setMenu(undefined);
       else if (key.name === "return" || key.name === "1") chooseCopy();
@@ -826,6 +850,19 @@ export function TranscriptViewport({
         })}
         {!rows.length && <text fg={theme.plain}>No messages yet</text>}
       </box>
+      {laptopSave && (
+        <box flexDirection="column" flexShrink={0}>
+          <text fg={theme.plain}>{laptopSave.destination}</text>
+          <box flexDirection="row">
+            <text fg={theme.accent} selectable={false} onMouseUp={(event) => {
+              if (enabled && event.button === 0) confirmLaptopSave();
+            }}>[Save] </text>
+            <text fg={theme.muted} selectable={false} onMouseUp={(event) => {
+              if (enabled && event.button === 0) setLaptopSave(undefined);
+            }}>[Cancel]</text>
+          </box>
+        </box>
+      )}
       {effects && (
         <box height={hints ? 2 : 1} flexShrink={0} flexDirection="column">
           <box height={1} flexDirection="row">
@@ -844,8 +881,8 @@ export function TranscriptViewport({
                           ? offeredActions(effects).filter((a) => a !== "run")
                           : []),
                       ]),
-                ...(target.kind === "file" && effects.prepareLaptopSave && openFile
-                  ? ["save to this laptop"] : []),
+                ...((target.kind === "file" || target.kind === "image") && effects.prepareChatSave
+                  ? ["save to laptop"] : []),
                 ...(["file", "url"].includes(target.kind)
                   ? ["open", ...(effects.send ? ["send"] : [])]
                   : target.kind === "page"

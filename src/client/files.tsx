@@ -24,7 +24,6 @@ export function FilesPanel({
   edit,
   cwd,
   path,
-  saveOnOpen,
   enabled,
   effects,
   close,
@@ -36,7 +35,6 @@ export function FilesPanel({
   edit?: (path: string) => void;
   cwd?: string;
   path?: string;
-  saveOnOpen?: boolean;
   enabled: boolean;
   effects?: Actions;
   close: () => void;
@@ -254,12 +252,6 @@ export function FilesPanel({
       setSaving(false);
     }
   };
-  const openedForSave = useRef(false);
-  useEffect(() => {
-    if (!saveOnOpen || !file || !cwd || openedForSave.current) return;
-    openedForSave.current = true;
-    void prepareSave(file);
-  }, [cwd, file, saveOnOpen]);
   const confirmSave = async () => {
     if (saveBusy.current || !saveTarget) return;
     saveBusy.current = true;

@@ -273,3 +273,44 @@ test("remote images wait for [load] and never load when media.protocol is none",
     setMedia(before, before.video);
   }
 });
+
+test("Save to laptop on a chat image downloads from the card without opening Files", async () => {
+  const saved: string[] = [];
+  const view = await testRender(
+    <TranscriptViewport
+      items={[{ id: "a", kind: "assistant", text: "![shot](/tmp/shot.png)" }]}
+      width={80}
+      height={22}
+      cwd="/fixture"
+      openFile={() => { throw new Error("Save should stay in chat"); }}
+      effects={{
+        copy() {},
+        prepareChatSave: async (source, cwd) => ({
+          destination: "laptop:~/Downloads/shot.png",
+          async save() {
+            saved.push(`${cwd}:${source}`);
+            return "/home/user/Downloads/shot.png";
+          },
+        }),
+      }}
+    />,
+    { width: 80, height: 22 },
+  );
+  const click = async (label: string) => {
+    const lines = view.captureCharFrame().split("\n");
+    const y = lines.findIndex((line) => line.includes(label));
+    expect(y).toBeGreaterThanOrEqual(0);
+    await act(async () => view.mockMouse.click(lines[y]!.indexOf(label) + 1, y));
+    await view.flush();
+  };
+  try {
+    await view.flush();
+    await click("[Save to laptop]");
+    expect(view.captureCharFrame()).toContain("laptop:~/Downloads/shot.png");
+    await click("[Save]");
+    expect(saved).toEqual(["/fixture:/tmp/shot.png"]);
+    expect(view.captureCharFrame()).toContain("Saved to /home/user/Downloads/shot.png");
+  } finally {
+    await act(async () => view.renderer.destroy());
+  }
+});

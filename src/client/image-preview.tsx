@@ -132,6 +132,13 @@ export function ImagePreview({
             </text>
           ))}
         </box>
+        {effects?.prepareChatSave && perform && (!remote || kind === "image") && (
+          <box position="absolute" bottom={-1} right={1} height={1}>
+            <text fg={theme.accent} bg={theme.canvas} selectable={false} onMouseUp={(event) => {
+              if (event.button === 0 && !event.modifiers.shift) perform("save to laptop");
+            }}>[Save to laptop]</text>
+          </box>
+        )}
         {kind === "image" ? (
           <InlineImage
             bytes={failed ? undefined : bytes}

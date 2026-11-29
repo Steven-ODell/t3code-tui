@@ -352,3 +352,14 @@ test("link color override applies to nested links independently of prose", () =>
     expect(theme.link).toBe(theme.blue);
   } finally { Object.assign(theme, before); }
 });
+
+test("folder paths written directly in chat are actionable spans", () => {
+  const rows = measureMarkdown(
+    { id: "folder", kind: "assistant", text: "Find the export in ~/Downloads/demo, or /tmp/out." },
+    80,
+  );
+  const paths = rows.flatMap((row) => row.spans)
+    .filter((span) => span.target?.kind === "file")
+    .map((span) => span.target?.text);
+  expect(paths).toEqual(["~/Downloads/demo", "/tmp/out"]);
+});

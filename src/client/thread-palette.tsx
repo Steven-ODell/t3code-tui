@@ -396,7 +396,9 @@ export function ThreadPalette({
   const capacity = Math.max(1, height - 12);
   const visible: Row[] = [];
   let used = 0;
-  for (const row of rows.slice(Math.max(0, index - 2))) {
+  const desktopStart = mode === "attention" && wheelTop !== undefined
+    ? wheelTop : Math.max(0, index - 2);
+  for (const row of rows.slice(desktopStart)) {
     const size = wrapName(row.label, panelWidth - 6).length;
     if (used + size > capacity && visible.length) break;
     visible.push(row);
@@ -410,6 +412,7 @@ export function ThreadPalette({
         top={2}
         width={panelWidth}
         height={Math.max(8, height - 6)}
+        onMouseScroll={mode === "attention" ? onWheel(desktopStart, Math.max(0, rows.length - 1)) : undefined}
         border
         borderColor={theme.accent}
         backgroundColor={theme.canvas}
@@ -442,7 +445,7 @@ export function ThreadPalette({
             setLoading(mode === "search" && text.trim().length >= 2);
           }}
         />
-        <scrollbox flexGrow={1} scrollY scrollX={false}>
+        <scrollbox flexGrow={1} scrollY={mode !== "attention"} scrollX={false}>
           {!prompt &&
             visible.map((row) => (
               <text

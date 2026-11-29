@@ -1,4 +1,4 @@
-[Threads] [Chat] [Info]          Context unknown ▾
+[Threads] [Chat] [Info]      Context unknown ▾ [!]
 ╭─● ¶ Transcript─────────────────────────────────╮
 │assistant                                       │
 │Done. Names wrap on word breaks, the project and│

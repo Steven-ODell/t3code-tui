@@ -67,7 +67,7 @@ async function fetchPublic(source: string, signal: AbortSignal, resolveHost: Hos
 
 /** An http(s) source from the transcript itself, not this server's attachment: untrusted. */
 export const isRemoteSource = (source: string) => /^https?:\/\//i.test(source);
-export function attachmentSource(source: string): { id: string; mime: string } | null {
+export function attachmentSource(source: string): { id: string; mime: string; name?: string } | null {
   if (!source.startsWith("tercet-image:")) return null;
   const value: unknown = JSON.parse(decodeURIComponent(source.slice("tercet-image:".length)));
   if (
@@ -80,7 +80,11 @@ export function attachmentSource(source: string): { id: string; mime: string } |
     !value.mime.startsWith("image/")
   )
     throw new Error("Invalid image attachment");
-  return { id: value.id, mime: value.mime };
+  return {
+    id: value.id,
+    mime: value.mime,
+    ...("name" in value && typeof value.name === "string" ? { name: value.name } : {}),
+  };
 }
 /** Bytes travel through the terminal, so over SSH the local machine is never asked to open a remote path. */
 export async function loadPreviewImage(

@@ -16,7 +16,7 @@ import { ModelPicker } from "./model-picker";
 
 /** How often tercet asks the server to re-read model catalogs while it is open. */
 const MODEL_WATCH_MS = 5 * 60 * 1000;
-import { ThreadPalette } from "./thread-palette";
+import { attentionReason, ThreadPalette } from "./thread-palette";
 import { createDictation } from "./dictation";
 import { hasDictation } from "../actions";
 import { failureText } from "../actions";
@@ -89,6 +89,12 @@ export function AppFrame({
   const count = useClientAtom(client, client.threadCount);
   const selectedId = useClientAtom(client, client.selectedThreadId);
   const snapshot = useClientAtom(client, client.snapshot);
+  const visitedThreads = useClientAtom(client, client.visitedThreads);
+  const attentionCount = useMemo(() => {
+    const now = new Date(client.now()).toISOString();
+    return snapshot?.threads.filter((thread) => attentionReason(thread, visitedThreads.get(thread.id), now)).length ?? 0;
+  }, [client, snapshot, visitedThreads]);
+  const attentionLabel = attentionCount ? `[! ${attentionCount}]` : "[!]";
   useClientAtom(client, client.transcripts);
   // The agent view is a temporary stack above the selected thread: Esc pops it, selection never changes.
   const [agentStack, setAgentStack] = useState<ThreadId[]>([]);
@@ -235,7 +241,6 @@ export function AppFrame({
   const [filePath, setFilePath] = useState<{
     threadId: typeof selectedId;
     path: string;
-    save?: boolean;
     serial: number;
   }>();
   const [diffTarget, setDiffTarget] = useState<DiffTarget>();
@@ -797,13 +802,28 @@ export function AppFrame({
               <box flexGrow={1} />
               <ContextChip
                 detail={contextDetail}
-                columns={chipColumns}
+                columns={chipColumns - Bun.stringWidth(attentionLabel) - 1}
                 open={overlay === "context"}
                 onToggle={() => {
                   if (!overlay || overlay === "context") dispatch("context");
                 }}
               />
             </>
+          )}
+          {snapshot && (
+            <box
+              marginLeft={1}
+              flexShrink={0}
+              onMouseUp={(event) => {
+                if (event.button !== 0) return;
+                setMenuTarget(undefined);
+                setOverlay(overlay === "attention" ? null : "attention");
+              }}
+            >
+              <text fg={attentionCount || overlay === "attention" ? theme.accent : theme.muted} selectable={false}>
+                {attentionLabel}
+              </text>
+            </box>
           )}
         </box>
         {noticeRows.length > 0 && (
@@ -899,11 +919,10 @@ export function AppFrame({
                     openFile={
                       agentId
                         ? undefined
-                        : (path, save) => {
+                        : (path) => {
                             setFilePath((previous) => ({
                               threadId: selectedId,
                               path,
-                              save,
                               serial: (previous?.serial ?? 0) + 1,
                             }));
                             setRight("files");
@@ -1059,7 +1078,6 @@ export function AppFrame({
                       snapshot?.projects.find((p) => p.id === selected?.projectId)?.workspaceRoot
                     }
                     path={filePath?.threadId === selectedId ? filePath.path : undefined}
-                    saveOnOpen={filePath?.threadId === selectedId && filePath.save}
                     enabled={!overlay && focus === "right"}
                     effects={effects}
                     height={height - 5 - chromeRows}

@@ -81422,7 +81422,7 @@ function createSpellChecker(options = {}) {
 }
 
 // src/portable.ts
-import { basename, isAbsolute as isAbsolute2, win32 as win322, resolve as resolve2 } from "path";
+import { basename, dirname as dirname3, isAbsolute as isAbsolute2, join as join3, win32 as win322, resolve as resolve2 } from "path";
 import { isIP } from "net";
 
 // src/windows.ts
@@ -81452,7 +81452,8 @@ function windowsTerminal(cwd, argv) {
 // src/portable.ts
 import { spawn as spawn3 } from "child_process";
 import { constants } from "fs";
-import { open as openFile, readFile as readFile2, stat } from "fs/promises";
+import { mkdtemp as mkdtemp2, open as openFile, readFile as readFile2, rmdir, stat, unlink } from "fs/promises";
+import { homedir as homedir2, tmpdir as tmpdir2 } from "os";
 
 // src/dictation.ts
 import { spawn as spawn2 } from "child_process";
@@ -83995,43 +83996,75 @@ function hostActions(deps) {
   const actions = { copy };
   if (deps.localWorkspace && deps.laptopHost && host.which("ssh") && (host.env.TMUX || host.env.SSH_CONNECTION)) {
     const laptopHost = deps.laptopHost;
-    actions.prepareLaptopSave = async ({ cwd, path }) => {
+    actions.prepareLaptopSave = async ({ cwd, path, name: givenName, materialize }) => {
       const laptop = await laptopHost();
       if (!laptop || !isIP(laptop))
         throw new Error("No active SSH client to save to");
-      const source = resolve2(cwd, path);
-      const name = basename(source);
-      if (!name || /[\x00-\x1f\x7f]/.test(name))
+      const source = path.startsWith("~/") ? resolve2(host.env.HOME ?? homedir2(), path.slice(2)) : resolve2(cwd, path);
+      const info = materialize ? undefined : await stat(source);
+      const directory = info?.isDirectory();
+      if (info && !directory && !info.isFile())
+        throw new Error("Choose a regular file or folder");
+      if (directory && !host.which("tar"))
+        throw new Error("Install tar to save folders");
+      const base = basename(givenName ?? source);
+      if (!base || base === "." || base === ".." || /[\x00-\x1f\x7f]/.test(base)) {
         throw new Error("Unsupported file name");
+      }
+      const name = directory ? `${base}.tar.gz` : base;
       return {
         destination: `${laptop}:~/Downloads/${name}`,
         async save() {
           if (await laptopHost() !== laptop)
             throw new Error("SSH client changed. Choose Save again.");
-          if (!(await stat(source)).isFile())
-            throw new Error("Choose a regular file to save");
-          const file = await openFile(source, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+          const temp = directory || materialize ? await mkdtemp2(join3(tmpdir2(), "tercet-save-")) : undefined;
+          const transferPath = temp ? join3(temp, "transfer") : source;
           try {
-            const info = await file.stat();
-            if (!info.isFile())
-              throw new Error("Choose a regular file to save");
-            const command3 = ["sh", "-c", RECEIVE_LAPTOP_FILE, "tercet-save", name, String(info.size)].map(shellQuote).join(" ");
-            const result = await runArgs(host, [
-              "ssh",
-              "-T",
-              "-o",
-              "BatchMode=yes",
-              "-o",
-              "StrictHostKeyChecking=yes",
-              "-o",
-              "ConnectTimeout=5",
-              "--",
-              laptop,
-              command3
-            ], { capture: true, stdinFd: file.fd, timeoutMs: 600000 });
-            return decode(result).trimEnd();
+            if (materialize)
+              await materialize(transferPath);
+            if (directory) {
+              if (!(await stat(source)).isDirectory())
+                throw new Error("Folder changed. Choose Save again.");
+              await runArgs(host, [
+                "tar",
+                "-czf",
+                transferPath,
+                "-C",
+                dirname3(source),
+                "--",
+                basename(source)
+              ], { timeoutMs: 600000 });
+            }
+            if (temp && await laptopHost() !== laptop)
+              throw new Error("SSH client changed. Choose Save again.");
+            const file = await openFile(transferPath, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+            try {
+              const info2 = await file.stat();
+              if (!info2.isFile())
+                throw new Error("Choose a regular file to save");
+              const command3 = ["sh", "-c", RECEIVE_LAPTOP_FILE, "tercet-save", name, String(info2.size)].map(shellQuote).join(" ");
+              const result = await runArgs(host, [
+                "ssh",
+                "-T",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "StrictHostKeyChecking=yes",
+                "-o",
+                "ConnectTimeout=5",
+                "--",
+                laptop,
+                command3
+              ], { capture: true, stdinFd: file.fd, timeoutMs: 600000 });
+              return decode(result).trimEnd();
+            } finally {
+              await file.close();
+            }
           } finally {
-            await file.close();
+            if (temp) {
+              await unlink(transferPath).catch(() => {});
+              await rmdir(temp);
+            }
           }
         }
       };
@@ -84643,7 +84676,11 @@ function attachmentSource(source) {
   const value = JSON.parse(decodeURIComponent(source.slice("tercet-image:".length)));
   if (!value || typeof value !== "object" || !("id" in value) || !("mime" in value) || typeof value.id !== "string" || typeof value.mime !== "string" || !value.mime.startsWith("image/"))
     throw new Error("Invalid image attachment");
-  return { id: value.id, mime: value.mime };
+  return {
+    id: value.id,
+    mime: value.mime,
+    ..."name" in value && typeof value.name === "string" ? { name: value.name } : {}
+  };
 }
 async function loadPreviewImage(source, cwd, attachmentUrl, resolveHost = systemLookup) {
   const attachment = attachmentSource(source);
@@ -84693,8 +84730,8 @@ async function loadPreviewImage(source, cwd, attachmentUrl, resolveHost = system
 }
 
 // src/client/image-open.ts
-import { mkdir as mkdir2, mkdtemp as mkdtemp2, readdir, stat as stat2, writeFile as writeFile2 } from "fs/promises";
-import { join as join3, resolve as resolve5 } from "path";
+import { mkdir as mkdir2, mkdtemp as mkdtemp3, readdir, stat as stat2, writeFile as writeFile2 } from "fs/promises";
+import { join as join4, resolve as resolve5 } from "path";
 import { fileURLToPath as fileURLToPath2 } from "url";
 async function resolveMediaTarget(source, cwd, attachmentsDir, url) {
   const file = fileSource(source);
@@ -84706,7 +84743,7 @@ async function resolveMediaTarget(source, cwd, attachmentsDir, url) {
     const files = attachmentsDir ? await readdir(attachmentsDir).catch(() => []) : [];
     const name = files.find((name2) => name2.startsWith(`${attachment.id}.`));
     if (name && attachmentsDir)
-      return { target: join3(attachmentsDir, name), size };
+      return { target: join4(attachmentsDir, name), size };
     return { target: await url(attachment.id, attachment.mime), size };
   }
   if (/^https?:\/\//i.test(source))
@@ -84727,7 +84764,7 @@ function imageOpenAction(load, attachmentsDir, openPath, tmp = "/tmp/tercet-imag
       const files = await readdir(attachmentsDir).catch(() => []);
       const name = files.find((name2) => name2.startsWith(`${attachment.id}.`));
       if (name)
-        path = join3(attachmentsDir, name);
+        path = join4(attachmentsDir, name);
     } else if (!attachment && !/^https?:/i.test(source)) {
       if (!/^[a-z]:[\\/]/i.test(source) && !source.startsWith("file:") && /^[a-z][a-z0-9+.-]*:/i.test(source))
         throw Error("Unsupported image source");
@@ -84738,7 +84775,7 @@ function imageOpenAction(load, attachmentsDir, openPath, tmp = "/tmp/tercet-imag
     if (!path) {
       const bytes = await load(source, cwd);
       await mkdir2(tmp, { recursive: true, mode: 448 });
-      path = join3(await mkdtemp2(join3(tmp, "image-")), "image.png");
+      path = join4(await mkdtemp3(join4(tmp, "image-")), "image.png");
       await writeFile2(path, bytes, { mode: 384 });
     }
     await openPath(path);
@@ -84747,8 +84784,8 @@ function imageOpenAction(load, attachmentsDir, openPath, tmp = "/tmp/tercet-imag
 }
 
 // src/client/page-shot.ts
-import { mkdir as mkdir3, mkdtemp as mkdtemp3, readFile as readFile3, rm as rm2 } from "fs/promises";
-import { join as join4 } from "path";
+import { mkdir as mkdir3, mkdtemp as mkdtemp4, readFile as readFile3, rm as rm2 } from "fs/promises";
+import { join as join5 } from "path";
 var PAGE_SCHEME = "tercet-page:";
 var on = { value: false };
 var setPageShots = (value) => void (on.value = value);
@@ -84776,10 +84813,10 @@ function chromiumArgs(url, out, profile) {
 }
 async function shootPage(url, run, tmp = "/tmp/tercet-pages", read = readFile3) {
   await mkdir3(tmp, { recursive: true, mode: 448 });
-  const dir = await mkdtemp3(join4(tmp, "shot-"));
+  const dir = await mkdtemp4(join5(tmp, "shot-"));
   try {
-    const out = join4(dir, "page.png");
-    const code = await run(chromiumArgs(url, out, join4(dir, "profile")), 20000);
+    const out = join5(dir, "page.png");
+    const code = await run(chromiumArgs(url, out, join5(dir, "profile")), 20000);
     if (code !== 0)
       throw new Error("Page render failed");
     return await read(out);
@@ -84802,8 +84839,9 @@ function cachedShots(shoot) {
 
 // src/main.tsx
 import { appendFile as appendFile2 } from "fs/promises";
-import { homedir as homedir7 } from "os";
-import { join as join10 } from "path";
+import { homedir as homedir8 } from "os";
+import { basename as basename3, join as join11 } from "path";
+import { fileURLToPath as fileURLToPath3 } from "url";
 
 // src/terminal-lifecycle.ts
 var TERMINAL_RESET = "\x1B[?1000l\x1B[?1002l\x1B[?1003l\x1B[?1006l\x1B[?2004l\x1B[<u\x1B[?25h\x1B[?1049l";
@@ -89255,7 +89293,7 @@ var makeCachedUnsafe = (self2, ttlMillis) => {
   let expiresAt = 0;
   let exit2;
   let current2;
-  const join5 = (fiber, run) => {
+  const join6 = (fiber, run) => {
     run.awaiters++;
     onExitUnsafe(fiber, () => {
       if (--run.awaiters > 0 || run.done)
@@ -89268,7 +89306,7 @@ var makeCachedUnsafe = (self2, ttlMillis) => {
   };
   return [withFiber((fiber) => {
     if (current2 !== undefined) {
-      return fiber === current2.fiber ? fiberJoin(current2.fiber) : join5(fiber, current2);
+      return fiber === current2.fiber ? fiberJoin(current2.fiber) : join6(fiber, current2);
     }
     if (exit2 !== undefined && (expiresAt === Infinity || fiber.getRef(ClockRef).currentTimeMillisUnsafe() < expiresAt)) {
       return exit2;
@@ -89281,7 +89319,7 @@ var makeCachedUnsafe = (self2, ttlMillis) => {
       done: false
     };
     current2 = run;
-    const joined = join5(fiber, run);
+    const joined = join6(fiber, run);
     run.fiber.evaluate(onExitPrimitive(self2, (exit_) => {
       run.done = true;
       if (current2 !== run)
@@ -92250,8 +92288,8 @@ function Hello({ actions }) {
 }
 
 // src/client/config.ts
-import { homedir as homedir2 } from "os";
-import { join as join5, resolve as resolve6 } from "path";
+import { homedir as homedir3 } from "os";
+import { join as join6, resolve as resolve6 } from "path";
 class ConfigError extends Error {
 }
 var isLoopback = (hostname) => hostname === "localhost" || hostname === "[::1]" || /^127(\.\d{1,3}){3}$/.test(hostname);
@@ -92274,7 +92312,7 @@ Options:
   --hello             A server-free demo screen for checking the terminal
   --version           Print tercet's version and the supported T3 versions
   -h, --help          Print this help`;
-async function connectionConfig(args2, read, home = homedir2(), env = process.env, loaded) {
+async function connectionConfig(args2, read, home = homedir3(), env = process.env, loaded) {
   const flags = new Map;
   let dumpStatus = false;
   let hello = false;
@@ -92299,11 +92337,11 @@ async function connectionConfig(args2, read, home = homedir2(), env = process.en
       throw new ConfigError(`unknown option ${flag}; see tercet --help`);
   }
   const { settings, dir, path, found } = loaded ?? await loadSettings(settingsDir(env, home), read, home);
-  const baseDir = resolve6(flags.get("--base-dir") ?? settings.server.baseDir ?? join5(home, ".t3"));
+  const baseDir = resolve6(flags.get("--base-dir") ?? settings.server.baseDir ?? join6(home, ".t3"));
   let origin2 = settings.server.url ?? "http://127.0.0.1:3773";
   let source = flags.has("--url") ? "--url" : settings.server.url ? "server.url" : "default";
   if (!flags.has("--url") && !settings.server.url) {
-    const runtimePath = join5(baseDir, "userdata/server-runtime.json");
+    const runtimePath = join6(baseDir, "userdata/server-runtime.json");
     const persisted = await read(runtimePath);
     if (persisted) {
       let state;
@@ -92336,7 +92374,7 @@ async function connectionConfig(args2, read, home = homedir2(), env = process.en
   return {
     url: url.origin,
     baseDir,
-    tokenFile: resolve6(flags.get("--token-file") ?? settings.server.tokenFile ?? join5(dir, "token")),
+    tokenFile: resolve6(flags.get("--token-file") ?? settings.server.tokenFile ?? join6(dir, "token")),
     managedToken: !readOnly && !explicitToken,
     autostart: !readOnly && url.origin === "http://127.0.0.1:3773",
     dumpStatus,
@@ -92352,7 +92390,7 @@ async function connectionConfig(args2, read, home = homedir2(), env = process.en
 
 // src/doctor.ts
 import { access } from "fs/promises";
-import { homedir as homedir4, release } from "os";
+import { homedir as homedir5, release } from "os";
 
 // src/client/read-only.ts
 var READ_ONLY_POLICY = {
@@ -92383,6 +92421,7 @@ var READ_ONLY_POLICY = {
   openUrl: "block",
   openPath: "block",
   prepareLaptopSave: "drop",
+  prepareChatSave: "drop",
   play: "block",
   playHere: "block",
   probeMedia: "allow",
@@ -110167,7 +110206,7 @@ class AcpRegistryOperationError extends TaggedError3()("AcpRegistryOperationErro
 }
 // node_modules/effect/dist/Fiber.js
 var await_ = fiberAwait;
-var join6 = fiberJoin;
+var join7 = fiberJoin;
 var joinAll = fiberJoinAll;
 var interrupt5 = fiberInterrupt;
 var getCurrent = getCurrentFiber;
@@ -112011,7 +112050,7 @@ var mapEffectConcurrent = (self2, f, options) => fromTransformBracket(fnUntraced
       const fiber2 = runFork3(suspend2(() => f(value3, index3)));
       trackFiber(fiber2);
       fiber2.addObserver(onExit3);
-      return offer(effects, join6(fiber2));
+      return offer(effects, join7(fiber2));
     }), forever3({
       disableYield: true
     }), catchCause2((cause) => offer(effects, failCause2(cause)).pipe(andThen2(failCause5(effects, cause)))), forkIn2(forkedScope));
@@ -112173,10 +112212,10 @@ var mergeAll3 = /* @__PURE__ */ dual(2, (channels, {
           yield* semaphore.take(1);
         } else {
           pullFiber = yield* forkChild2(pull);
-          yield* raceFirst2(semaphore.take(1), andThen2(join6(pullFiber), never2));
+          yield* raceFirst2(semaphore.take(1), andThen2(join7(pullFiber), never2));
         }
       }
-      const channel2 = pullFiber === undefined ? yield* pull : yield* join6(pullFiber);
+      const channel2 = pullFiber === undefined ? yield* pull : yield* join7(pullFiber);
       const childScope = forkUnsafe2(forkedScope);
       const childPull = yield* toTransform(channel2)(upstream, childScope);
       while (fibers.size >= concurrencyN) {
@@ -132989,12 +133028,12 @@ function clientRpcRequiredScopes(method, input) {
 }
 // src/client/platform.ts
 import { chmod, mkdir as mkdir5, readFile as readFile5, rename as rename2, writeFile as writeFile4 } from "fs/promises";
-import { dirname as dirname4 } from "path";
+import { dirname as dirname5 } from "path";
 
 // src/client/favorites-file.ts
 import { randomUUID } from "crypto";
 import { mkdir as mkdir4, readFile as readFile4, rename, rm as rm3, writeFile as writeFile3 } from "fs/promises";
-import { basename as basename2, dirname as dirname3, join as join7 } from "path";
+import { basename as basename2, dirname as dirname4, join as join8 } from "path";
 var isObject4 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 function readSettings(text4) {
   let root;
@@ -133175,9 +133214,9 @@ async function writeFavorite(path, entry, on2) {
   });
   const next = patchFavorites(text4, entry, on2);
   if (next !== text4) {
-    const dir = dirname3(path);
+    const dir = dirname4(path);
     await mkdir4(dir, { recursive: true });
-    const tmp = join7(dir, `.${basename2(path)}.${randomUUID()}.tmp`);
+    const tmp = join8(dir, `.${basename2(path)}.${randomUUID()}.tmp`);
     try {
       await writeFile3(tmp, next, "utf8");
       await rename(tmp, path);
@@ -133191,33 +133230,33 @@ async function writeFavorite(path, entry, on2) {
 
 // src/client/t3-command.ts
 import { existsSync } from "fs";
-import { homedir as homedir3 } from "os";
+import { homedir as homedir4 } from "os";
 import { posix, win32 as win323 } from "path";
 function t3Folders(host) {
   const { env, home } = host;
-  const join8 = host.platform === "win32" ? win323.join : posix.join;
+  const join9 = host.platform === "win32" ? win323.join : posix.join;
   if (host.platform === "win32") {
     return [
-      env.APPDATA && join8(env.APPDATA, "npm"),
-      env.LOCALAPPDATA && join8(env.LOCALAPPDATA, "pnpm"),
-      env.LOCALAPPDATA && join8(env.LOCALAPPDATA, "Programs", "t3"),
-      join8(home, ".bun", "bin")
+      env.APPDATA && join9(env.APPDATA, "npm"),
+      env.LOCALAPPDATA && join9(env.LOCALAPPDATA, "pnpm"),
+      env.LOCALAPPDATA && join9(env.LOCALAPPDATA, "Programs", "t3"),
+      join9(home, ".bun", "bin")
     ].filter((folder2) => !!folder2);
   }
   return [
-    join8(home, ".local", "bin"),
-    join8(home, ".bun", "bin"),
-    join8(home, ".npm-global", "bin"),
-    join8(home, ".local", "share", "mise", "shims"),
-    join8(home, ".local", "share", "pnpm"),
+    join9(home, ".local", "bin"),
+    join9(home, ".bun", "bin"),
+    join9(home, ".npm-global", "bin"),
+    join9(home, ".local", "share", "mise", "shims"),
+    join9(home, ".local", "share", "pnpm"),
     "/opt/homebrew/bin",
     "/usr/local/bin"
   ];
 }
 function t3Candidates(host) {
-  const join8 = host.platform === "win32" ? win323.join : posix.join;
+  const join9 = host.platform === "win32" ? win323.join : posix.join;
   const names = host.platform === "win32" ? ["t3.cmd", "t3.exe"] : ["t3"];
-  return t3Folders(host).flatMap((folder2) => names.map((name) => join8(folder2, name)));
+  return t3Folders(host).flatMap((folder2) => names.map((name) => join9(folder2, name)));
 }
 function findT3(setting, host) {
   if (setting) {
@@ -133243,7 +133282,7 @@ function systemT3Host() {
   return {
     platform: process.platform,
     env,
-    home: homedir3(),
+    home: homedir4(),
     which: (program) => Bun.which(program, { PATH: env.PATH ?? "" }),
     exists: existsSync
   };
@@ -136919,7 +136958,7 @@ var make45 = gen2(function* () {
           pendingTokens.delete(input.expectedEnvironmentId);
         }
       }))), forkIn2(serviceScope));
-      const token2 = join6(fiber2);
+      const token2 = join7(fiber2);
       pendingTokens.set(input.expectedEnvironmentId, { id: id2, identity: identity3, thumbprint, token: token2 });
       return { token: token2, fromCache: false };
     }));
@@ -137578,7 +137617,7 @@ function joinSocketFrameParts(socket) {
   return make33({
     reader: map7(socket.reader, (reader) => {
       let pending = "";
-      const join8 = (frame) => {
+      const join9 = (frame) => {
         if (typeof frame !== "string")
           return frame;
         if (frame.startsWith(PART_PREFIX)) {
@@ -137593,7 +137632,7 @@ function joinSocketFrameParts(socket) {
       };
       return {
         upgrade: reader.upgrade,
-        pull: map7(reader.pull, map4(join8))
+        pull: map7(reader.pull, map4(join9))
       };
     }),
     writer: socket.writer
@@ -139494,7 +139533,7 @@ var connectOverRoutes = fn2("ConnectionDriver.connectOverRoutes")(function* (ent
   });
   const silent = [];
   for (const [index3, route] of routes.entries()) {
-    const check2 = checks.length === 0 ? "unchecked" : yield* raceFirst2(join6(checks[index3]), join6(headStart).pipe(as2("silent")));
+    const check2 = checks.length === 0 ? "unchecked" : yield* raceFirst2(join7(checks[index3]), join7(headStart).pipe(as2("silent")));
     if (check2 === "silent") {
       silent.push({ route, index: index3 });
       continue;
@@ -139505,7 +139544,7 @@ var connectOverRoutes = fn2("ConnectionDriver.connectOverRoutes")(function* (ent
     if (result3.failure.reason === "unsupported")
       return yield* result3.failure;
   }
-  const late = yield* forEach2(silent, ({ index: index3 }) => join6(checks[index3]), {
+  const late = yield* forEach2(silent, ({ index: index3 }) => join7(checks[index3]), {
     concurrency: "unbounded"
   });
   const retry5 = [
@@ -140131,7 +140170,7 @@ var make51 = fn2("EnvironmentSupervisor.make")(function* (entry, options2) {
           await_(probe).pipe(map7((exit3) => ({ _tag: "ProbeCompleted", exit: exit3 }))),
           takeSignal.pipe(map7((signal2) => ({ _tag: "Signal", signal: signal2 }))),
           sleep2(nanos(remaining > 0n ? remaining : 0n)).pipe(as2({ _tag: "TimedOut" })),
-          (silentSocket ? join6(silentSocket) : never2).pipe(map7((check2) => check2 === "silent" ? { _tag: "SocketSilent" } : { _tag: "SocketAlive" }))
+          (silentSocket ? join7(silentSocket) : never2).pipe(map7((check2) => check2 === "silent" ? { _tag: "SocketSilent" } : { _tag: "SocketAlive" }))
         ]);
         if (probeEvent._tag === "SocketAlive") {
           silentSocket = undefined;
@@ -145152,7 +145191,7 @@ function platform(config, sshHost, env = process.env) {
         }
       },
       async write(keys3) {
-        await mkdir5(dirname4(dismissalPath), { recursive: true, mode: 448 });
+        await mkdir5(dirname5(dismissalPath), { recursive: true, mode: 448 });
         const temporary = `${dismissalPath}.${process.pid}.tmp`;
         await writeFile4(temporary, JSON.stringify(keys3.slice(-50)), { mode: 384 });
         await rename2(temporary, dismissalPath);
@@ -145178,7 +145217,7 @@ function platform(config, sshHost, env = process.env) {
         return Object.fromEntries(Object.entries(parsed).filter((entry) => typeof entry[1] === "string"));
       },
       async write(drafts) {
-        await mkdir5(dirname4(draftPath), { recursive: true, mode: 448 });
+        await mkdir5(dirname5(draftPath), { recursive: true, mode: 448 });
         const temporary = `${draftPath}.${process.pid}.tmp`;
         await writeFile4(temporary, JSON.stringify(drafts), { mode: 384 });
         await rename2(temporary, draftPath);
@@ -145236,7 +145275,7 @@ function platform(config, sshHost, env = process.env) {
       if (exit3 !== 0 || !token.trim())
         throw new Error(`Token issuance failed (${t3.path}); check that t3 runs and --base-dir`);
       const credential = issuedToken(token);
-      await mkdir5(dirname4(config.tokenFile), { recursive: true, mode: 448 });
+      await mkdir5(dirname5(config.tokenFile), { recursive: true, mode: 448 });
       const temporary = `${config.tokenFile}.${process.pid}.tmp`;
       await writeFile4(temporary, credential, { mode: 384 });
       await chmod(temporary, 384);
@@ -145783,7 +145822,7 @@ function formatReport(report) {
 function systemProbes() {
   return {
     env: process.env,
-    home: homedir4(),
+    home: homedir5(),
     platform: process.platform,
     release: release(),
     arch: process.arch,
@@ -154761,7 +154800,22 @@ function inline(text5) {
     color: theme.link ?? theme.blue,
     underline: true,
     target: linkTarget(part.slice(part.indexOf("](") + 2, -1))
-  } : { text: part });
+  } : barePaths(part));
+}
+function barePaths(text5) {
+  return text5.split(/((?:^|(?<=\s))(?:\/|~\/|\.{1,2}\/)[^\s<>]+)/g).flatMap((part, i) => {
+    if (!part)
+      return [];
+    if (i % 2 === 0)
+      return [{ text: part }];
+    const path = part.replace(/[.,;!?)\]]+$/, "");
+    if (!path || path === "/" || path.startsWith("//"))
+      return [{ text: part }];
+    return [
+      { text: path, color: theme.link ?? theme.blue, underline: true, target: { kind: "file", text: path } },
+      ...path.length < part.length ? [{ text: part.slice(path.length) }] : []
+    ];
+  });
 }
 function bareUrl(part) {
   if (!/^https?:\/\//.test(part))
@@ -155212,6 +155266,22 @@ function ImagePreview({
             }, action))
           ]
         }),
+        effects?.prepareChatSave && perform && (!remote2 || kind === "image") && /* @__PURE__ */ import_jsx_runtime.jsx("box", {
+          position: "absolute",
+          bottom: -1,
+          right: 1,
+          height: 1,
+          children: /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.accent,
+            bg: theme.canvas,
+            selectable: false,
+            onMouseUp: (event) => {
+              if (event.button === 0 && !event.modifiers.shift)
+                perform("save to laptop");
+            },
+            children: "[Save to laptop]"
+          })
+        }),
         kind === "image" ? /* @__PURE__ */ import_jsx_runtime.jsx(InlineImage, {
           bytes: failed ? undefined : bytes2,
           width: inner.width,
@@ -155320,7 +155390,6 @@ function FilesPanel({
   edit,
   cwd,
   path,
-  saveOnOpen,
   enabled,
   effects,
   close: close2,
@@ -155520,13 +155589,6 @@ function FilesPanel({
       setSaving(false);
     }
   };
-  const openedForSave = import_react48.useRef(false);
-  import_react48.useEffect(() => {
-    if (!saveOnOpen || !file2 || !cwd || openedForSave.current)
-      return;
-    openedForSave.current = true;
-    prepareSave(file2);
-  }, [cwd, file2, saveOnOpen]);
   const confirmSave = async () => {
     if (saveBusy.current || !saveTarget)
       return;
@@ -156215,7 +156277,8 @@ function ThreadPalette({
   const capacity = Math.max(1, height - 12);
   const visible = [];
   let used = 0;
-  for (const row of rows.slice(Math.max(0, index3 - 2))) {
+  const desktopStart = mode2 === "attention" && wheelTop !== undefined ? wheelTop : Math.max(0, index3 - 2);
+  for (const row of rows.slice(desktopStart)) {
     const size6 = wrapName(row.label, panelWidth - 6).length;
     if (used + size6 > capacity && visible.length)
       break;
@@ -156234,6 +156297,7 @@ function ThreadPalette({
       top: 2,
       width: panelWidth,
       height: Math.max(8, height - 6),
+      onMouseScroll: mode2 === "attention" ? onWheel(desktopStart, Math.max(0, rows.length - 1)) : undefined,
       border: true,
       borderColor: theme.accent,
       backgroundColor: theme.canvas,
@@ -156262,7 +156326,7 @@ function ThreadPalette({
         }),
         /* @__PURE__ */ import_jsx_runtime.jsxs("scrollbox", {
           flexGrow: 1,
-          scrollY: true,
+          scrollY: mode2 !== "attention",
           scrollX: false,
           children: [
             !prompt && visible.map((row) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
@@ -161485,7 +161549,7 @@ function workMessages(rows, expanded) {
         kind: item.type === "user_message" ? "user" : "assistant",
         text: [
           item.text,
-          ...(item.attachments ?? []).map((a) => `![${a.name.replace(/[[\]\n]/g, " ")}](${a.type === "image" ? `tercet-image:${encodeURIComponent(JSON.stringify({ id: a.id, mime: a.mimeType }))}` : fileSourceText({
+          ...(item.attachments ?? []).map((a) => `![${a.name.replace(/[[\]\n]/g, " ")}](${a.type === "image" ? `tercet-image:${encodeURIComponent(JSON.stringify({ id: a.id, mime: a.mimeType, name: a.name }))}` : fileSourceText({
             id: a.id,
             mime: a.mimeType,
             name: a.name,
@@ -161945,6 +162009,18 @@ function TranscriptViewport({
   const [target2, setTarget] = import_react57.useState();
   const [hoveredImage, setHoveredImage] = import_react57.useState();
   const [feedback, setFeedback] = import_react57.useState("");
+  const [laptopSave, setLaptopSave] = import_react57.useState();
+  const preparingSave = import_react57.useRef(false);
+  const confirmLaptopSave = () => {
+    if (!laptopSave || preparingSave.current)
+      return;
+    preparingSave.current = true;
+    setLaptopSave(undefined);
+    setFeedback("Saving to laptop\u2026");
+    laptopSave.save().then((path) => setFeedback(`Saved to ${path}`), (error2) => setFeedback(error2 instanceof Error ? error2.message : "Could not save to laptop")).finally(() => {
+      preparingSave.current = false;
+    });
+  };
   const [readState, setReadState] = import_react57.useState();
   const reading = !!readState;
   const readGeneration = import_react57.useRef(0);
@@ -162007,8 +162083,17 @@ function TranscriptViewport({
   const perform = (action, value4 = target2) => {
     if (!effects || !value4)
       return;
-    if (action === "save to this laptop" && value4.kind === "file" && effects.prepareLaptopSave) {
-      openFile2?.(value4.text, true);
+    if (action === "save to laptop" && (value4.kind === "file" || value4.kind === "image") && effects.prepareChatSave) {
+      if (preparingSave.current || laptopSave)
+        return;
+      preparingSave.current = true;
+      setFeedback("Finding laptop\u2026");
+      effects.prepareChatSave(value4.text, cwd).then((save) => {
+        setFeedback("");
+        setLaptopSave(save);
+      }, (error2) => setFeedback(error2 instanceof Error ? error2.message : "Could not find laptop")).finally(() => {
+        preparingSave.current = false;
+      });
       return;
     }
     if (action === "read" && value4.kind === "message") {
@@ -162116,7 +162201,7 @@ function TranscriptViewport({
   const actions = import_react57.useMemo(() => new Set(items.filter((i) => i.action).map((i) => String(i.id))), [items]);
   const rowMessage = (row) => row.id.slice(0, row.id.lastIndexOf(":", row.id.lastIndexOf(":") - 1));
   const hints = import_react57.useContext(HintsShown);
-  const viewport = Math.max(1, height - (effects ? hints ? 3 : 2 : 1));
+  const viewport = Math.max(1, height - (effects ? hints ? 3 : 2 : 1) - (laptopSave ? 2 : 0));
   const start = anchorIndex(rows, anchor, viewport);
   const scroll = (delta) => {
     const next2 = Math.max(0, Math.min(Math.max(0, rows.length - viewport), start + delta));
@@ -162195,6 +162280,14 @@ function TranscriptViewport({
       return;
     if (searching)
       return;
+    if (laptopSave && (key5.name === "escape" || key5.name === "return")) {
+      key5.preventDefault();
+      if (key5.name === "escape")
+        setLaptopSave(undefined);
+      else
+        confirmLaptopSave();
+      return;
+    }
     if (menu) {
       if (key5.name === "escape")
         setMenu(undefined);
@@ -162548,6 +162641,39 @@ function TranscriptViewport({
           })
         ]
       }),
+      laptopSave && /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+        flexDirection: "column",
+        flexShrink: 0,
+        children: [
+          /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.plain,
+            children: laptopSave.destination
+          }),
+          /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+            flexDirection: "row",
+            children: [
+              /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+                fg: theme.accent,
+                selectable: false,
+                onMouseUp: (event) => {
+                  if (enabled && event.button === 0)
+                    confirmLaptopSave();
+                },
+                children: "[Save] "
+              }),
+              /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+                fg: theme.muted,
+                selectable: false,
+                onMouseUp: (event) => {
+                  if (enabled && event.button === 0)
+                    setLaptopSave(undefined);
+                },
+                children: "[Cancel]"
+              })
+            ]
+          })
+        ]
+      }),
       effects && /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
         height: hints ? 2 : 1,
         flexShrink: 0,
@@ -162573,7 +162699,7 @@ function TranscriptViewport({
                   target2.kind === "file" ? "copy path" : "copy",
                   ...target2.kind === "inline" ? offeredActions(effects).filter((a) => a !== "run") : []
                 ],
-                ...target2.kind === "file" && effects.prepareLaptopSave && openFile2 ? ["save to this laptop"] : [],
+                ...(target2.kind === "file" || target2.kind === "image") && effects.prepareChatSave ? ["save to laptop"] : [],
                 ...["file", "url"].includes(target2.kind) ? ["open", ...effects.send ? ["send"] : []] : target2.kind === "page" ? ["open"] : []
               ].map((action) => /* @__PURE__ */ import_jsx_runtime.jsx("box", {
                 onMouseUp: (e) => {
@@ -163660,6 +163786,12 @@ function AppFrame({
   const count = useClientAtom(client, client.threadCount);
   const selectedId = useClientAtom(client, client.selectedThreadId);
   const snapshot2 = useClientAtom(client, client.snapshot);
+  const visitedThreads = useClientAtom(client, client.visitedThreads);
+  const attentionCount = import_react64.useMemo(() => {
+    const now2 = new Date(client.now()).toISOString();
+    return snapshot2?.threads.filter((thread) => attentionReason(thread, visitedThreads.get(thread.id), now2)).length ?? 0;
+  }, [client, snapshot2, visitedThreads]);
+  const attentionLabel = attentionCount ? `[! ${attentionCount}]` : "[!]";
   useClientAtom(client, client.transcripts);
   const [agentStack, setAgentStack] = import_react64.useState([]);
   const agentId = agentStack.at(-1) ?? null;
@@ -164174,7 +164306,7 @@ function AppFrame({
                   }),
                   /* @__PURE__ */ import_jsx_runtime.jsx(ContextChip, {
                     detail: contextDetail,
-                    columns: chipColumns,
+                    columns: chipColumns - Bun.stringWidth(attentionLabel) - 1,
                     open: overlay === "context",
                     onToggle: () => {
                       if (!overlay || overlay === "context")
@@ -164182,6 +164314,21 @@ function AppFrame({
                     }
                   })
                 ]
+              }),
+              snapshot2 && /* @__PURE__ */ import_jsx_runtime.jsx("box", {
+                marginLeft: 1,
+                flexShrink: 0,
+                onMouseUp: (event) => {
+                  if (event.button !== 0)
+                    return;
+                  setMenuTarget(undefined);
+                  setOverlay(overlay === "attention" ? null : "attention");
+                },
+                children: /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+                  fg: attentionCount || overlay === "attention" ? theme.accent : theme.muted,
+                  selectable: false,
+                  children: attentionLabel
+                })
               })
             ]
           }),
@@ -164261,11 +164408,10 @@ function AppFrame({
                         setRight("diff");
                         setFocus("right");
                       },
-                      openFile: agentId ? undefined : (path, save) => {
+                      openFile: agentId ? undefined : (path) => {
                         setFilePath((previous) => ({
                           threadId: selectedId,
                           path,
-                          save,
                           serial: (previous?.serial ?? 0) + 1
                         }));
                         setRight("files");
@@ -164378,7 +164524,6 @@ function AppFrame({
                 } : undefined,
                 cwd: selected?.worktreePath ?? snapshot2?.projects.find((p) => p.id === selected?.projectId)?.workspaceRoot,
                 path: filePath?.threadId === selectedId ? filePath.path : undefined,
-                saveOnOpen: filePath?.threadId === selectedId && filePath.save,
                 enabled: !overlay && focus === "right",
                 effects,
                 height: height - 5 - chromeRows,
@@ -164640,8 +164785,8 @@ function applyLook(settings5, appearance) {
 }
 
 // src/keys.ts
-import { homedir as homedir5 } from "os";
-async function runKeys(env = process.env, home = homedir5()) {
+import { homedir as homedir6 } from "os";
+async function runKeys(env = process.env, home = homedir6()) {
   try {
     const { settings: settings5 } = await loadSettings(settingsDir(env, home), readOptional, home);
     applyLook(settings5);
@@ -165021,7 +165166,7 @@ ${found.rows.slice(0, 8).map((row) => `  ${row.shortId}  ${row.title}`).join(`
 
 // src/upgrade.ts
 import { chmodSync, existsSync as existsSync2, renameSync as renameSync2, rmSync, writeFileSync } from "fs";
-import { dirname as dirname5, join as join8 } from "path";
+import { dirname as dirname6, join as join9 } from "path";
 var REPO = "Steven-ODell/tercet";
 function assetName(platform2 = process.platform, arch = process.arch) {
   const os = { linux: "linux", darwin: "darwin", win32: "windows" }[platform2];
@@ -165102,7 +165247,7 @@ async function runUpgrade(args2, fetcher = fetch, self2 = process.execPath) {
     const bytes2 = new Uint8Array(await download.arrayBuffer());
     if (sha2563(bytes2) !== expected)
       throw new Error("the download does not match SHA256SUMS; nothing was changed");
-    const next2 = join8(dirname5(self2), `.${wanted}.new`);
+    const next2 = join9(dirname6(self2), `.${wanted}.new`);
     writeFileSync(next2, bytes2);
     if (process.platform !== "win32")
       chmodSync(next2, 493);
@@ -165128,8 +165273,8 @@ import { spawn as spawn4 } from "child_process";
 import { createHash } from "crypto";
 import { createReadStream, statSync as statSync2 } from "fs";
 import { mkdir as mkdir6, open as open2, rename as rename3, rm as rm4 } from "fs/promises";
-import { homedir as homedir6 } from "os";
-import { join as join9, win32 as win324 } from "path";
+import { homedir as homedir7 } from "os";
+import { join as join10, win32 as win324 } from "path";
 import { createInterface } from "readline";
 var KOKORO_RELEASE_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0";
 var KOKORO_FILES = [
@@ -165154,7 +165299,7 @@ status prints ready, or what is missing, and exits 1 when read aloud is not read
 var megabytes = (bytes2) => `${Math.round(bytes2 / 1e6)} MB`;
 async function runSetup(options2, deps, signal) {
   const win = deps.platform === "win32";
-  const at = win ? win324.join : join9;
+  const at = win ? win324.join : join10;
   const { home } = options2;
   const venvDir = at(home, ".venv");
   const ownVenv = !deps.env.KOKORO_PYTHON;
@@ -165384,7 +165529,7 @@ async function runReadback(args2, deps = systemDeps()) {
     deps.error(`tercet readback ${sub}: ${error2.message}`);
     return 2;
   }
-  const user = homedir6();
+  const user = homedir7();
   let settingsHome = "";
   let engine2 = "local";
   try {
@@ -165431,7 +165576,7 @@ if ((args2.includes("--help") || args2.includes("-h")) && !["list", "tmux", "upg
   console.log(USAGE);
   process.exit(0);
 }
-var migrated = args2.includes("--version") ? undefined : migrateLegacyDir(process.env, homedir7());
+var migrated = args2.includes("--version") ? undefined : migrateLegacyDir(process.env, homedir8());
 if (migrated)
   process.stderr.write(`${migrated}
 `);
@@ -165571,7 +165716,7 @@ ${lines.join(`
       sshHost,
       laptopHost: laptopHostLookup(process.env, output, (path) => Bun.file(path).text()),
       loadImage,
-      personalDictionary: join10(settingsDir(process.env, homedir7()), "dictionary.txt")
+      personalDictionary: join11(settingsDir(process.env, homedir8()), "dictionary.txt")
     });
     const repaint = () => {
       const { columns, rows } = process.stdout;
@@ -165612,6 +165757,46 @@ ${lines.join(`
       effects.openImage = async (source, cwd) => isPageSource(source) && effects.openPage ? effects.openPage(pageId(source)) : openImage(source, cwd);
     }
     const mediaTarget = (source, cwd) => resolveMediaTarget(source, cwd, attachmentsDir, (id3, mime) => client.pageUrl(id3, mime));
+    const { prepareLaptopSave } = effects;
+    if (prepareLaptopSave) {
+      effects.prepareChatSave = async (source, cwd = process.cwd()) => {
+        const attachment = fileSource(source) ?? attachmentSource(source);
+        if (attachment) {
+          const { target: target2 } = await mediaTarget(source, cwd);
+          const name = attachment.name ?? `image-${attachment.id}.${attachment.mime.split("/")[1]}`;
+          if (!isRemoteSource(target2))
+            return prepareLaptopSave({ cwd, path: target2, name });
+          return prepareLaptopSave({
+            cwd,
+            path: name,
+            name,
+            materialize: async (path2) => {
+              const response = await fetch(target2, { signal: AbortSignal.timeout(120000) });
+              if (!response.ok || !response.body) {
+                await response.body?.cancel();
+                throw new Error("Attachment unavailable");
+              }
+              await Bun.write(path2, response);
+            }
+          });
+        }
+        if (isPageSource(source) || isRemoteSource(source) && mediaKind(source) === "image") {
+          const name = isPageSource(source) ? "screenshot.png" : basename3(new URL(source).pathname) || "image.png";
+          return prepareLaptopSave({
+            cwd,
+            path: name,
+            name,
+            materialize: async (path2) => {
+              await Bun.write(path2, await loadImage(source, cwd));
+            }
+          });
+        }
+        if (isRemoteSource(source))
+          throw new Error("Only local media and chat attachments can be saved");
+        const path = source.startsWith("file:") ? fileURLToPath3(source) : source.replace(/:\d+(?::\d+)?$/, "");
+        return prepareLaptopSave({ cwd, path });
+      };
+    }
     const playable = (source) => ["video", "audio"].includes(mediaKind(source));
     effects.inspectMedia = async (source, cwd) => {
       const { target: target2, size: size6 } = await mediaTarget(source, cwd);

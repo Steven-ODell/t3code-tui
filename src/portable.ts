@@ -5,12 +5,13 @@ import { createReadback, playReadback, playReadbackVia } from "./readback";
 // This is the only file in src/ that names desktop tools; anything personal lives in the user's
 // settings file as a template.
 import { createSpellChecker } from "./client/spell";
-import { basename, isAbsolute, win32, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, win32, resolve } from "node:path";
 import { isIP } from "node:net";
 import { windowsClipboard, windowsOpen, windowsPicker, windowsTerminal } from "./windows";
 import { spawn } from "node:child_process";
 import { constants } from "node:fs";
-import { open as openFile, readFile, stat } from "node:fs/promises";
+import { mkdtemp, open as openFile, readFile, rmdir, stat, unlink } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
 import type { Actions } from "./actions";
 import { LinkCopied, shellQuote } from "./actions";
 import { recorderStatus, startRecording } from "./dictation";
@@ -739,30 +740,53 @@ export function hostActions(deps: HostDeps): Actions {
   if (deps.localWorkspace && deps.laptopHost && host.which("ssh") &&
       (host.env.TMUX || host.env.SSH_CONNECTION)) {
     const laptopHost = deps.laptopHost;
-    actions.prepareLaptopSave = async ({ cwd, path }) => {
+    actions.prepareLaptopSave = async ({ cwd, path, name: givenName, materialize }) => {
       const laptop = await laptopHost();
       if (!laptop || !isIP(laptop)) throw new Error("No active SSH client to save to");
-      const source = resolve(cwd, path);
-      const name = basename(source);
-      if (!name || /[\x00-\x1f\x7f]/.test(name)) throw new Error("Unsupported file name");
+      const source = path.startsWith("~/") ? resolve(host.env.HOME ?? homedir(), path.slice(2)) : resolve(cwd, path);
+      const info = materialize ? undefined : await stat(source);
+      const directory = info?.isDirectory();
+      if (info && !directory && !info.isFile()) throw new Error("Choose a regular file or folder");
+      if (directory && !host.which("tar")) throw new Error("Install tar to save folders");
+      const base = basename(givenName ?? source);
+      if (!base || base === "." || base === ".." || /[\x00-\x1f\x7f]/.test(base)) {
+        throw new Error("Unsupported file name");
+      }
+      const name = directory ? `${base}.tar.gz` : base;
       return {
         destination: `${laptop}:~/Downloads/${name}`,
         async save() {
           if (await laptopHost() !== laptop) throw new Error("SSH client changed. Choose Save again.");
-          if (!(await stat(source)).isFile()) throw new Error("Choose a regular file to save");
-          const file = await openFile(source, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+          const temp = directory || materialize ? await mkdtemp(join(tmpdir(), "tercet-save-")) : undefined;
+          const transferPath = temp ? join(temp, "transfer") : source;
           try {
-            const info = await file.stat();
-            if (!info.isFile()) throw new Error("Choose a regular file to save");
-            const command = ["sh", "-c", RECEIVE_LAPTOP_FILE, "tercet-save", name, String(info.size)]
-              .map(shellQuote).join(" ");
-            const result = await runArgs(host, [
-              "ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
-              "-o", "ConnectTimeout=5", "--", laptop, command,
-            ], { capture: true, stdinFd: file.fd, timeoutMs: 600_000 });
-            return decode(result).trimEnd();
+            if (materialize) await materialize(transferPath);
+            if (directory) {
+              if (!(await stat(source)).isDirectory()) throw new Error("Folder changed. Choose Save again.");
+              await runArgs(host, [
+                "tar", "-czf", transferPath, "-C", dirname(source), "--", basename(source),
+              ], { timeoutMs: 600_000 });
+            }
+            if (temp && await laptopHost() !== laptop) throw new Error("SSH client changed. Choose Save again.");
+            const file = await openFile(transferPath, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+            try {
+              const info = await file.stat();
+              if (!info.isFile()) throw new Error("Choose a regular file to save");
+              const command = ["sh", "-c", RECEIVE_LAPTOP_FILE, "tercet-save", name, String(info.size)]
+                .map(shellQuote).join(" ");
+              const result = await runArgs(host, [
+                "ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
+                "-o", "ConnectTimeout=5", "--", laptop, command,
+              ], { capture: true, stdinFd: file.fd, timeoutMs: 600_000 });
+              return decode(result).trimEnd();
+            } finally {
+              await file.close();
+            }
           } finally {
-            await file.close();
+            if (temp) {
+              await unlink(transferPath).catch(() => {});
+              await rmdir(temp);
+            }
           }
         },
       };

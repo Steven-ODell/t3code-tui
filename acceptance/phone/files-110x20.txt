@@ -1,4 +1,4 @@
-tercet · live · threads=26 · Full access                                                     Context unknown ▾
+tercet · live · threads=26 · Full access                                                 Context unknown ▾ [!]
 ╭─¶ Transcript──────────────────────────────────────────────────────╮╭─● ▤ Files─────────────────────────────╮
 │───────────────────────────────────────────────────────────────────││[b Tree][/ Find][s Search]             │
 │assistant                                                          ││[p Preview on][Alt+c Close]            │

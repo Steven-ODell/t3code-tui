@@ -170,8 +170,21 @@ function inline(text: string): Span[] {
                   underline: true,
                   target: linkTarget(part.slice(part.indexOf("](") + 2, -1)),
                 }
-              : { text: part },
+              : barePaths(part),
     );
+}
+
+function barePaths(text: string): Span[] {
+  return text.split(/((?:^|(?<=\s))(?:\/|~\/|\.{1,2}\/)[^\s<>]+)/g).flatMap((part, i) => {
+    if (!part) return [];
+    if (i % 2 === 0) return [{ text: part }];
+    const path = part.replace(/[.,;!?)\]]+$/, "");
+    if (!path || path === "/" || path.startsWith("//")) return [{ text: part }];
+    return [
+      { text: path, color: theme.link ?? theme.blue, underline: true, target: { kind: "file", text: path } },
+      ...(path.length < part.length ? [{ text: part.slice(path.length) }] : []),
+    ];
+  });
 }
 /** A bare http(s) URL in prose becomes a link span; trailing punctuation stays plain text. */
 function bareUrl(part: string): (string | Span)[] {

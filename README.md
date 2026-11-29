@@ -123,16 +123,15 @@ the running turn, and `Ctrl+x` drops a queued one.
 
 ## Work from a laptop over SSH
 
-Highlight a file in the Files panel and press **d** or click **Save to this laptop**. For a
-file link in the transcript, select it and use **save to this laptop** in the action bar.
+Click **Save to laptop** on an image, video, or attachment in chat. For a file or folder
+path in a message, hover over the path and click **save to laptop** in the chat action bar.
 Tercet shows the SSH destination before you confirm. Files land in the client's
-`~/Downloads`, with an error if the same name already exists. The PC needs non-interactive
-SSH back to the Linux client, with its host key already trusted. If more than one remote machine can
-control the same tmux window, leave just the intended one in that window before saving.
+`~/Downloads`. Folders arrive as `.tar.gz` archives. An existing download stays intact
+if the name is already taken. The PC needs non-interactive SSH back to the Linux client
+with its host key already trusted.
 
-Open the command palette with **Ctrl+p** and choose **Needs you** for pending questions,
-approvals, failures and unread replies. Select a row to open the thread. Archived, settled
-and snoozed threads stay out of the list.
+Click **[!]** beside Context to open **Needs you**. Its badge counts pending questions,
+approvals, failures and unread replies. Scroll the list and select a row to open the thread.
 
 ## Read responses aloud
 

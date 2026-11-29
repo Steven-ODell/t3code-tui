@@ -56,10 +56,16 @@ export interface Actions {
   /** Opens a local file with the opener. */
   openPath?(path: string): Promise<unknown>;
   /** Resolve a destination for confirmation, then recheck the SSH client before sending bytes. */
-  prepareLaptopSave?(input: { cwd: string; path: string }): Promise<{
+  prepareLaptopSave?(input: {
+    cwd: string;
+    path: string;
+    name?: string;
+    materialize?(path: string): Promise<void>;
+  }): Promise<{
     destination: string;
     save(): Promise<string>;
   }>;
+  prepareChatSave?(source: string, cwd?: string): ReturnType<NonNullable<Actions["prepareLaptopSave"]>>;
   /** Plays video/audio: explicit player, SSH-aware opener for a remote client, else mpv/opener. */
   play?(target: string): Promise<unknown>;
   /** mpv inside this terminal with `--vo=<vo>`; the caller suspends the renderer around it. */

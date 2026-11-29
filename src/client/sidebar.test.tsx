@@ -958,7 +958,7 @@ test.each([
     expect(footerY).toBeGreaterThan(height / 2);
     // The context chip sits at the right end of the top row; a click drops the breakdown down.
     const top = frame.split("\n")[0]!;
-    expect(top.trimEnd().endsWith("430k / 1M ▾")).toBe(true);
+    expect(top).toMatch(/430k \/ 1M ▾ \[! *(?:[0-9]+)?\]/);
     await act(async () => view.mockMouse.click(top.indexOf("Context 43%") + 2, 0));
     await view.flush();
     frame = view.captureCharFrame();
@@ -1108,4 +1108,45 @@ test("Needs you shows current failures and reviews while respecting visits and s
   };
   expect(attentionReason(reply, undefined, now)?.label).toBe("Ready to review");
   expect(attentionReason(reply, DateTime.toEpochMillis(at), now)).toBeUndefined();
+});
+
+test("the top-right attention icon opens Needs you directly", async () => {
+  const client = fakeClient();
+  client.now = () => Date.parse(fixtureNow);
+  const snapshot = flatFixture();
+  client.registry.set(client.snapshot, {
+    ...snapshot,
+    threads: Array.from({ length: 32 }, (_, i) => ({
+      ...base,
+      id: threadId(`failed-${i + 1}`),
+      title: `Failed job ${String(i + 1).padStart(2, "0")}`,
+      status: "failed" as const,
+      lastError: "Expected test failure",
+    })),
+  });
+  client.registry.set(client.status, "live");
+  const view = await testRender(<AppFrame client={client} />, {
+    width: 120,
+    height: 40,
+    exitOnCtrlC: false,
+  });
+  try {
+    await view.flush();
+    const top = view.captureCharFrame().split("\n")[0]!;
+    expect(top).toContain("[! 32]");
+    await act(async () => view.mockMouse.click(top.indexOf("[! 32]") + 1, 0));
+    await view.flush();
+    expect(view.captureCharFrame()).toContain("Needs you");
+    expect(view.captureCharFrame()).toContain("Expected test failure");
+    expect(view.captureCharFrame()).toContain("Failed job 01");
+    const rows = view.captureCharFrame().split("\n");
+    const y = rows.findIndex((row) => row.includes("Failed job 01 · Failed:"));
+    await act(async () => view.mockMouse.scroll(rows[y]!.indexOf("Failed job 01"), y, "down"));
+    await view.flush();
+    expect(view.captureCharFrame()).not.toContain("Failed job 01 · Failed:");
+    expect(view.captureCharFrame()).toContain("Failed job 02");
+  } finally {
+    await act(async () => view.renderer.destroy());
+    await client.dispose();
+  }
 });

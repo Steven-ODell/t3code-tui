@@ -1,4 +1,4 @@
-[Threads] [Chat] [Info]          Context unknown ▾
+[Threads] [Chat] [Info]      Context unknown ▾ [!]
 ╭─¶ Transcript───────────────────────────────────╮
 │ and the composer keeps four rows.              │
 │                                                │
