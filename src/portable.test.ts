@@ -781,7 +781,7 @@ test("region selection routes PNG output to the caller, locally or over SSH", as
 
 test("Omasnap capture and markup return the private saved PNG, including over SSH; cancel returns nothing", async () => {
   const fake = await fakePath(["omasnap", "ssh"]);
-  const host = systemHost({ PATH: fake.dir + ":/usr/bin", XDG_RUNTIME_DIR: fake.dir, WAYLAND_DISPLAY: "wayland-test" }, "linux");
+  const host = systemHost({ PATH: fake.dir + ":/usr/bin:/bin", XDG_RUNTIME_DIR: fake.dir, WAYLAND_DISPLAY: "wayland-test" }, "linux");
   await fake.output("omasnap", PNG);
   await writeFile(fake.dir + "/omasnap", `#!/bin/sh
 set -eu
