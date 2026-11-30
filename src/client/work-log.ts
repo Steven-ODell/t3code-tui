@@ -25,7 +25,7 @@ const grouped = new Set([
  * Types upstream main has that tercet does not render yet; they show as unknown items. Empty this
  * (render them, or list them below) when the vendor pin moves to a release that has them.
  */
-type NotYetRendered = "feedback_request";
+type NotYetRendered = "feedback_request" | "handoff_request";
 /** Every item type this build renders; a new type in a vendor sync is a type error here. */
 const KNOWN_ITEM_TYPES: Record<Exclude<OrchestrationV2TurnItem["type"], NotYetRendered>, true> = {
   notification: true,
