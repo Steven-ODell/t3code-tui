@@ -3,16 +3,16 @@ tercet · live · threads=1 · Supervised Context 3% ▱▱▱▱▱▱▱▱▱
 ↱ branch unknown · /tmp/tercet-sandbox.XXXXXX/work/demo-app
 ╭─≡ Threads──────────────────╮╭─¶ Transcript───────────────────────────────────────────────────────────────────────────╮
 │[h] All threads             ││user                                                                                    │
-│                            ││Reply exactly acceptance-stream-ok. Do not use tools or change files.                   │
-│  tercet acceptance sandbox ││                                                                                        │
-│  › · ■ demo-app       ✓ now││────────────────────────────────────────────────────────────────────────────────────────│
-│  ▸ Settled (0)             ││[+] Thought · 1 work items                                                              │
+│                            ││<local time>                                                                            │
+│  tercet acceptance sandbox ││Reply exactly acceptance-stream-ok. Do not use tools or change files.                   │
+│  › · ■ demo-app       ✓ now││                                                                                        │
+│  ▸ Settled (0)             ││────────────────────────────────────────────────────────────────────────────────────────│
+│                            ││[+] Thought · 1 work items                                                              │
 │                            ││assistant                                                                               │
+│                            ││<local time>                                                                            │
 │                            ││acceptance-stream-ok                                                                    │
 │                            ││[read]                                                                                  │
 │                            ││[+] checkpoint · completed · checkpoint                                                 │
-│                            ││                                                                                        │
-│                            ││                                                                                        │
 │                            ││                                                                                        │
 │                            ││                                                                                        │
 │                            ││                                                                                        │

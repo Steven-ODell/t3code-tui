@@ -35,7 +35,7 @@ export interface MarkdownRow {
   };
   target?: Target;
   spans: readonly Span[];
-  /** Blank or rule row between speakers: drawn, but never selected, clicked or focused. */
+  /** Display-only rows such as speaker dividers and timestamps. */
   separator?: boolean;
   /** A code block's top, button or bottom row: clickable, but stays out of copied text. */
   chrome?: boolean;
@@ -47,9 +47,18 @@ export interface Message {
   action?: boolean;
   id: string | number;
   kind: string;
+  timestamp?: number;
   text: string;
 }
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const messageClock = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  second: "2-digit",
+});
 /** Border columns on each side of a code line. */
 export const FRAME_SIDE = 2;
 const SHELL_LANGUAGE = /^(?:sh|bash|zsh|fish|shell|powershell|pwsh)$/;
@@ -489,6 +498,13 @@ export function measureMarkdown(
       });
       offset += wrapped.cells;
     }
+    if (lineIndex === 0 && item.timestamp !== undefined && Number.isFinite(item.timestamp)) {
+      rows.push({
+        id: `${item.id}:timestamp:0`,
+        separator: true,
+        spans: [{ text: fit(messageClock.format(item.timestamp), width), color: theme.plain }],
+      });
+    }
   });
   if (item.kind === "assistant" && item.text.trim() && offered.includes("__readback")) {
     const target: Target = { kind: "message", text: item.text, id: String(item.id) };
@@ -525,7 +541,7 @@ export class MarkdownCache {
   private tailStart = 0;
   private cache = new Map<
     string | number,
-    { text: string; kind: string; width: number; rows: MarkdownRow[]; separator: MarkdownRow[] }
+    { text: string; kind: string; timestamp?: number; width: number; rows: MarkdownRow[]; separator: MarkdownRow[] }
   >();
   private imageHeight = 12;
   private offered = "";
@@ -542,6 +558,8 @@ export class MarkdownCache {
       this.imageHeight = imageHeight;
       this.offered = offered.join("\n");
     }
+    const same = (a: Message, b: Message | undefined) =>
+      a.id === b?.id && a.kind === b.kind && a.text === b.text && a.timestamp === b.timestamp;
     if (
       width === this.previousWidth &&
       items.length === this.previous.length &&
@@ -549,22 +567,17 @@ export class MarkdownCache {
       items.every((item, i) =>
         i === items.length - 1
           ? item.id === this.previous[i]?.id && item.kind === this.previous[i]?.kind
-          : item.id === this.previous[i]?.id &&
-            item.kind === this.previous[i]?.kind &&
-            item.text === this.previous[i]?.text,
+          : same(item, this.previous[i]),
       )
     ) {
-      const last = items.at(-1)!;
-      if (last.text !== this.previous.at(-1)!.text)
+      if (!same(items.at(-1)!, this.previous.at(-1)))
         this.measured = [
           ...this.measured.slice(0, this.tailStart),
-          ...measureMarkdown(last, width, imageHeight, offered),
+          ...this.itemRows(items, items.length - 1, width, imageHeight, offered, false),
         ];
       this.previous = items;
       return this.measured;
     }
-    const same = (a: Message | undefined, b: Message | undefined) =>
-      a?.id === b?.id && a?.kind === b?.kind && a?.text === b?.text;
     const kept = this.previous.length - 1;
     if (
       width === this.previousWidth &&
@@ -602,6 +615,7 @@ export class MarkdownCache {
       !cached ||
       cached.text !== item.text ||
       cached.kind !== item.kind ||
+      cached.timestamp !== item.timestamp ||
       cached.width !== width
     ) {
       cached = {

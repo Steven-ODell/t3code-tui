@@ -84426,6 +84426,14 @@ function editorAction(url, spec) {
 
 // src/client/markdown.ts
 var segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+var messageClock = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  second: "2-digit"
+});
 var FRAME_SIDE = 2;
 var SHELL_LANGUAGE = /^(?:sh|bash|zsh|fish|shell|powershell|pwsh)$/;
 var HIDDEN_CHARACTER = /[\p{Cc}\p{Cf}]/u;
@@ -84779,6 +84787,13 @@ function measureMarkdown(item, width, imageHeight = 12, offered = []) {
       });
       offset += wrapped.cells;
     }
+    if (lineIndex === 0 && item.timestamp !== undefined && Number.isFinite(item.timestamp)) {
+      rows.push({
+        id: `${item.id}:timestamp:0`,
+        separator: true,
+        spans: [{ text: fit(messageClock.format(item.timestamp), width), color: theme.plain }]
+      });
+    }
   });
   if (item.kind === "assistant" && item.text.trim() && offered.includes("__readback")) {
     const target2 = { kind: "message", text: item.text, id: String(item.id) };
@@ -84823,17 +84838,16 @@ class MarkdownCache {
       this.offered = offered.join(`
 `);
     }
-    if (width === this.previousWidth && items.length === this.previous.length && items.length > 0 && items.every((item, i) => i === items.length - 1 ? item.id === this.previous[i]?.id && item.kind === this.previous[i]?.kind : item.id === this.previous[i]?.id && item.kind === this.previous[i]?.kind && item.text === this.previous[i]?.text)) {
-      const last = items.at(-1);
-      if (last.text !== this.previous.at(-1).text)
+    const same2 = (a, b) => a.id === b?.id && a.kind === b.kind && a.text === b.text && a.timestamp === b.timestamp;
+    if (width === this.previousWidth && items.length === this.previous.length && items.length > 0 && items.every((item, i) => i === items.length - 1 ? item.id === this.previous[i]?.id && item.kind === this.previous[i]?.kind : same2(item, this.previous[i]))) {
+      if (!same2(items.at(-1), this.previous.at(-1)))
         this.measured = [
           ...this.measured.slice(0, this.tailStart),
-          ...measureMarkdown(last, width, imageHeight, offered)
+          ...this.itemRows(items, items.length - 1, width, imageHeight, offered, false)
         ];
       this.previous = items;
       return this.measured;
     }
-    const same2 = (a, b) => a?.id === b?.id && a?.kind === b?.kind && a?.text === b?.text;
     const kept = this.previous.length - 1;
     if (width === this.previousWidth && kept >= 0 && items.length > this.previous.length && items.slice(0, kept).every((item, i) => same2(item, this.previous[i]))) {
       const result2 = this.measured.slice(0, this.tailStart);
@@ -84852,7 +84866,7 @@ class MarkdownCache {
   itemRows(items, index2, width, imageHeight, offered, separator = true) {
     const item = items[index2];
     let cached = this.cache.get(item.id);
-    if (!cached || cached.text !== item.text || cached.kind !== item.kind || cached.width !== width) {
+    if (!cached || cached.text !== item.text || cached.kind !== item.kind || cached.timestamp !== item.timestamp || cached.width !== width) {
       cached = {
         ...item,
         width,
@@ -161733,9 +161747,11 @@ function workMessages(rows, expanded) {
         });
     }
     if (item.type === "user_message" || item.type === "assistant_message") {
+      const time = item.type === "user_message" ? item.startedAt ?? item.completedAt ?? item.updatedAt : item.completedAt ?? item.startedAt ?? item.updatedAt;
       result3.push({
         id: id3,
         kind: item.type === "user_message" ? "user" : "assistant",
+        timestamp: epochMs(time) ?? undefined,
         text: [
           item.text,
           ...(item.attachments ?? []).map((a) => `![${a.name.replace(/[[\]\n]/g, " ")}](${a.type === "image" ? `tercet-image:${encodeURIComponent(JSON.stringify({ id: a.id, mime: a.mimeType, name: a.name }))}` : fileSourceText({

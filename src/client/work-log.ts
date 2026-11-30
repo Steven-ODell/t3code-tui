@@ -326,9 +326,13 @@ export function workMessages(rows: readonly WorkRow[], expanded: ReadonlySet<str
         });
     }
     if (item.type === "user_message" || item.type === "assistant_message") {
+      const time = item.type === "user_message"
+        ? item.startedAt ?? item.completedAt ?? item.updatedAt
+        : item.completedAt ?? item.startedAt ?? item.updatedAt;
       result.push({
         id,
         kind: item.type === "user_message" ? "user" : "assistant",
+        timestamp: epochMs(time) ?? undefined,
         text: [
           item.text,
           // Screenshots and other images, video and audio, and plain files, as web shows them.

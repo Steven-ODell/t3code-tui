@@ -32,6 +32,7 @@ TMUX = ["tmux", "-L", os.environ.get("TERCET_ACCEPTANCE_TMUX", "tercet-test")]
 SANDBOX_PATH = re.compile(r"/tmp/tercet-sandbox\.[A-Za-z0-9]{6}")
 SPINNER = re.compile("[\u2800-\u28ff](?= )")
 SIDEBAR_AGE = re.compile(r" *(?:now|\d{1,2}m)(?=││)")
+MESSAGE_TIME = re.compile(r"(?<=│)[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2}:\d{2} [AP]M *(?=│)")
 env = dict(os.environ, TERM="xterm-256color")
 env.pop("TMUX", None)
 client = None
@@ -71,12 +72,13 @@ def mouse(button, x, y, release=False):
 
 def normalized(text):
     """Mask what changes between runs without moving columns: the sandbox dir's random
-    suffix, spinner frame, sidebar age, live provider token counts and the context bar's fill
+    suffix, spinner frame, sidebar age, message timestamps, live token counts and the context bar's fill
     (the live turn's tokens sit on a cell boundary, so it flips between runs). The context
     percentage, bar width and limit still have to match."""
     text = SANDBOX_PATH.sub("/tmp/tercet-sandbox.XXXXXX", text)
     text = SPINNER.sub("\u280b", text)
     text = SIDEBAR_AGE.sub(lambda m: "now".rjust(len(m.group(0))), text)
+    text = MESSAGE_TIME.sub(lambda m: "<local time>".ljust(len(m.group(0))), text)
     return re.sub(
         r" +Context (\d+%) ([▰▱]+) [\d.]+[kM]? /",
         lambda m: f" Context {m.group(1)} {'▱' * len(m.group(2))} <live> /",
