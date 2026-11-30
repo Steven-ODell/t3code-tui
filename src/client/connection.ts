@@ -70,7 +70,9 @@ function withConnection<A, E>(
 /** What tercet keeps of archived threads: a snapshot, then per-thread moves in and out. */
 export function listThreadTools(url: string, token: string, threadId: ThreadId) {
   return withConnection(url, token, session => session.client[WS_METHODS.toolsList]({ threadId }))
-    .pipe(Effect.timeout("5 seconds"));
+    .pipe(Effect.map(({ mcpServers }) => ({
+      mcpServers: mcpServers.map(({name, definedBy, settingsEnabled, enabled}) => ({name, definedBy, settingsEnabled, enabled})),
+    })), Effect.timeout("5 seconds"));
 }
 export type ArchiveEvent =
   | { kind: "snapshot"; snapshot: { threads: readonly OrchestrationV2ThreadShell[] } }

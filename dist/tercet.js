@@ -145733,7 +145733,9 @@ function withConnection(url, token, use) {
   })).pipe(provide4(layer5({})), provide4(layer2), provideService2(WebSocketConstructor, (url2) => new WebSocket(url2)));
 }
 function listThreadTools(url, token, threadId) {
-  return withConnection(url, token, (session) => session.client[WS_METHODS.toolsList]({ threadId })).pipe(timeout2("5 seconds"));
+  return withConnection(url, token, (session) => session.client[WS_METHODS.toolsList]({ threadId })).pipe(map7(({ mcpServers }) => ({
+    mcpServers: mcpServers.map(({ name, definedBy, settingsEnabled, enabled }) => ({ name, definedBy, settingsEnabled, enabled }))
+  })), timeout2("5 seconds"));
 }
 function followShell(url, token, receive, receiveConfig = () => {}, receiveArchive = () => {}) {
   return withConnection(url, token, (session) => gen2(function* () {
@@ -162185,6 +162187,9 @@ function workEntry(item) {
     toolLifecycleStatus: item.status === "running" ? "inProgress" : item.status === "failed" ? "failed" : item.status === "completed" ? "completed" : "idle"
   };
 }
+function argumentLine(arg) {
+  return "key" in arg ? `${arg.key}: ${arg.text}` : `${arg[0]}: ${arg[1]}`;
+}
 function itemDetail(item) {
   switch (item.type) {
     case "user_message":
@@ -162201,7 +162206,7 @@ function itemDetail(item) {
     case "dynamic_tool": {
       const call = toolCallLines({ args: item.input });
       return [
-        call.args?.map(([k, v]) => `${k}: ${v}`).join(`
+        call.args?.map(argumentLine).join(`
 `),
         call.argsText,
         turnItemOutputText(item)

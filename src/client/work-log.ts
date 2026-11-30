@@ -130,6 +130,10 @@ export function workEntry(item: OrchestrationV2TurnItem): WorkLogPresentationEnt
             : "idle",
   };
 }
+// The pinned runtime returns pairs; newer T3 attaches presentation metadata to each argument.
+function argumentLine(arg: readonly [string, string] | { key: string; text: string }) {
+  return "key" in arg ? `${arg.key}: ${arg.text}` : `${arg[0]}: ${arg[1]}`;
+}
 export function itemDetail(item: OrchestrationV2TurnItem): string {
   switch (item.type) {
     case "user_message":
@@ -147,7 +151,7 @@ export function itemDetail(item: OrchestrationV2TurnItem): string {
     case "dynamic_tool": {
       const call = toolCallLines({ args: item.input });
       return [
-        call.args?.map(([k, v]) => `${k}: ${v}`).join("\n"),
+        call.args?.map(argumentLine).join("\n"),
         call.argsText,
         turnItemOutputText(item),
       ]
