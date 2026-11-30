@@ -27,6 +27,9 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 import { Atom, AtomRegistry } from "effect/reactivity";
 
 export interface Boundary {
+  threadTools?: (token: string, id: ThreadId) => ReturnType<typeof import("./connection").listThreadTools>;
+  marks?: ReturnType<typeof import("./thread-marks").threadMarks>;
+  localHost?: boolean;
   git?: GitBoundary;
   terminal?: (
     token: string,
@@ -517,6 +520,10 @@ export function createClient(
     visitedThreads,
     transcripts,
     getThread,
+    threadTools(id: ThreadId) {
+      if (!token || !boundary.threadTools) return Promise.reject(new Error("Server tools unavailable"));
+      return runtime.runPromise(boundary.threadTools(token,id));
+    },
     fetchThreadProjection(id: ThreadId, signal: AbortSignal) {
       if (!token || !boundary.threadProjection) return Promise.reject(new Error("Thread detail unavailable"));
       return runtime.runPromise(boundary.threadProjection(token, id).pipe(Effect.timeout("5 seconds")), { signal });

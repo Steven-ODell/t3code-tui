@@ -66,7 +66,7 @@ will not send this machine's token anywhere but loopback.
 
 Press **Alt+y** in the composer, sidebar or transcript to select a rectangle and attach its
 PNG to the draft you started from. Escape cancels. Rebind `keys.screenshot` in settings.
-The desktop needs a running Wayland session with `slurp` and `grim` on PATH. Over SSH,
+On a Wayland desktop with Omasnap, the region opens in its annotation editor. Press **Ctrl+s** to attach the edited PNG, or **Esc** to cancel. **Mark up** reopens an attached PNG. Desktops with `slurp` and `grim` can capture a plain region. Over SSH,
 the PC must be able to SSH back to the client address as the desktop user without prompting
 (configure OpenSSH User/IdentityFile and trust the laptop host key). The commands run on
 the laptop and return the PNG directly. Clipboard image limits apply (2000 px / 10 MB).

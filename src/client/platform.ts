@@ -1,3 +1,4 @@
+import { threadMarks } from "./thread-marks";
 import { assertGitPolicy } from "./git-workflows.ts";
 import { createModelRouteReader } from "./model-route";
 import type { GitBoundary, GitOperation, GitInput, GitOutput } from "./git-workflows.ts";
@@ -18,6 +19,7 @@ import { writeFavorite, type FavoriteEntry } from "./favorites-file";
 import { findT3, systemT3Host } from "./t3-command";
 import { speechStatus, transcribeSpeech } from "./speech";
 import {
+  listThreadTools,
   listPreviews,
   terminalSession,
   deviceState,
@@ -101,6 +103,9 @@ export function platform(
       return method(config.url, token, input);
     });
   const boundary = {
+    threadTools: (token: string, id: ThreadId) => listThreadTools(config.url, token, id),
+    marks: threadMarks(draftPath + ".sqlite"),
+    localHost: isLoopback(new URL(config.url).hostname),
     git,
     workspaceRefs: (token: string, cwd: string) => workspaceRefs(config.url, token, cwd),
     uploadImage: (token: string, bytes: Uint8Array, meta?: UploadMeta) =>
@@ -310,6 +315,7 @@ export function platform(
     const blocked = () => Effect.fail(new Error("Read-only: action blocked"));
     return {
       ...boundary,
+      marks: undefined,
       dispatch: blocked,
       updateProvider: blocked,
       uploadImage: blocked,

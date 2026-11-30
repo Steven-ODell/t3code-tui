@@ -2098,7 +2098,12 @@ export const OrchestrationV2LatestVisibleMessageSummary = Schema.Struct({
 export type OrchestrationV2LatestVisibleMessageSummary =
   typeof OrchestrationV2LatestVisibleMessageSummary.Type;
 
+const ThreadToolOverrides = Schema.Struct({
+  mcpServers: Schema.optional(Schema.Record(Schema.String, Schema.Boolean)),
+  skills: Schema.optional(Schema.Record(Schema.String, Schema.Boolean)),
+});
 export const OrchestrationV2ThreadShell = Schema.Struct({
+  toolOverrides: Schema.optional(ThreadToolOverrides),
   ...OrchestrationV2CreationFields,
   id: ThreadId,
   projectId: ProjectId,
@@ -3054,6 +3059,10 @@ export const OrchestrationV2Command = Schema.Union([
     threadId: ThreadId,
     tag: ThreadTag,
     tagged: Schema.Boolean,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("thread.tool-overrides.set"),
+    commandId: CommandId, threadId: ThreadId, toolOverrides: ThreadToolOverrides,
   }),
   Schema.Struct({
     type: Schema.Literal("thread.pin.reorder"),

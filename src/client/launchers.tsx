@@ -19,6 +19,7 @@ export function LaunchersPanel({
   close,
   agents = noAgents,
   openAgent,
+  openTools,
   now = Date.now,
 }: {
   enabled: boolean;
@@ -28,6 +29,7 @@ export function LaunchersPanel({
   close: () => void;
   /** The current thread's subagents. Quiet by default: with none the list says "No agents". */
   agents?: readonly AgentRow[];
+  openTools?: (page: "tasks" | "health") => void;
   openAgent?: (threadId: ThreadId) => void;
   now?: () => number;
 }) {
@@ -53,6 +55,10 @@ export function LaunchersPanel({
     { label: "Editor", letter: "e", run: () => open("editor") },
     { label: "Terminal", letter: "t", run: () => open("terminal") },
     ...(shell ? [{ label: "Shell", letter: "s", run: shell }] : []),
+    ...(openTools ? [
+      { label: "Agent checklist", letter: "c", run: () => openTools("tasks") },
+      { label: "PC health", letter: "h", run: () => openTools("health") },
+    ] : []),
     ...(agents.length
       ? agents.map((agent, i) => ({
           label: agent.title,

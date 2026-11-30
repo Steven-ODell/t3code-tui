@@ -96,6 +96,7 @@ export function ThreadComposer({
   width,
   onRows,
   onInputFocus,
+  onMcp,
   onSent,
 }: {
   client: Client;
@@ -115,6 +116,7 @@ export function ThreadComposer({
   /** Reveal the composer when typing or pasted text arrives. */
   onInputFocus?: () => void;
   /** A message or queued edit went out. */
+  onMcp?: () => void;
   onSent?: () => void;
 }) {
   const composer = useMemo(() => createComposer(client, client.boundary.drafts), [client]);
@@ -172,6 +174,7 @@ export function ThreadComposer({
         width={width}
         onRows={onRows}
         onInputFocus={onInputFocus}
+        onMcp={onMcp}
         onSent={onSent}
       />
     </box>
@@ -190,6 +193,7 @@ function Editor({
   width,
   onRows,
   onInputFocus,
+  onMcp,
   onSent,
 }: {
   client: Client;
@@ -204,6 +208,7 @@ function Editor({
   width?: number;
   onRows?: (rows: number) => void;
   onInputFocus?: () => void;
+  onMcp?: () => void;
   onSent?: () => void;
 }) {
   const terminal = useTerminalDimensions();
@@ -404,7 +409,23 @@ function Editor({
     target.cursorOffset = trigger.start + inserted.length + 1;
     setChoices([]);
   }
+  async function markup(key: string) {
+    if (mediaLock.current || busy || !effects?.markupImage) return;
+    const image = images.find(entry => entry.key === key);
+    if (!image) return;
+    mediaLock.current = true;
+    setMediaBusy(true);
+    try {
+      const png = await effects.markupImage(image.bytes);
+      if (png) composer.replaceImage(id, key, png);
+      setMediaStatus(png ? "Screenshot updated" : "Markup cancelled");
+    } catch (error) { setMediaStatus(error instanceof Error ? error.message : "Markup failed"); }
+    finally { mediaLock.current = false; setMediaBusy(false); }
+  }
   async function send(alternate = false) {
+    if (onMcp && !edit && !images.length && text.trim() === "/mcp") {
+      publish(""); editor.current?.setText(""); setChoices([]); onMcp(); return;
+    }
     if (await composer.send(id, alternate, edit)) {
       setEdit(undefined);
       onSent?.();
@@ -449,6 +470,10 @@ function Editor({
       return;
     }
     if (!enabled) return;
+    if (key.meta && key.name === "k" && effects?.markupImage) {
+      const image = images.findLast(entry => !entry.upload || entry.upload.mimeType === "image/png");
+      if (image) { key.preventDefault(); void markup(image.key); return; }
+    }
     if (key.ctrl && key.name === "c" && editor.current?.hasSelection()) {
       key.preventDefault();
       const selected = editor.current.getSelectedText();
@@ -517,7 +542,7 @@ function Editor({
       return;
     }
     if (
-      choices.length &&
+      !(onMcp && text.trim() === "/mcp") && choices.length &&
       ["tab", "up", "down", "return", "escape"].includes(key.name) &&
       !key.ctrl &&
       !key.meta
@@ -698,10 +723,8 @@ function Editor({
                 <text selectable={false} fg={theme.accent} wrapMode="none">
                   {image.upload?.name ?? `clipboard.png ${index + 1}`}
                 </text>
-                <text
-                  fg={theme.plain}
-                  selectable={false}
-                >{`${Math.ceil(image.bytes.length / 1024)} KB`}</text>
+                {(!effects?.markupImage || (image.upload && image.upload.mimeType !== "image/png")) &&
+                  <text fg={theme.plain}>{Math.ceil(image.bytes.length / 1024)} KB</text>}
                 <text
                   selectable={false}
                   fg={theme.accent}
@@ -711,6 +734,8 @@ function Editor({
                 >
                   × remove
                 </text>
+                {effects?.markupImage && (!image.upload || image.upload.mimeType === "image/png") &&
+                  <text fg={theme.accent} onMouseUp={tap(() => void markup(image.key))}>Mark up</text>}
               </box>
             </box>
           ))}

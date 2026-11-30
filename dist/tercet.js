@@ -83599,7 +83599,35 @@ if [ -z "\${WAYLAND_DISPLAY:-}" ]; then
     if [ -S "$s" ]; then export WAYLAND_DISPLAY="\${s##*/}"; break; fi
   done
 fi`;
+var OMASNAP_EDIT = `set -eu
+dir=$(mktemp -d)
+trap 'rm -rf -- "$dir"' EXIT
+mkdir "$dir/output"
+export OMASNAP_SCREENSHOT_DIR="$dir/output"
+if [ -z "\${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+  for lock in "$XDG_RUNTIME_DIR"/hypr/*/*.lock; do
+    [ -f "$lock" ] || continue
+    grep -Fxq "$WAYLAND_DISPLAY" "$lock" || continue
+    instance=$(dirname "$lock")
+    export HYPRLAND_INSTANCE_SIGNATURE="\${instance##*/}"
+    break
+  done
+fi
+if [ "$1" = edit ]; then
+  cat > "$dir/input.png"
+  omasnap --file "$dir/input.png" >&2
+else
+  omasnap region --editor overlay >&2
+fi
+for png in "$dir/output"/*.png; do
+  if [ -f "$png" ]; then cat "$png"; break; fi
+done`;
 var REGION_CAPTURE = `${WAYLAND_SESSION}
+if command -v omasnap >/dev/null 2>&1; then
+  set -- capture
+  ${OMASNAP_EDIT}
+  exit 0
+fi
 region=$(slurp) || {
   status=$?
   [ "$status" = 1 ] && exit 0
@@ -84143,7 +84171,19 @@ function hostActions(deps) {
   if (opener) {
     actions.openPath = (path) => open(path, { url: path, path });
   }
-  if (host.which("slurp") && host.which("grim") || (deps.sshHost || host.env.SSH_CONNECTION || host.env.TMUX) && host.which("ssh")) {
+  if (host.which("omasnap") || host.which("slurp") && host.which("grim") || (deps.sshHost || host.env.SSH_CONNECTION || host.env.TMUX) && host.which("ssh")) {
+    actions.markupImage = async (png) => {
+      const via = await deps.sshHost?.();
+      const local = via || (deps.clipboardLocal ? await deps.clipboardLocal() : !host.env.SSH_CONNECTION && !host.env.TMUX && !host.env.SSH_TTY && !host.env.SSH_CLIENT);
+      if (!local)
+        throw new Error("Cannot identify desktop for markup");
+      const script = WAYLAND_SESSION + `
+set -- edit
+` + OMASNAP_EDIT;
+      const args = via ? [...sshArgs(via).filter((arg) => arg !== "-n"), "sh -c " + shellQuote(script)] : ["sh", "-c", script];
+      const result = await runArgs(host, args, { stdin: png, capture: true, timeoutMs: 600000 });
+      return result.length ? result : undefined;
+    };
     actions.captureRegion = async () => {
       const via = await deps.sshHost?.();
       if (!via) {
@@ -84152,7 +84192,7 @@ function hostActions(deps) {
           throw new Error("Cannot identify desktop for capture");
       }
       const args = via ? [...sshArgs(via), `sh -c ${shellQuote(REGION_CAPTURE)}`] : ["sh", "-c", REGION_CAPTURE];
-      const png = await runArgs(host, args, { capture: true });
+      const png = await runArgs(host, args, { capture: true, timeoutMs: 600000 });
       return png.length ? png : undefined;
     };
   }
@@ -85326,8 +85366,8 @@ function cachedShots(shoot) {
 
 // src/main.tsx
 import { appendFile as appendFile2 } from "fs/promises";
-import { homedir as homedir9 } from "os";
-import { basename as basename3, join as join12 } from "path";
+import { homedir as homedir10 } from "os";
+import { basename as basename3, join as join13 } from "path";
 import { fileURLToPath as fileURLToPath3 } from "url";
 
 // src/terminal-lifecycle.ts
@@ -92879,6 +92919,69 @@ async function connectionConfig(args2, read, home = homedir3(), env = process.en
 import { access } from "fs/promises";
 import { homedir as homedir6, release } from "os";
 
+// src/client/thread-marks.ts
+import { Database } from "bun:sqlite";
+import { mkdirSync, chmodSync } from "fs";
+import { dirname as dirname4 } from "path";
+import { createHash } from "crypto";
+function threadMarks(path) {
+  let db;
+  function open2() {
+    if (db)
+      return db;
+    mkdirSync(dirname4(path), { recursive: true, mode: 448 });
+    const handle = new Database(path, { create: true });
+    try {
+      chmodSync(path, 384);
+      handle.exec("PRAGMA busy_timeout=2000; CREATE TABLE IF NOT EXISTS marks(project TEXT, thread TEXT, message TEXT, label TEXT, PRIMARY KEY(project,thread,message)); CREATE TABLE IF NOT EXISTS reviews(thread TEXT, scope TEXT, path TEXT, digest TEXT, PRIMARY KEY(thread,scope,path))");
+      db = handle;
+      return db;
+    } catch (error) {
+      handle.close();
+      throw error;
+    }
+  }
+  return {
+    close() {
+      db?.close();
+      db = undefined;
+    },
+    bookmarks(project) {
+      return open2().query("SELECT * FROM marks WHERE project=? ORDER BY rowid DESC").all(project);
+    },
+    toggle(mark) {
+      const store = open2();
+      return store.transaction(() => {
+        if (store.run("DELETE FROM marks WHERE project=? AND thread=? AND message=?", [mark.project, mark.thread, mark.message]).changes)
+          return false;
+        store.run("INSERT INTO marks VALUES(?,?,?,?)", [
+          mark.project,
+          mark.thread,
+          mark.message,
+          mark.label
+        ]);
+        return true;
+      }).immediate();
+    },
+    reviewed(thread, scope3) {
+      return new Map(open2().query("SELECT path,digest FROM reviews WHERE thread=? AND scope=?").all(thread, scope3).map((row) => [row.path, row.digest]));
+    },
+    review(thread, scope3, path2, digest) {
+      if (digest)
+        open2().run("INSERT OR REPLACE INTO reviews VALUES(?,?,?,?)", [
+          thread,
+          scope3,
+          path2,
+          digest
+        ]);
+      else
+        open2().run("DELETE FROM reviews WHERE thread=? AND scope=? AND path=?", [thread, scope3, path2]);
+    }
+  };
+}
+var patchDigest = (lines) => createHash("sha256").update(lines.join(`
+`)).digest("hex");
+
 // src/client/read-only.ts
 var READ_ONLY_POLICY = {
   readback: "block",
@@ -92886,6 +92989,7 @@ var READ_ONLY_POLICY = {
   shell: "block",
   openThread: "block",
   pasteClipboard: "block",
+  markupImage: "block",
   captureRegion: "block",
   pasteImage: "block",
   pickFiles: "block",
@@ -93024,7 +93128,7 @@ function assertGitPolicy(operation, readOnly) {
 
 // src/client/model-route.ts
 var import_react21 = __toESM(require_react(), 1);
-import { Database } from "bun:sqlite";
+import { Database as Database2 } from "bun:sqlite";
 import { open as open2, readdir as readdir2, stat as stat3 } from "fs/promises";
 import { homedir as homedir4 } from "os";
 import { join as join7 } from "path";
@@ -93141,7 +93245,7 @@ function createModelRouteReader(options) {
     let db;
     const wanted = [];
     try {
-      db = new Database(join7(options.baseDir, "userdata/statev2.sqlite"), { readonly: true });
+      db = new Database2(join7(options.baseDir, "userdata/statev2.sqlite"), { readonly: true });
       const query = db.query(RUNS_SQL);
       for (const id of threadIds) {
         const rows = query.all(id);
@@ -120710,7 +120814,12 @@ var OrchestrationV2LatestVisibleMessageSummary = Struct({
   text: String6,
   updatedAt: DateTimeUtc
 });
+var ThreadToolOverrides = Struct({
+  mcpServers: optional2(Record(String6, Boolean3)),
+  skills: optional2(Record(String6, Boolean3))
+});
 var OrchestrationV2ThreadShell = Struct({
+  toolOverrides: optional2(ThreadToolOverrides),
   ...OrchestrationV2CreationFields,
   id: ThreadId,
   projectId: ProjectId,
@@ -121486,6 +121595,12 @@ var OrchestrationV2Command = Union2([
     threadId: ThreadId,
     tag: ThreadTag,
     tagged: Boolean3
+  }),
+  Struct({
+    type: Literal2("thread.tool-overrides.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    toolOverrides: ThreadToolOverrides
   }),
   Struct({
     type: Literal2("thread.pin.reorder"),
@@ -132283,6 +132398,7 @@ var WS_METHODS = {
   projectsListIgnoredFiles: "projects.listIgnoredFiles",
   projectsReadFile: "projects.readFile",
   projectsSearchContents: "projects.searchContents",
+  toolsList: "tools.list",
   projectsSearchEntries: "projects.searchEntries",
   projectsWriteFile: "projects.writeFile",
   projectsMutate: "projects.mutate",
@@ -133044,6 +133160,16 @@ var WsSourceControlPublishRepositoryRpc = make39(WS_METHODS.sourceControlPublish
   success: SourceControlPublishRepositoryResult,
   error: Union2([SourceControlRepositoryError, EnvironmentAuthorizationError])
 });
+var WsToolsListRpc = make39(WS_METHODS.toolsList, {
+  payload: Struct({ threadId: String6 }),
+  success: Struct({ mcpServers: ArraySchema(Struct({
+    name: String6,
+    definedBy: String6,
+    settingsEnabled: Boolean3,
+    enabled: Boolean3
+  })) }),
+  error: Unknown2
+});
 var WsProjectsSearchEntriesRpc = make39(WS_METHODS.projectsSearchEntries, {
   payload: ProjectSearchEntriesInput,
   success: ProjectSearchEntriesResult,
@@ -133616,7 +133742,7 @@ var WsSubscribeResourceTelemetryRpc = make39(WS_METHODS.subscribeResourceTelemet
 
 class RpcScopeAuthorization extends Service3()("t3/contracts/RpcScopeAuthorization", { error: EnvironmentAuthorizationError }) {
 }
-var WsRpcGroup = make40(WsGuestShareCreateRpc, WsServerProbeRpc, WsServerGetConfigRpc, WsServerRefreshProvidersRpc, WsServerUpdateProviderRpc, WsProviderConsumeResetCreditRpc, WsProviderAuthStartRpc, WsProviderAuthCompleteRpc, WsChatGptReconnectProfileRpc, WsChatGptImportProfileRpc, WsChatGptHandoffSubscribeRpc, WsProviderAuthRespondRpc, WsProviderAuthCancelRpc, WsProviderAuthRemoveMethodRpc, WsProviderAuthLogoutRpc, WsProviderAuthSubscribeRpc, WsProviderInstallStartRpc, WsProviderInstallCancelRpc, WsProviderInstallSubscribeRpc, WsProviderInstallRemoveRpc, WsServerUpdateServerRpc, WsServerGetNpmReleaseRpc, WsServerUpdateServerWithProgressRpc, WsServerCommitDesktopUpdateRpc, WsServerUpsertKeybindingRpc, WsServerRemoveKeybindingRpc, WsServerRunStorageCleanupRpc, WsServerGetStorageCleanupReportRpc, WsServerGetDatabaseStorageRpc, WsServerReclaimDatabaseSpaceRpc, WsServerUpdateSettingsRpc, WsPeerLinksListRpc, WsPeerLinksLinkRpc, WsPeerLinksUnlinkRpc, WsPeerLinksAnswerRequestRpc, WsServerDiscoverSourceControlRpc, WsServerSearchAcpRegistryRpc, WsServerPrepareAcpRegistryAgentRpc, WsServerUninstallAcpRegistryManagedBinaryRpc, WsServerAcceptAcpRegistryUrlAuthRpc, WsServerListAcpRegistrySessionsRpc, WsServerImportAcpRegistrySessionRpc, WsServerDeleteAcpRegistrySessionRpc, WsServerListAcpRegistryProvidersRpc, WsServerSetAcpRegistryProviderRpc, WsServerDisableAcpRegistryProviderRpc, WsServerLogoutAcpRegistryRpc, WsServerGetTraceDiagnosticsRpc, WsServerGetProcessDiagnosticsRpc, WsServerGetHostResourcesRpc, WsServerGetProcessResourceHistoryRpc, WsServerGetResourceTelemetryHistoryRpc, WsServerRetryResourceTelemetryRpc, WsServerCheckOtlpEndpointRpc, WsServerListTextGeneratorModelsRpc, WsServerPrepareTriageRpc, WsServerGetUsageSummaryRpc, WsServerRefreshUsageRatesRpc, WsServerSignalProcessRpc, WsScheduledTasksSubscribeRpc, WsScheduledTasksUpsertRpc, WsScheduledTasksSetEnabledRpc, WsScheduledTasksDeleteRpc, WsScheduledTasksRunNowRpc, WsScheduledTasksRotateWebhookTokenRpc, WsSecretsAnswerRequestRpc, WsScheduledTasksListWebhookDeliveriesRpc, WsScheduledTasksGetWebhookDeliveryRpc, WsServerReportClientActivityRpc, WsCloudGetRelayClientStatusRpc, WsCloudInstallRelayClientRpc, WsPullRequestsListRpc, WsPullRequestsListStatsRpc, WsPullRequestsFilterOptionsRpc, WsPullRequestsSummaryRpc, WsPullRequestsRoutingRpc, WsPullRequestsRoutingIdentityRpc, WsPullRequestsStackRpc, WsPullRequestsLinkedThreadsRpc, WsPullRequestsDetailRpc, WsPullRequestsPreviewRpc, WsPullRequestsChecksRpc, WsPullRequestsActivityRpc, WsPullRequestsReviewGuideRpc, WsPullRequestsGenerateReviewGuideRpc, WsPullRequestsThreadCommentsRpc, WsPullRequestsDiffFileContentsRpc, WsPullRequestsFilesViewedRpc, WsPullRequestsChangeBreakdownRpc, WsPullRequestsSetFilesViewedRpc, WsPullRequestsRunActionRpc, WsPullRequestsUpdateRpc, WsPullRequestsCommentRpc, WsPullRequestsUpdateCommentRpc, WsPullRequestsSubmitReviewRpc, WsPullRequestsReplyToThreadRpc, WsPullRequestsSetThreadResolutionRpc, WsPullRequestsSetReactionRpc, WsPullRequestsInvalidateRpc, WsPullRequestsReportStateRpc, WsPullRequestsSubscribeRefreshesRpc, WsPullRequestsReviewerCandidatesRpc, WsPullRequestsRequestReviewersRpc, WsPullRequestsLabelCandidatesRpc, WsPullRequestsSetLabelsRpc, WsSourceControlLookupRepositoryRpc, WsSourceControlCloneRepositoryRpc, WsSourceControlPublishRepositoryRpc, WsSourceControlSignInStartRpc, WsSourceControlSignInWaitRpc, WsSourceControlSignInCancelRpc, WsSourceControlAppAccessRpc, WsSourceControlStarredRpc, WsSourceControlStarRpc, WsProjectCloneStartRpc, WsProjectCloneCancelRpc, WsProjectCloneRetryRpc, WsSubscribeProjectClonesRpc, WsProjectsListEntriesRpc, WsProjectsListIgnoredFilesRpc, WsProjectsReadFileRpc, WsProjectsSearchContentsRpc, WsProjectsSearchEntriesRpc, WsProjectsEnsureScratchRpc, WsProjectsCreateNewRpc, WsProjectsCreateFromThreadRpc, WsProjectsWriteFileRpc, WsProjectsMutateRpc, WsShellOpenInEditorRpc, WsFilesystemBrowseRpc, WsFilesystemGetMetadataRpc, WsAgentSessionsScanRpc, WsAgentSessionsImportRpc, WsAssetsCreateUrlRpc, WsAssetsPersistChatAttachmentsRpc, WsAttachmentsCreateUploadUrlRpc, WsAttachmentsDeleteRpc, WsMcpAppsCallToolRpc, WsMcpAppsToolInfoRpc, WsMcpAppsReadResourceRpc, WsMcpAppsUpdateModelContextRpc, WsProviderUploadFeedbackRpc, WsSubscribeVcsStatusRpc, WsSubscribeVcsBranchRpc, WsVcsRefreshBranchRpc, WsSubscribeWorktreeSetupRpc, WsWorktreeSetupCancelRpc, WsVcsPullRpc, WsVcsRefreshStatusRpc, WsGitRunStackedActionRpc, WsGitResolvePullRequestRpc, WsGitPreparePullRequestThreadRpc, WsVcsListRefsRpc, WsVcsCreateWorktreeRpc, WsVcsRemoveWorktreeRpc, WsVcsCreateRefRpc, WsVcsSwitchRefRpc, WsVcsInitRpc, WsReviewGetBranchCommitsRpc, WsReviewGetDiffPreviewRpc, WsReviewGetDiffFileContentsRpc, WsTerminalOpenRpc, WsTerminalAttachRpc, WsTerminalObserveRpc, WsTerminalWriteRpc, WsTerminalResizeRpc, WsTerminalClearRpc, WsTerminalCloseRpc, WsSubscribeTerminalMetadataRpc, WsPreviewOpenRpc, WsPreviewResizeRpc, WsPreviewAdjustRpc, WsPreviewCloseRpc, WsPreviewListRpc, WsPreviewClearProfileRpc, WsPreviewReportProfilesRpc, WsPreviewReportStatusRpc, WsSubscribePreviewEventsRpc, WsPreviewStopLocalServerRpc, WsSubscribeDiscoveredLocalServersRpc, WsDeviceConfigureRpc, WsDeviceListRpc, WsDeviceTestHostRpc, WsDeviceEasAccountRpc, WsDeviceSimlockIdentityRpc, WsDeviceOpenRpc, WsDeviceCloseRpc, WsDeviceShutdownRpc, WsDeviceDetailRpc, WsDeviceActionRpc, WsSubscribeDeviceStateRpc, WsSubscribeServerConfigRpc, WsSubscribeServerLifecycleRpc, WsSubscribeAuthAccessRpc, WsSubscribeResourceTelemetryRpc, WsOrchestrationV2DispatchCommandRpc, WsOrchestrationV2GetWorkflowScriptRpc, WsOrchestrationV2GetNativeChildWorkRpc, WsOrchestrationV2StopWorkflowRpc, WsOrchestrationV2ForceStopThreadRpc, WsOrchestrationV2GetTurnItemRpc, WsOrchestrationV2GetTurnDiffRpc, WsOrchestrationV2GetFullThreadDiffRpc, WsOrchestrationV2SearchThreadsRpc, WsOrchestrationV2SearchThreadRpc, WsOrchestrationV2SearchThreadStreamRpc, WsOrchestrationV2GetArchivedShellSnapshotRpc, WsOrchestrationV2GetThreadFamilyRpc, WsOrchestrationV2GetThreadTitlesRpc, WsOrchestrationV2GetThreadLinkMetadataRpc, WsOrchestrationV2GetWorktreeThreadIdsRpc, WsOrchestrationV2GetOlderSettledThreadsRpc, WsOrchestrationV2GetThreadProjectionRpc, WsOrchestrationV2LaunchThreadRpc, WsOrchestrationV2SubscribeShellRpc, WsOrchestrationV2SubscribeThreadRpc, WsOrchestrationV2SubscribeCommandOutputRpc, WsOrchestrationV2SubscribePromptSuggestionRpc).middleware(RpcScopeAuthorization);
+var WsRpcGroup = make40(WsGuestShareCreateRpc, WsServerProbeRpc, WsServerGetConfigRpc, WsServerRefreshProvidersRpc, WsServerUpdateProviderRpc, WsProviderConsumeResetCreditRpc, WsProviderAuthStartRpc, WsProviderAuthCompleteRpc, WsChatGptReconnectProfileRpc, WsChatGptImportProfileRpc, WsChatGptHandoffSubscribeRpc, WsProviderAuthRespondRpc, WsProviderAuthCancelRpc, WsProviderAuthRemoveMethodRpc, WsProviderAuthLogoutRpc, WsProviderAuthSubscribeRpc, WsProviderInstallStartRpc, WsProviderInstallCancelRpc, WsProviderInstallSubscribeRpc, WsProviderInstallRemoveRpc, WsServerUpdateServerRpc, WsServerGetNpmReleaseRpc, WsServerUpdateServerWithProgressRpc, WsServerCommitDesktopUpdateRpc, WsServerUpsertKeybindingRpc, WsServerRemoveKeybindingRpc, WsServerRunStorageCleanupRpc, WsServerGetStorageCleanupReportRpc, WsServerGetDatabaseStorageRpc, WsServerReclaimDatabaseSpaceRpc, WsServerUpdateSettingsRpc, WsPeerLinksListRpc, WsPeerLinksLinkRpc, WsPeerLinksUnlinkRpc, WsPeerLinksAnswerRequestRpc, WsServerDiscoverSourceControlRpc, WsServerSearchAcpRegistryRpc, WsServerPrepareAcpRegistryAgentRpc, WsServerUninstallAcpRegistryManagedBinaryRpc, WsServerAcceptAcpRegistryUrlAuthRpc, WsServerListAcpRegistrySessionsRpc, WsServerImportAcpRegistrySessionRpc, WsServerDeleteAcpRegistrySessionRpc, WsServerListAcpRegistryProvidersRpc, WsServerSetAcpRegistryProviderRpc, WsServerDisableAcpRegistryProviderRpc, WsServerLogoutAcpRegistryRpc, WsServerGetTraceDiagnosticsRpc, WsServerGetProcessDiagnosticsRpc, WsServerGetHostResourcesRpc, WsServerGetProcessResourceHistoryRpc, WsServerGetResourceTelemetryHistoryRpc, WsServerRetryResourceTelemetryRpc, WsServerCheckOtlpEndpointRpc, WsServerListTextGeneratorModelsRpc, WsServerPrepareTriageRpc, WsServerGetUsageSummaryRpc, WsServerRefreshUsageRatesRpc, WsServerSignalProcessRpc, WsScheduledTasksSubscribeRpc, WsScheduledTasksUpsertRpc, WsScheduledTasksSetEnabledRpc, WsScheduledTasksDeleteRpc, WsScheduledTasksRunNowRpc, WsScheduledTasksRotateWebhookTokenRpc, WsSecretsAnswerRequestRpc, WsScheduledTasksListWebhookDeliveriesRpc, WsScheduledTasksGetWebhookDeliveryRpc, WsServerReportClientActivityRpc, WsCloudGetRelayClientStatusRpc, WsCloudInstallRelayClientRpc, WsPullRequestsListRpc, WsPullRequestsListStatsRpc, WsPullRequestsFilterOptionsRpc, WsPullRequestsSummaryRpc, WsPullRequestsRoutingRpc, WsPullRequestsRoutingIdentityRpc, WsPullRequestsStackRpc, WsPullRequestsLinkedThreadsRpc, WsPullRequestsDetailRpc, WsPullRequestsPreviewRpc, WsPullRequestsChecksRpc, WsPullRequestsActivityRpc, WsPullRequestsReviewGuideRpc, WsPullRequestsGenerateReviewGuideRpc, WsPullRequestsThreadCommentsRpc, WsPullRequestsDiffFileContentsRpc, WsPullRequestsFilesViewedRpc, WsPullRequestsChangeBreakdownRpc, WsPullRequestsSetFilesViewedRpc, WsPullRequestsRunActionRpc, WsPullRequestsUpdateRpc, WsPullRequestsCommentRpc, WsPullRequestsUpdateCommentRpc, WsPullRequestsSubmitReviewRpc, WsPullRequestsReplyToThreadRpc, WsPullRequestsSetThreadResolutionRpc, WsPullRequestsSetReactionRpc, WsPullRequestsInvalidateRpc, WsPullRequestsReportStateRpc, WsPullRequestsSubscribeRefreshesRpc, WsPullRequestsReviewerCandidatesRpc, WsPullRequestsRequestReviewersRpc, WsPullRequestsLabelCandidatesRpc, WsPullRequestsSetLabelsRpc, WsSourceControlLookupRepositoryRpc, WsSourceControlCloneRepositoryRpc, WsSourceControlPublishRepositoryRpc, WsSourceControlSignInStartRpc, WsSourceControlSignInWaitRpc, WsSourceControlSignInCancelRpc, WsSourceControlAppAccessRpc, WsSourceControlStarredRpc, WsSourceControlStarRpc, WsProjectCloneStartRpc, WsProjectCloneCancelRpc, WsProjectCloneRetryRpc, WsSubscribeProjectClonesRpc, WsProjectsListEntriesRpc, WsProjectsListIgnoredFilesRpc, WsProjectsReadFileRpc, WsProjectsSearchContentsRpc, WsToolsListRpc, WsProjectsSearchEntriesRpc, WsProjectsEnsureScratchRpc, WsProjectsCreateNewRpc, WsProjectsCreateFromThreadRpc, WsProjectsWriteFileRpc, WsProjectsMutateRpc, WsShellOpenInEditorRpc, WsFilesystemBrowseRpc, WsFilesystemGetMetadataRpc, WsAgentSessionsScanRpc, WsAgentSessionsImportRpc, WsAssetsCreateUrlRpc, WsAssetsPersistChatAttachmentsRpc, WsAttachmentsCreateUploadUrlRpc, WsAttachmentsDeleteRpc, WsMcpAppsCallToolRpc, WsMcpAppsToolInfoRpc, WsMcpAppsReadResourceRpc, WsMcpAppsUpdateModelContextRpc, WsProviderUploadFeedbackRpc, WsSubscribeVcsStatusRpc, WsSubscribeVcsBranchRpc, WsVcsRefreshBranchRpc, WsSubscribeWorktreeSetupRpc, WsWorktreeSetupCancelRpc, WsVcsPullRpc, WsVcsRefreshStatusRpc, WsGitRunStackedActionRpc, WsGitResolvePullRequestRpc, WsGitPreparePullRequestThreadRpc, WsVcsListRefsRpc, WsVcsCreateWorktreeRpc, WsVcsRemoveWorktreeRpc, WsVcsCreateRefRpc, WsVcsSwitchRefRpc, WsVcsInitRpc, WsReviewGetBranchCommitsRpc, WsReviewGetDiffPreviewRpc, WsReviewGetDiffFileContentsRpc, WsTerminalOpenRpc, WsTerminalAttachRpc, WsTerminalObserveRpc, WsTerminalWriteRpc, WsTerminalResizeRpc, WsTerminalClearRpc, WsTerminalCloseRpc, WsSubscribeTerminalMetadataRpc, WsPreviewOpenRpc, WsPreviewResizeRpc, WsPreviewAdjustRpc, WsPreviewCloseRpc, WsPreviewListRpc, WsPreviewClearProfileRpc, WsPreviewReportProfilesRpc, WsPreviewReportStatusRpc, WsSubscribePreviewEventsRpc, WsPreviewStopLocalServerRpc, WsSubscribeDiscoveredLocalServersRpc, WsDeviceConfigureRpc, WsDeviceListRpc, WsDeviceTestHostRpc, WsDeviceEasAccountRpc, WsDeviceSimlockIdentityRpc, WsDeviceOpenRpc, WsDeviceCloseRpc, WsDeviceShutdownRpc, WsDeviceDetailRpc, WsDeviceActionRpc, WsSubscribeDeviceStateRpc, WsSubscribeServerConfigRpc, WsSubscribeServerLifecycleRpc, WsSubscribeAuthAccessRpc, WsSubscribeResourceTelemetryRpc, WsOrchestrationV2DispatchCommandRpc, WsOrchestrationV2GetWorkflowScriptRpc, WsOrchestrationV2GetNativeChildWorkRpc, WsOrchestrationV2StopWorkflowRpc, WsOrchestrationV2ForceStopThreadRpc, WsOrchestrationV2GetTurnItemRpc, WsOrchestrationV2GetTurnDiffRpc, WsOrchestrationV2GetFullThreadDiffRpc, WsOrchestrationV2SearchThreadsRpc, WsOrchestrationV2SearchThreadRpc, WsOrchestrationV2SearchThreadStreamRpc, WsOrchestrationV2GetArchivedShellSnapshotRpc, WsOrchestrationV2GetThreadFamilyRpc, WsOrchestrationV2GetThreadTitlesRpc, WsOrchestrationV2GetThreadLinkMetadataRpc, WsOrchestrationV2GetWorktreeThreadIdsRpc, WsOrchestrationV2GetOlderSettledThreadsRpc, WsOrchestrationV2GetThreadProjectionRpc, WsOrchestrationV2LaunchThreadRpc, WsOrchestrationV2SubscribeShellRpc, WsOrchestrationV2SubscribeThreadRpc, WsOrchestrationV2SubscribeCommandOutputRpc, WsOrchestrationV2SubscribePromptSuggestionRpc).middleware(RpcScopeAuthorization);
 // vendor/t3/packages/contracts/src/clientRpcPermissions.ts
 var CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
@@ -133626,6 +133752,7 @@ var CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.serverReclaimDatabaseSpace]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverCheckOtlpEndpoint]: AuthSettingsWriteScope,
   [WS_METHODS.serverListTextGeneratorModels]: AuthSettingsWriteScope,
+  [WS_METHODS.toolsList]: AuthOrchestrationReadScope,
   [WS_METHODS.serverRefreshProviders]: AuthOrchestrationReadScope,
   [WS_METHODS.pullRequestsRunAction]: AuthSourceControlWriteScope,
   [WS_METHODS.pullRequestsUpdate]: AuthSourceControlWriteScope,
@@ -133687,12 +133814,12 @@ function clientRpcRequiredScopes(method, input) {
 }
 // src/client/platform.ts
 import { chmod, mkdir as mkdir5, readFile as readFile5, rename as rename2, writeFile as writeFile4 } from "fs/promises";
-import { dirname as dirname5 } from "path";
+import { dirname as dirname6 } from "path";
 
 // src/client/favorites-file.ts
 import { randomUUID } from "crypto";
 import { mkdir as mkdir4, readFile as readFile4, rename, rm as rm3, writeFile as writeFile3 } from "fs/promises";
-import { basename as basename2, dirname as dirname4, join as join9 } from "path";
+import { basename as basename2, dirname as dirname5, join as join9 } from "path";
 var isObject4 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 function readSettings(text4) {
   let root;
@@ -133873,7 +134000,7 @@ async function writeFavorite(path, entry, on2) {
   });
   const next = patchFavorites(text4, entry, on2);
   if (next !== text4) {
-    const dir = dirname4(path);
+    const dir = dirname5(path);
     await mkdir4(dir, { recursive: true });
     const tmp = join9(dir, `.${basename2(path)}.${randomUUID()}.tmp`);
     try {
@@ -145605,6 +145732,9 @@ function withConnection(url, token, use) {
     return yield* raceFirst2(use(session), session.closed);
   })).pipe(provide4(layer5({})), provide4(layer2), provideService2(WebSocketConstructor, (url2) => new WebSocket(url2)));
 }
+function listThreadTools(url, token, threadId) {
+  return withConnection(url, token, (session) => session.client[WS_METHODS.toolsList]({ threadId })).pipe(timeout2("5 seconds"));
+}
 function followShell(url, token, receive, receiveConfig = () => {}, receiveArchive = () => {}) {
   return withConnection(url, token, (session) => gen2(function* () {
     yield* session.client[ORCHESTRATION_V2_WS_METHODS.getArchivedShellSnapshot]({}).pipe(flatMap4((snapshot2) => sync2(() => receiveArchive({ kind: "snapshot", snapshot: snapshot2 }))), ignore2, forkScoped2);
@@ -145817,6 +145947,9 @@ function platform(config, sshHost, env = process.env) {
     return method(config.url, token, input);
   });
   const boundary = {
+    threadTools: (token, id2) => listThreadTools(config.url, token, id2),
+    marks: threadMarks(draftPath + ".sqlite"),
+    localHost: isLoopback(new URL(config.url).hostname),
     git: git3,
     workspaceRefs: (token, cwd) => workspaceRefs(config.url, token, cwd),
     uploadImage: (token, bytes2, meta) => uploadImage(config.url, token, bytes2, meta),
@@ -145850,7 +145983,7 @@ function platform(config, sshHost, env = process.env) {
         }
       },
       async write(keys3) {
-        await mkdir5(dirname5(dismissalPath), { recursive: true, mode: 448 });
+        await mkdir5(dirname6(dismissalPath), { recursive: true, mode: 448 });
         const temporary = `${dismissalPath}.${process.pid}.tmp`;
         await writeFile4(temporary, JSON.stringify(keys3.slice(-50)), { mode: 384 });
         await rename2(temporary, dismissalPath);
@@ -145876,7 +146009,7 @@ function platform(config, sshHost, env = process.env) {
         return Object.fromEntries(Object.entries(parsed).filter((entry) => typeof entry[1] === "string"));
       },
       async write(drafts) {
-        await mkdir5(dirname5(draftPath), { recursive: true, mode: 448 });
+        await mkdir5(dirname6(draftPath), { recursive: true, mode: 448 });
         const temporary = `${draftPath}.${process.pid}.tmp`;
         await writeFile4(temporary, JSON.stringify(drafts), { mode: 384 });
         await rename2(temporary, draftPath);
@@ -145936,7 +146069,7 @@ function platform(config, sshHost, env = process.env) {
       if (exit3 !== 0 || !token.trim())
         throw new Error(`Token issuance failed (${t3.path}); check that t3 runs and --base-dir`);
       const credential = issuedToken(token);
-      await mkdir5(dirname5(config.tokenFile), { recursive: true, mode: 448 });
+      await mkdir5(dirname6(config.tokenFile), { recursive: true, mode: 448 });
       const temporary = `${config.tokenFile}.${process.pid}.tmp`;
       await writeFile4(temporary, credential, { mode: 384 });
       await chmod(temporary, 384);
@@ -145975,6 +146108,7 @@ function platform(config, sshHost, env = process.env) {
     const blocked = () => fail7(new Error("Read-only: action blocked"));
     return {
       ...boundary,
+      marks: undefined,
       dispatch: blocked,
       updateProvider: blocked,
       uploadImage: blocked,
@@ -146155,7 +146289,7 @@ async function detectAppearance(input, output, env) {
   return fromEnv ? { appearance: fromEnv, source: "COLORFGBG" } : { appearance: null, source: "no answer from the terminal" };
 }
 // package.json
-var version = "0.1.13";
+var version = "0.1.14-test.2";
 
 // src/doctor.ts
 var TERCET_VERSION = version;
@@ -149361,6 +149495,11 @@ function createClient(boundary, managedToken, now2 = Date.now) {
     visitedThreads,
     transcripts,
     getThread,
+    threadTools(id2) {
+      if (!token || !boundary.threadTools)
+        return Promise.reject(new Error("Server tools unavailable"));
+      return runtime2.runPromise(boundary.threadTools(token, id2));
+    },
     fetchThreadProjection(id2, signal) {
       if (!token || !boundary.threadProjection)
         return Promise.reject(new Error("Thread detail unavailable"));
@@ -149463,7 +149602,7 @@ function waitForLive(client, timeoutMs = 30000) {
 }
 
 // src/client/pull-requests.tsx
-var import_react28 = __toESM(require_react(), 1);
+var import_react29 = __toESM(require_react(), 1);
 
 // src/client/layout-context.ts
 var import_react24 = __toESM(require_react(), 1);
@@ -149475,8 +149614,43 @@ function useLayout() {
 }
 var oneViewOf = (layout) => layout.narrow && layout.compact;
 
-// src/client/diff.tsx
+// src/client/reviewed-files.ts
 var import_react26 = __toESM(require_react(), 1);
+function useReviewedFiles(parsed, store, thread, scope3) {
+  const [showReviewed, setShowReviewed] = import_react26.useState(false);
+  const [revision, setRevision] = import_react26.useState(0);
+  const allFiles = import_react26.useMemo(() => parsed.map((file2) => ({ ...file2, digest: patchDigest(file2.lines) })), [parsed]);
+  const saved = import_react26.useMemo(() => {
+    if (!thread || !store || !allFiles.length)
+      return;
+    try {
+      return store.reviewed(thread, scope3);
+    } catch {
+      return;
+    }
+  }, [thread, store, scope3, revision, allFiles]);
+  const isReviewed = (file2) => saved?.get(file2.path) === file2.digest;
+  const remaining = allFiles.filter((file2) => !isReviewed(file2));
+  const files = showReviewed ? allFiles : remaining;
+  function toggle(file2) {
+    if (!thread || !store)
+      return;
+    store.review(thread, scope3, file2.path, isReviewed(file2) ? undefined : file2.digest);
+    setRevision((n) => n + 1);
+  }
+  return {
+    allFiles,
+    remaining,
+    files,
+    showReviewed,
+    setShowReviewed,
+    isReviewed,
+    toggle
+  };
+}
+
+// src/client/diff.tsx
+var import_react27 = __toESM(require_react(), 1);
 
 // vendor/t3/packages/client-runtime/src/state/threadCheckpoints.ts
 function deriveThreadCheckpointSummaries(projection) {
@@ -149580,20 +149754,42 @@ function DiffPanel({
   const status2 = useClientAtom(client, client.status);
   const threadId = target2?.threadId ?? selected;
   const projection = threadId ? states.get(threadId)?.projection : undefined;
-  const checkpoints = import_react26.useMemo(() => projection ? deriveThreadCheckpointSummaries(projection) : [], [projection]);
+  const checkpoints = import_react27.useMemo(() => projection ? deriveThreadCheckpointSummaries(projection) : [], [projection]);
   const turns = [...new Set(checkpoints.map((c2) => c2.checkpointTurnCount))].sort((a, b) => a - b);
   const latest = turns.at(-1) ?? 0;
   const hasProjection = !!projection;
-  const [turn, setTurn] = import_react26.useState(target2?.turn);
-  const [patch3, setPatch] = import_react26.useState("");
-  const [pending, setPending] = import_react26.useState(false);
-  const [error2, setError] = import_react26.useState("");
-  const [retry5, setRetry] = import_react26.useState(0);
-  const [index3, setIndex] = import_react26.useState(0);
-  const [opened, setOpened] = import_react26.useState(false);
-  const [offset, setOffset] = import_react26.useState(0);
-  const files = import_react26.useMemo(() => diffFiles(patch3), [patch3]);
-  import_react26.useEffect(() => {
+  const [turn, setTurn] = import_react27.useState(target2?.turn);
+  const [patch3, setPatch] = import_react27.useState("");
+  const [pending, setPending] = import_react27.useState(false);
+  const [error2, setError] = import_react27.useState("");
+  const [retry5, setRetry] = import_react27.useState(0);
+  const [index3, setIndex] = import_react27.useState(0);
+  const [opened, setOpened] = import_react27.useState(false);
+  const [offset, setOffset] = import_react27.useState(0);
+  const marks = client.boundary.marks;
+  const parsed = import_react27.useMemo(() => diffFiles(patch3), [patch3]);
+  const { allFiles, remaining, files, showReviewed, setShowReviewed, isReviewed, toggle } = useReviewedFiles(parsed, marks, threadId ?? undefined, String(turn ?? "all"));
+  function toggleReviewed() {
+    if (!file2 || !threadId || !marks)
+      return;
+    try {
+      toggle(file2);
+      if (!showReviewed) {
+        setIndex(Math.max(0, Math.min(index3, files.length - 2)));
+        setOpened(false);
+        setOffset(0);
+      }
+    } catch {
+      setError("Could not save review state");
+    }
+  }
+  function toggleFilter() {
+    setShowReviewed(!showReviewed);
+    setIndex(0);
+    setOpened(false);
+    setOffset(0);
+  }
+  import_react27.useEffect(() => {
     let active2 = true;
     setPatch("");
     setError("");
@@ -149616,6 +149812,7 @@ function DiffPanel({
       setPatch(result3.diff);
       const found = diffFiles(result3.diff).findIndex((f) => f.path === target2?.path);
       if (found >= 0) {
+        setShowReviewed(true);
         setIndex(found);
         setOpened(true);
       }
@@ -149646,7 +149843,11 @@ function DiffPanel({
     if (key5.name === "escape" && !opened)
       return;
     key5.preventDefault();
-    if (key5.name === "escape")
+    if (key5.sequence === "v")
+      toggleReviewed();
+    else if (key5.sequence === "V")
+      toggleFilter();
+    else if (key5.name === "escape")
       back();
     else if (key5.name === "h") {
       if (opened)
@@ -149690,6 +149891,8 @@ function DiffPanel({
         children: [
           button2("[a All]", () => setTurn(undefined)),
           button2("[t Turn]", cycle),
+          marks && button2("[v Reviewed]", toggleReviewed),
+          marks && button2(showReviewed ? "[V Hide reviewed]" : "[V Show reviewed]", toggleFilter),
           button2(opened ? "[Esc Back]" : `[${hintFor("leave")} Close]`, back),
           button2("[r Retry]", () => setRetry((n) => n + 1))
         ]
@@ -149706,8 +149909,10 @@ function DiffPanel({
         fg: theme.plain,
         flexShrink: 0,
         children: [
-          files.length,
-          " files +",
+          remaining.length,
+          " files left of ",
+          allFiles.length,
+          " +",
           formatDiffCount(files.reduce((n, f) => n + f.additions, 0)),
           " \u2212",
           formatDiffCount(files.reduce((n, f) => n + f.deletions, 0))
@@ -149735,7 +149940,7 @@ function DiffPanel({
       }),
       !pending && !error2 && latest > 0 && !files.length && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
         fg: theme.plain,
-        children: "No changed files"
+        children: allFiles.length ? "All files reviewed" : "No changed files"
       }),
       opened && file2 && /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
         fg: theme.plain,
@@ -149779,6 +149984,7 @@ function DiffPanel({
                   " "
                 ]
               }),
+              isReviewed(f) ? "\u2713 " : "",
               f.path,
               " +",
               formatDiffCount(f.additions),
@@ -149944,27 +150150,27 @@ function createPullRequestWorkflow(client, current2) {
 }
 
 // src/client/pull-requests.tsx
-function PullRequestPanel({ workflow, target: target2, effects, close: close2 }) {
-  const state2 = import_react28.useSyncExternalStore(workflow.subscribe, workflow.snapshot);
-  const [selection, setSelection] = import_react28.useState();
-  const [cursor, setCursor] = import_react28.useState(0);
-  const [editing, setEditing] = import_react28.useState(false);
-  const [confirm, setConfirm] = import_react28.useState();
-  const [file2, setFile] = import_react28.useState();
-  const [notice, setNotice] = import_react28.useState("");
-  const editor2 = import_react28.useRef(null);
-  const generation = import_react28.useRef(0);
-  const scroll = import_react28.useRef(null);
+function PullRequestPanel({ workflow, target: target2, effects, close: close2, marks }) {
+  const state2 = import_react29.useSyncExternalStore(workflow.subscribe, workflow.snapshot);
+  const [selection, setSelection] = import_react29.useState();
+  const [cursor, setCursor] = import_react29.useState(0);
+  const [editing, setEditing] = import_react29.useState(false);
+  const [confirm, setConfirm] = import_react29.useState();
+  const [file2, setFile] = import_react29.useState();
+  const [notice, setNotice] = import_react29.useState("");
+  const editor2 = import_react29.useRef(null);
+  const generation = import_react29.useRef(0);
+  const scroll = import_react29.useRef(null);
   const workspace = target2 && workspaceKey(target2);
   const compact2 = useLayout().compact;
   const key5 = target2 && prKey(target2, selection);
-  import_react28.useEffect(() => {
+  import_react29.useEffect(() => {
     setSelection(undefined);
     setEditing(false);
     setConfirm(undefined);
     setCursor(0);
   }, [workspace]);
-  import_react28.useEffect(() => {
+  import_react29.useEffect(() => {
     setFile(undefined);
     setNotice("");
     if (target2)
@@ -149978,8 +150184,28 @@ function PullRequestPanel({ workflow, target: target2, effects, close: close2 })
   const list2 = value4 && "entries" in value4 ? value4 : undefined;
   const data = value4 && "detail" in value4 ? value4 : undefined;
   const diff = value4 && "sources" in value4 ? value4 : undefined;
-  const files = diffFiles(diff?.sources.map((s) => s.diff).join(`
-`) ?? "");
+  const parsed = import_react29.useMemo(() => diffFiles(diff?.sources.map((s) => s.diff).join(`
+`) ?? ""), [diff]);
+  const { files, remaining, allFiles, showReviewed, setShowReviewed, toggle, isReviewed } = useReviewedFiles(parsed, marks, selection?.url, "pr");
+  function review2() {
+    const selected = files[file2 ?? cursor];
+    if (!selected)
+      return;
+    try {
+      toggle(selected);
+      if (!showReviewed) {
+        setFile(undefined);
+        setCursor(Math.max(0, Math.min(file2 ?? cursor, files.length - 2)));
+      }
+    } catch {
+      setNotice("Could not save review state");
+    }
+  }
+  function filter10() {
+    setFile(undefined);
+    setCursor(0);
+    setShowReviewed(!showReviewed);
+  }
   const busy = state2.status === "loading";
   const refresh2 = () => {
     if (target2)
@@ -150058,6 +150284,14 @@ function PullRequestPanel({ workflow, target: target2, effects, close: close2 })
       }
       return;
     }
+    if (diff && marks && ["v", "V"].includes(event.sequence)) {
+      event.preventDefault();
+      if (event.sequence === "V")
+        filter10();
+      else
+        review2();
+      return;
+    }
     if (selection && event.name === "o") {
       event.preventDefault();
       external(selection.url);
@@ -150110,7 +150344,7 @@ function PullRequestPanel({ workflow, target: target2, effects, close: close2 })
     },
     children: compact2 ? `${label} ` : label
   });
-  const buttons = (...items) => compact2 ? import_react28.createElement("box", { flexShrink: 0, flexDirection: "row", flexWrap: "wrap" }, ...items) : import_react28.createElement(import_react28.Fragment, null, ...items);
+  const buttons = (...items) => compact2 ? import_react29.createElement("box", { flexShrink: 0, flexDirection: "row", flexWrap: "wrap" }, ...items) : import_react29.createElement(import_react29.Fragment, null, ...items);
   const link2 = (action) => {
     if (target2 && selection)
       workflow.link(target2, selection, action);
@@ -150308,6 +150542,16 @@ More replies on host` : ""}`
                 fg: theme.muted,
                 children: "Local branch comparison; may differ from remote PR. Enter/click a file; Esc back."
               }),
+              marks && buttons(button2("[v Reviewed]", review2), button2(showReviewed ? "[V Hide reviewed]" : "[V Show reviewed]", filter10)),
+              /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
+                flexShrink: 0,
+                fg: theme.muted,
+                children: [
+                  remaining.length,
+                  " files left of ",
+                  allFiles.length
+                ]
+              }),
               (diff.incomplete || diff.sources.some((s) => s.truncated || s.patchesDeferred)) && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
                 fg: theme.red,
                 children: "Comparison incomplete. Use host diff for full changes."
@@ -150316,7 +150560,7 @@ More replies on host` : ""}`
                 flexShrink: 0,
                 fg: cursor === i ? theme.accent : theme.plain,
                 onMouseUp: () => setFile(i),
-                children: `${cursor === i ? "\u203A " : ""}${f.path} +${f.additions} \u2212${f.deletions}`
+                children: `${cursor === i ? "\u203A " : ""}${isReviewed(f) ? "\u2713 " : ""}${f.path} +${f.additions} \u2212${f.deletions}`
               }, i)) : files[file2]?.lines.map((line, i) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
                 flexShrink: 0,
                 fg: line.startsWith("+") ? theme.green : line.startsWith("-") ? theme.red : theme.plain,
@@ -150331,13 +150575,13 @@ More replies on host` : ""}`
 }
 
 // src/client/git-workflows.tsx
-var import_react39 = __toESM(require_react(), 1);
+var import_react40 = __toESM(require_react(), 1);
 
 // src/client/workspace.tsx
-var import_react37 = __toESM(require_react(), 1);
+var import_react38 = __toESM(require_react(), 1);
 
 // src/client/model-picker.tsx
-var import_react35 = __toESM(require_react(), 1);
+var import_react36 = __toESM(require_react(), 1);
 
 // vendor/t3/packages/client-runtime/src/state/providerInstanceDisplay.ts
 function humanizeSlug(slug) {
@@ -150567,7 +150811,7 @@ function resolveModelPreferences(settings5, legacy = {}) {
 }
 
 // src/client/requests.tsx
-var import_react30 = __toESM(require_react(), 1);
+var import_react31 = __toESM(require_react(), 1);
 import { decodePasteBytes } from "@opentui/core";
 
 // vendor/t3/packages/client-runtime/src/state/entities.ts
@@ -150735,21 +150979,21 @@ function RequestPanel({
   enabled,
   onEscape
 }) {
-  const value4 = import_react30.useRef(card.kind === "question" ? card.item.questions[0]?.initialAnswer ?? "" : "");
-  const [customText, setCustomText] = import_react30.useState(card.kind === "question" ? card.item.questions[0]?.initialAnswer ?? "" : "");
-  const [entered, setEntered] = import_react30.useState(false);
-  const [other, setOther] = import_react30.useState(card.kind === "question" && card.item.questions[0]?.initialAnswer !== undefined);
-  const [index3, setIndex] = import_react30.useState(0);
-  const [questionIndex, setQuestionIndex] = import_react30.useState(0);
-  const [selected, setSelected] = import_react30.useState([]);
-  const answers = import_react30.useRef({});
-  const [busy, setBusy] = import_react30.useState(false);
-  const sending = import_react30.useRef(false);
-  const [done4, setDone] = import_react30.useState(false);
-  const [error2, setError] = import_react30.useState("");
-  const scroll = import_react30.useRef(null);
-  import_react30.useEffect(() => scroll.current?.scrollChildIntoView(`row-${index3}`), [index3]);
-  import_react30.useEffect(() => () => {
+  const value4 = import_react31.useRef(card.kind === "question" ? card.item.questions[0]?.initialAnswer ?? "" : "");
+  const [customText, setCustomText] = import_react31.useState(card.kind === "question" ? card.item.questions[0]?.initialAnswer ?? "" : "");
+  const [entered, setEntered] = import_react31.useState(false);
+  const [other, setOther] = import_react31.useState(card.kind === "question" && card.item.questions[0]?.initialAnswer !== undefined);
+  const [index3, setIndex] = import_react31.useState(0);
+  const [questionIndex, setQuestionIndex] = import_react31.useState(0);
+  const [selected, setSelected] = import_react31.useState([]);
+  const answers = import_react31.useRef({});
+  const [busy, setBusy] = import_react31.useState(false);
+  const sending = import_react31.useRef(false);
+  const [done4, setDone] = import_react31.useState(false);
+  const [error2, setError] = import_react31.useState("");
+  const scroll = import_react31.useRef(null);
+  import_react31.useEffect(() => scroll.current?.scrollChildIntoView(`row-${index3}`), [index3]);
+  import_react31.useEffect(() => () => {
     value4.current = "";
   }, []);
   const question = card.kind === "question" ? card.item.questions[questionIndex] : undefined;
@@ -150968,7 +151212,7 @@ function RequestPanel({
 }
 
 // src/client/sidebar.tsx
-var import_react33 = __toESM(require_react(), 1);
+var import_react34 = __toESM(require_react(), 1);
 
 // vendor/t3/packages/shared/src/t3McpToolPresentation.ts
 function tool(labels2, summaryAction, icon9 = "t3-code", displayName = `${labels2[0]} ${labels2[3]}`) {
@@ -152181,7 +152425,7 @@ function projectColor(project2) {
 }
 
 // src/client/meters.tsx
-var import_react32 = __toESM(require_react(), 1);
+var import_react33 = __toESM(require_react(), 1);
 
 // vendor/t3/packages/shared/src/usageLimits.ts
 var MINUTE = 60000;
@@ -152271,8 +152515,8 @@ function formatContextWindowTokens(value4) {
 // src/client/meters.tsx
 function useUsageLimits(client) {
   const providers = useClientAtom(client, client.providers);
-  const [now2, setNow] = import_react32.useState(() => Math.floor(client.now() / 60000) * 60000);
-  import_react32.useEffect(() => {
+  const [now2, setNow] = import_react33.useState(() => Math.floor(client.now() / 60000) * 60000);
+  import_react33.useEffect(() => {
     const timer = setInterval(() => setNow(Math.floor(client.now() / 60000) * 60000), 60000);
     return () => clearInterval(timer);
   }, [client]);
@@ -152613,28 +152857,28 @@ function ThreadSidebar({
   tapOpens = false
 }) {
   const transcripts = useClientAtom(client, client.transcripts);
-  const waiting2 = import_react33.useMemo(() => new Set([...transcripts].filter(([, state2]) => pendingCard(state2.projection)).map(([id2]) => id2)), [transcripts]);
+  const waiting2 = import_react34.useMemo(() => new Set([...transcripts].filter(([, state2]) => pendingCard(state2.projection)).map(([id2]) => id2)), [transcripts]);
   const snapshot2 = useClientAtom(client, client.snapshot);
   const selected = useClientAtom(client, client.selectedThreadId);
   const visited = useClientAtom(client, client.visitedThreads);
   const providers = useClientAtom(client, client.providers);
-  const [hideMachine, setHideMachine] = import_react33.useState(false);
-  const [expanded, setExpanded] = import_react33.useState(new Set);
-  const [settledVisible, setSettledVisible] = import_react33.useState(SETTLED_TAIL_INITIAL_COUNT);
-  const [workingShelf, setWorkingShelf] = import_react33.useState(false);
-  const [wakeTick, setWakeTick] = import_react33.useState(0);
-  const [limitsOpen, setLimitsOpen] = import_react33.useState(true);
-  const [cursor, setCursor] = import_react33.useState();
-  const [offset, setOffset] = import_react33.useState(0);
-  const [revealed, setRevealed] = import_react33.useState();
-  import_react33.useEffect(() => {
+  const [hideMachine, setHideMachine] = import_react34.useState(false);
+  const [expanded, setExpanded] = import_react34.useState(new Set);
+  const [settledVisible, setSettledVisible] = import_react34.useState(SETTLED_TAIL_INITIAL_COUNT);
+  const [workingShelf, setWorkingShelf] = import_react34.useState(false);
+  const [wakeTick, setWakeTick] = import_react34.useState(0);
+  const [limitsOpen, setLimitsOpen] = import_react34.useState(true);
+  const [cursor, setCursor] = import_react34.useState();
+  const [offset, setOffset] = import_react34.useState(0);
+  const [revealed, setRevealed] = import_react34.useState();
+  import_react34.useEffect(() => {
     const timer = setInterval(() => setWakeTick((tick2) => tick2 + 1), 60000);
     return () => clearInterval(timer);
   }, []);
-  import_react33.useEffect(() => {
+  import_react34.useEffect(() => {
     client.boundary.sidebarWorkingShelf?.().then(setWorkingShelf).catch(() => {});
   }, [client]);
-  import_react33.useEffect(() => {
+  import_react34.useEffect(() => {
     const now2 = client.now();
     const wakes = (snapshot2?.threads ?? []).map((thread) => stamp(thread.snoozedUntil)).filter((wake) => wake > now2);
     if (!wakes.length)
@@ -152643,7 +152887,7 @@ function ThreadSidebar({
     const timer = setTimeout(() => setWakeTick((tick2) => tick2 + 1), delay3);
     return () => clearTimeout(timer);
   }, [client, snapshot2, wakeTick]);
-  const entries3 = import_react33.useMemo(() => {
+  const entries3 = import_react34.useMemo(() => {
     return sidebarEntries(snapshot2, {
       hideMachine,
       expanded,
@@ -152670,13 +152914,13 @@ function ThreadSidebar({
     wakeTick
   ]);
   const routes2 = useModelRoutes(client.boundary.modelRoutes, entries3.flatMap((entry) => entry.thread ? [entry.thread.id] : []));
-  const badged = import_react33.useMemo(() => entries3.map((entry) => {
+  const badged = import_react34.useMemo(() => entries3.map((entry) => {
     const route = entry.thread && routes2.get(entry.thread.id);
     return route ? { ...entry, route, text: `${entry.text} ${routeLabel(route)}` } : entry;
   }), [entries3, routes2]);
   const current2 = entries3.find((e) => e.key === cursor) ?? entries3.find((e) => e.thread?.id === selected) ?? entries3.find((e) => e.thread);
   const menuKey = wrapNames && onMenu ? (keyboardEnabled ? current2?.key : cursor) ?? current2?.key : undefined;
-  const rows = import_react33.useMemo(() => sidebarRows(badged, width2, { wrapNames, menuKey }), [badged, width2, wrapNames, menuKey]);
+  const rows = import_react34.useMemo(() => sidebarRows(badged, width2, { wrapNames, menuKey }), [badged, width2, wrapNames, menuKey]);
   const limits = useUsageLimits(client);
   const footer = limits.flatMap((provider2) => [
     ...limits.length > 1 ? wrapName(`${modelIcon(provider2.driver, "").glyph} ${provider2.instanceId}`, width2).map((text5) => [{ text: text5 }]) : [],
@@ -153011,7 +153255,7 @@ function windowWithHint(texts, cursor, width2, budget, hintLines, top) {
   return { win: windowLines(texts, cursor, width2, budget, top), hint: false };
 }
 function useWheelTop(cursor, count) {
-  const [scroll, setScroll] = import_react35.useState(null);
+  const [scroll, setScroll] = import_react36.useState(null);
   const live2 = scroll && scroll.cursor === cursor && scroll.count === count ? scroll : null;
   const onWheel = (start, last) => (event) => {
     const direction = event.scroll?.direction;
@@ -153102,19 +153346,19 @@ function ModelPicker({
   const snapshot2 = useClientAtom(client, client.snapshot);
   const id2 = useClientAtom(client, client.selectedThreadId);
   const thread = snapshot2?.threads.find((t) => t.id === id2);
-  const [favorites, setFavorites] = import_react35.useState([]);
-  const [entries3, setEntries] = import_react35.useState([]);
-  const [auto, setAuto] = import_react35.useState([]);
-  const [error2, setError] = import_react35.useState("");
-  const [notice, setNotice] = import_react35.useState("");
-  const [busy, setBusy] = import_react35.useState(false);
-  const [query2, setQuery] = import_react35.useState("");
-  const [filtering, setFiltering] = import_react35.useState(false);
-  const [cursor, setCursor] = import_react35.useState(0);
-  const [editing, setEditing] = import_react35.useState(false);
-  const [selection, setSelection] = import_react35.useState(effort ? thread?.modelSelection ?? client.registry.get(client.newModelSelection) ?? undefined : undefined);
-  const [mode2, setMode] = import_react35.useState(thread?.runtimeMode ?? client.registry.get(client.newRuntimeMode) ?? "approval-required");
-  import_react35.useEffect(() => {
+  const [favorites, setFavorites] = import_react36.useState([]);
+  const [entries3, setEntries] = import_react36.useState([]);
+  const [auto, setAuto] = import_react36.useState([]);
+  const [error2, setError] = import_react36.useState("");
+  const [notice, setNotice] = import_react36.useState("");
+  const [busy, setBusy] = import_react36.useState(false);
+  const [query2, setQuery] = import_react36.useState("");
+  const [filtering, setFiltering] = import_react36.useState(false);
+  const [cursor, setCursor] = import_react36.useState(0);
+  const [editing, setEditing] = import_react36.useState(false);
+  const [selection, setSelection] = import_react36.useState(effort ? thread?.modelSelection ?? client.registry.get(client.newModelSelection) ?? undefined : undefined);
+  const [mode2, setMode] = import_react36.useState(thread?.runtimeMode ?? client.registry.get(client.newRuntimeMode) ?? "approval-required");
+  import_react36.useEffect(() => {
     let stale = false;
     const fail16 = () => {
       if (!stale)
@@ -153445,7 +153689,7 @@ function ModelPicker({
                 children: lines.map((line, k) => {
                   const from = whole.indexOf(line, searched);
                   searched = from + line.length;
-                  return /* @__PURE__ */ import_jsx_runtime.jsxs(import_react35.Fragment, {
+                  return /* @__PURE__ */ import_jsx_runtime.jsxs(import_react36.Fragment, {
                     children: [
                       k ? `
   ` : active2 ? "\u203A " : "  ",
@@ -153747,8 +153991,8 @@ function NewThreadPicker({
   const compact2 = useLayout().compact;
   const snapshot2 = useClientAtom(client, client.snapshot);
   const projects = projectChoices(snapshot2?.projects ?? [], target2?.projectId);
-  const [cursor, setCursor] = import_react37.useState(0);
-  const [picked, setPicked] = import_react37.useState();
+  const [cursor, setCursor] = import_react38.useState(0);
+  const [picked, setPicked] = import_react38.useState();
   const next2 = (index3) => {
     if (projects[index3])
       setPicked(projects[index3]);
@@ -153881,13 +154125,13 @@ function WorkspacePicker({
   const wanted = projectId ?? target2?.projectId;
   const project2 = client.registry.get(client.snapshot)?.projects.find((p) => p.id === wanted) ?? client.registry.get(client.snapshot)?.projects[0];
   const root = project2?.workspaceRoot;
-  const [rows, setRows] = import_react37.useState([]);
-  const [cursor, setCursor] = import_react37.useState(0);
-  const [attempt2, setAttempt] = import_react37.useState(0);
-  const [error2, setError] = import_react37.useState("");
-  const [loading, setLoading] = import_react37.useState(true);
-  const [busy, setBusy] = import_react37.useState(false);
-  import_react37.useEffect(() => {
+  const [rows, setRows] = import_react38.useState([]);
+  const [cursor, setCursor] = import_react38.useState(0);
+  const [attempt2, setAttempt] = import_react38.useState(0);
+  const [error2, setError] = import_react38.useState("");
+  const [loading, setLoading] = import_react38.useState(true);
+  const [busy, setBusy] = import_react38.useState(false);
+  import_react38.useEffect(() => {
     let stale = false;
     setLoading(true);
     setError("");
@@ -154186,14 +154430,14 @@ function createBranchWorkflow(client, current2, busyWorkspace = () => false) {
   };
 }
 function BranchPanel({ workflow, target: target2, close: close2 }) {
-  const state2 = import_react39.useSyncExternalStore(workflow.subscribe, workflow.snapshot);
-  const [cursor, setCursor] = import_react39.useState(0);
-  const [creating, setCreating] = import_react39.useState(false);
-  const [worktrees, setWorktrees] = import_react39.useState(false);
-  const [name, setName] = import_react39.useState("");
+  const state2 = import_react40.useSyncExternalStore(workflow.subscribe, workflow.snapshot);
+  const [cursor, setCursor] = import_react40.useState(0);
+  const [creating, setCreating] = import_react40.useState(false);
+  const [worktrees, setWorktrees] = import_react40.useState(false);
+  const [name, setName] = import_react40.useState("");
   const key5 = target2 && workspaceKey(target2);
   const compact2 = useLayout().compact;
-  import_react39.useEffect(() => {
+  import_react40.useEffect(() => {
     setCursor(0);
     setCreating(false);
     setName("");
@@ -154415,7 +154659,7 @@ function BranchPanel({ workflow, target: target2, close: close2 }) {
 }
 
 // src/client/editor.tsx
-var import_react41 = __toESM(require_react(), 1);
+var import_react42 = __toESM(require_react(), 1);
 import { decodePasteBytes as decodePasteBytes2 } from "@opentui/core";
 
 // src/client/terminal-screen.ts
@@ -154561,9 +154805,9 @@ function EditorPanel({
   height,
   close: close2
 }) {
-  const [, paint] = import_react41.useState(0);
-  import_react41.useEffect(() => session?.subscribe(() => paint((n) => n + 1)), [session]);
-  import_react41.useEffect(() => {
+  const [, paint] = import_react42.useState(0);
+  import_react42.useEffect(() => session?.subscribe(() => paint((n) => n + 1)), [session]);
+  import_react42.useEffect(() => {
     session?.resize(Math.max(2, width2), Math.max(1, height - 2));
   }, [session, width2, height]);
   useKeyboard((key5) => {
@@ -154632,10 +154876,10 @@ function EditorPanel({
 }
 
 // src/client/launchers.tsx
-var import_react44 = __toESM(require_react(), 1);
+var import_react45 = __toESM(require_react(), 1);
 
 // src/client/agents.ts
-var import_react43 = __toESM(require_react(), 1);
+var import_react44 = __toESM(require_react(), 1);
 
 // vendor/t3/packages/client-runtime/src/state/threadRelationships.ts
 function edgeKey(edge) {
@@ -155021,7 +155265,7 @@ function useAgentRows(client, parentId) {
   const states = useClientAtom(client, client.transcripts);
   const projection = parentId ? states.get(parentId)?.projection ?? null : null;
   const subagents = projection?.subagents;
-  return import_react43.useMemo(() => deriveAgentRows({ threads: allThreads(client), parentId, projection }), [client, snapshot2, archives, parentId, subagents]);
+  return import_react44.useMemo(() => deriveAgentRows({ threads: allThreads(client), parentId, projection }), [client, snapshot2, archives, parentId, subagents]);
 }
 
 // src/client/launchers.tsx
@@ -155033,11 +155277,12 @@ function LaunchersPanel({
   close: close2,
   agents = noAgents,
   openAgent,
+  openTools,
   now: now2 = Date.now
 }) {
-  const [clock, setClock] = import_react44.useState(now2());
+  const [clock, setClock] = import_react45.useState(now2());
   const anyLive = agents.some((agent) => agent.live);
-  import_react44.useEffect(() => {
+  import_react45.useEffect(() => {
     if (!anyLive)
       return;
     const timer = setInterval(() => setClock(now2()), 1000);
@@ -155049,6 +155294,10 @@ function LaunchersPanel({
     { label: "Editor", letter: "e", run: () => open3("editor") },
     { label: "Terminal", letter: "t", run: () => open3("terminal") },
     ...shell2 ? [{ label: "Shell", letter: "s", run: shell2 }] : [],
+    ...openTools ? [
+      { label: "Agent checklist", letter: "c", run: () => openTools("tasks") },
+      { label: "PC health", letter: "h", run: () => openTools("health") }
+    ] : [],
     ...agents.length ? agents.map((agent, i) => ({
       label: agent.title,
       detail: [agent.state, agentElapsed(agent, clock)].filter(Boolean).join(" \xB7 "),
@@ -155057,8 +155306,8 @@ function LaunchersPanel({
     })) : [{ label: "No agents", letter: "a", run: () => {} }]
   ];
   const firstAgent = agents.length ? entries3.findIndex((entry) => entry.heading) : -1;
-  const [index3, setIndex] = import_react44.useState(0);
-  const [feedback, setFeedback] = import_react44.useState("");
+  const [index3, setIndex] = import_react45.useState(0);
+  const [feedback, setFeedback] = import_react45.useState("");
   const launch = (entry) => {
     if (!enabled)
       return;
@@ -155155,7 +155404,7 @@ function LaunchersPanel({
 }
 
 // src/client/terminal.tsx
-var import_react46 = __toESM(require_react(), 1);
+var import_react47 = __toESM(require_react(), 1);
 import { decodePasteBytes as decodePasteBytes3 } from "@opentui/core";
 var import_headless2 = __toESM(require_xterm_headless(), 1);
 function TerminalPanel({
@@ -155172,17 +155421,17 @@ function TerminalPanel({
 }) {
   const cols = Math.max(2, width2);
   const rows = Math.max(1, height - 1);
-  const size6 = import_react46.useRef({ cols, rows });
+  const size6 = import_react47.useRef({ cols, rows });
   size6.current = { cols, rows };
   const live2 = useClientAtom(client, client.status) === "live";
-  const term = import_react46.useRef(undefined);
-  const session = import_react46.useRef(undefined);
-  const [state2, setState] = import_react46.useState("connecting");
-  const [label, setLabel] = import_react46.useState("");
-  const [error2, setError] = import_react46.useState("");
-  const [retry5, setRetry] = import_react46.useState(0);
-  const [frame, setFrame] = import_react46.useState(0);
-  import_react46.useEffect(() => {
+  const term = import_react47.useRef(undefined);
+  const session = import_react47.useRef(undefined);
+  const [state2, setState] = import_react47.useState("connecting");
+  const [label, setLabel] = import_react47.useState("");
+  const [error2, setError] = import_react47.useState("");
+  const [retry5, setRetry] = import_react47.useState(0);
+  const [frame, setFrame] = import_react47.useState(0);
+  import_react47.useEffect(() => {
     if (!threadId || !cwd || !live2 || !client.terminalAvailable)
       return;
     const screen2 = new import_headless2.Terminal({ ...size6.current, scrollback: 5000, allowProposedApi: true });
@@ -155255,7 +155504,7 @@ function TerminalPanel({
       session.current = undefined;
     };
   }, [client, threadId, cwd, worktreePath, live2, retry5]);
-  import_react46.useEffect(() => {
+  import_react47.useEffect(() => {
     const screen2 = term.current;
     if (!screen2 || screen2.cols === cols && screen2.rows === rows)
       return;
@@ -155276,7 +155525,7 @@ function TerminalPanel({
       session.current?.send({ kind: "write", data: data.slice(at, at + 32768) });
   };
   const pasteText = (text5) => write(term.current?.modes.bracketedPasteMode ? `\x1B[200~${text5}\x1B[201~` : text5.replace(/\r?\n/g, "\r"));
-  import_react46.useEffect(() => {
+  import_react47.useEffect(() => {
     if (!queuedRun)
       return;
     if (queuedRun.threadId !== threadId)
@@ -155309,7 +155558,7 @@ function TerminalPanel({
       return;
     pasteText(text5);
   });
-  const screen = import_react46.useMemo(() => term.current ? screenText(term.current, enabled && state2 === "running") : undefined, [frame, enabled, state2, cols, rows]);
+  const screen = import_react47.useMemo(() => term.current ? screenText(term.current, enabled && state2 === "running") : undefined, [frame, enabled, state2, cols, rows]);
   const button2 = (text5, action) => /* @__PURE__ */ import_jsx_runtime.jsx("box", {
     marginLeft: 1,
     onMouseUp: (event) => {
@@ -155367,10 +155616,10 @@ function TerminalPanel({
 }
 
 // src/client/files.tsx
-var import_react49 = __toESM(require_react(), 1);
+var import_react50 = __toESM(require_react(), 1);
 
 // src/client/image-preview.tsx
-var import_react48 = __toESM(require_react(), 1);
+var import_react49 = __toESM(require_react(), 1);
 var loadedRemote = new Set;
 function ImagePreview({
   image: image2,
@@ -155385,16 +155634,16 @@ function ImagePreview({
   visibleHeight
 }) {
   const kind = mediaKind(image2.source);
-  const [bytes2, setBytes] = import_react48.useState();
-  const [info, setInfo] = import_react48.useState();
-  const [failed, setFailed] = import_react48.useState(false);
-  const [, consent] = import_react48.useState(0);
+  const [bytes2, setBytes] = import_react49.useState();
+  const [info, setInfo] = import_react49.useState();
+  const [failed, setFailed] = import_react49.useState(false);
+  const [, consent] = import_react49.useState(0);
   const remote2 = isRemoteSource(image2.source);
   const drawable = media().rung !== "none";
   const allowed = !remote2 || drawable && loadedRemote.has(image2.source);
   const load = kind === "image" && allowed ? effects?.loadImage : undefined;
   const inspect2 = kind === "image" ? undefined : effects?.inspectMedia;
-  import_react48.useEffect(() => {
+  import_react49.useEffect(() => {
     let active2 = true;
     setBytes(undefined);
     setInfo(undefined);
@@ -155554,9 +155803,9 @@ function InlineImage({
   fallback = "[image]"
 }) {
   const { rung, hint } = media();
-  const [failed, setFailed] = import_react48.useState(false);
-  import_react48.useEffect(() => setFailed(false), [bytes2]);
-  import_react48.useEffect(() => {
+  const [failed, setFailed] = import_react49.useState(false);
+  import_react49.useEffect(() => setFailed(false), [bytes2]);
+  import_react49.useEffect(() => {
     if (hint)
       mediaFellBack();
   }, [hint]);
@@ -155604,7 +155853,7 @@ function FilesPanel({
   peekDelay = 80
 }) {
   const renderer = useRenderer();
-  import_react49.useEffect(() => {
+  import_react50.useEffect(() => {
     const refresh2 = () => {
       loads.current.clear();
       setRetry((n) => n + 1);
@@ -155614,30 +155863,30 @@ function FilesPanel({
       renderer.off("focus", refresh2);
     };
   }, [renderer]);
-  const [mode2, setMode] = import_react49.useState("tree");
-  const [query2, setQuery] = import_react49.useState("");
-  const [draft, setDraft] = import_react49.useState("");
-  const [editing, setEditing] = import_react49.useState(false);
-  const [expanded, setExpanded] = import_react49.useState([]);
-  const [rows, setRows] = import_react49.useState([]);
-  const [index3, setIndex] = import_react49.useState(0);
-  const [file2, setFile] = import_react49.useState();
-  const [line, setLine] = import_react49.useState(0);
-  const [preview2, setPreview] = import_react49.useState();
-  const [peeking, setPeeking] = import_react49.useState(true);
-  const [peek2, setPeek] = import_react49.useState();
-  const [loading, setLoading] = import_react49.useState(false);
-  const [error2, setError] = import_react49.useState("");
-  const [notice, setNotice] = import_react49.useState("");
-  const [saveTarget, setSaveTarget] = import_react49.useState();
-  const [saveNotice, setSaveNotice] = import_react49.useState("");
-  const [saving, setSaving] = import_react49.useState(false);
-  const saveBusy = import_react49.useRef(false);
-  const [retry5, setRetry] = import_react49.useState(0);
-  const readGeneration = import_react49.useRef(0);
-  const listings = import_react49.useRef(new Map);
-  const lastView = import_react49.useRef("");
-  const loads = import_react49.useRef(new Map);
+  const [mode2, setMode] = import_react50.useState("tree");
+  const [query2, setQuery] = import_react50.useState("");
+  const [draft, setDraft] = import_react50.useState("");
+  const [editing, setEditing] = import_react50.useState(false);
+  const [expanded, setExpanded] = import_react50.useState([]);
+  const [rows, setRows] = import_react50.useState([]);
+  const [index3, setIndex] = import_react50.useState(0);
+  const [file2, setFile] = import_react50.useState();
+  const [line, setLine] = import_react50.useState(0);
+  const [preview2, setPreview] = import_react50.useState();
+  const [peeking, setPeeking] = import_react50.useState(true);
+  const [peek2, setPeek] = import_react50.useState();
+  const [loading, setLoading] = import_react50.useState(false);
+  const [error2, setError] = import_react50.useState("");
+  const [notice, setNotice] = import_react50.useState("");
+  const [saveTarget, setSaveTarget] = import_react50.useState();
+  const [saveNotice, setSaveNotice] = import_react50.useState("");
+  const [saving, setSaving] = import_react50.useState(false);
+  const saveBusy = import_react50.useRef(false);
+  const [retry5, setRetry] = import_react50.useState(0);
+  const readGeneration = import_react50.useRef(0);
+  const listings = import_react50.useRef(new Map);
+  const lastView = import_react50.useRef("");
+  const loads = import_react50.useRef(new Map);
   const loadImage = effects?.loadImage;
   const load = (target2) => {
     const key5 = `${cwd}\x00${target2}`;
@@ -155652,7 +155901,7 @@ function FilesPanel({
     fresh.catch(() => loads.current.delete(key5));
     return fresh;
   };
-  import_react49.useEffect(() => {
+  import_react50.useEffect(() => {
     listings.current.clear();
     loads.current.clear();
     setExpanded([]);
@@ -155661,13 +155910,13 @@ function FilesPanel({
     setQuery("");
     setMode("tree");
   }, [cwd]);
-  import_react49.useEffect(() => {
+  import_react50.useEffect(() => {
     if (path) {
       setFile(path.replace(/:\d+(?::\d+)?$/, ""));
       setLine(Math.max(0, Number(path.match(/:(\d+)(?::\d+)?$/)?.[1] ?? 1) - 1));
     }
   }, [path, cwd]);
-  import_react49.useEffect(() => {
+  import_react50.useEffect(() => {
     if (!cwd)
       return;
     let current2 = true;
@@ -155752,7 +156001,7 @@ function FilesPanel({
       current2 = false;
     };
   }, [api, cwd, mode2, query2, expanded, retry5]);
-  import_react49.useEffect(() => {
+  import_react50.useEffect(() => {
     const generation = ++readGeneration.current;
     setPreview(undefined);
     setError("");
@@ -155773,7 +156022,7 @@ function FilesPanel({
       readGeneration.current++;
     };
   }, [api, cwd, file2, retry5]);
-  const lines = import_react49.useMemo(() => preview2 && ("text" in preview2) ? preview2.text.contents.split(`
+  const lines = import_react50.useMemo(() => preview2 && ("text" in preview2) ? preview2.text.contents.split(`
 `) : [], [preview2]);
   const visible = Math.max(1, height - 9);
   const peekRows = peeking && !file2 && visible >= 12 ? Math.floor(visible * 0.55) - 1 : 0;
@@ -155812,7 +156061,7 @@ function FilesPanel({
     }
   };
   const peekPath = peekRows && cursor?.kind === "file" ? cursor.path : undefined;
-  import_react49.useEffect(() => {
+  import_react50.useEffect(() => {
     setPeek(peekPath ? { path: peekPath } : undefined);
     if (!peekPath || !cwd)
       return;
@@ -156162,8 +156411,299 @@ function FilesPanel({
   });
 }
 
+// src/client/thread-tools.tsx
+var import_react52 = __toESM(require_react(), 1);
+
+// src/client/mcp-config.ts
+import { readFile as readFile6 } from "fs/promises";
+import { homedir as homedir7 } from "os";
+import { join as join10 } from "path";
+function section(value4) {
+  return value4 && typeof value4 === "object" && !Array.isArray(value4) ? value4 : {};
+}
+async function localMcpConfig(driver, cwd) {
+  const names = new Map;
+  const add4 = (value4, scope3) => {
+    for (const [name, spec] of Object.entries(section(value4))) {
+      const config = section(spec);
+      names.set(name, scope3 + (config.enabled === false || config.disabled === true ? " \xB7 disabled" : ""));
+    }
+  };
+  async function read2(path, toml = false) {
+    try {
+      const text5 = await readFile6(path, "utf8");
+      return section(toml ? Bun.TOML.parse(text5) : parseJsonc(text5).value);
+    } catch {
+      return {};
+    }
+  }
+  if (driver === "codex") {
+    add4((await read2(join10(process.env.CODEX_HOME ?? join10(homedir7(), ".codex"), "config.toml"), true)).mcp_servers, "Codex config");
+    if (cwd)
+      add4((await read2(join10(cwd, ".codex/config.toml"), true)).mcp_servers, "project config");
+  } else if (driver === "claudeAgent" || driver === "claudeCode" || driver === "claude") {
+    const config = await read2(join10(homedir7(), ".claude.json"));
+    add4(config.mcpServers, "Claude user config");
+    if (cwd) {
+      add4((await read2(join10(cwd, ".mcp.json"))).mcpServers, "project config");
+      add4(section(section(config.projects)[cwd]).mcpServers, "Claude local config");
+    }
+  } else if (/opencode/i.test(driver)) {
+    for (const dir of [
+      join10(process.env.XDG_CONFIG_HOME ?? join10(homedir7(), ".config"), "opencode"),
+      cwd
+    ]) {
+      if (!dir)
+        continue;
+      for (const filename of ["opencode.json", "opencode.jsonc"])
+        add4((await read2(join10(dir, filename))).mcp, "OpenCode config");
+    }
+  }
+  return [...names].sort(([a], [b]) => a.localeCompare(b)).map(([name, scope3]) => name + " \xB7 " + scope3);
+}
+
+// src/client/thread-tools.tsx
+var toolTitles = {
+  mcp: "MCP servers",
+  tasks: "Agent checklist",
+  health: "PC health",
+  bookmarks: "Project bookmarks"
+};
+function taskRows(projection) {
+  const plan = projection?.plans.findLast((p) => p.kind === "todo_list" && p.status !== "superseded");
+  const item = projection?.visibleTurnItems.map((r) => r.item).findLast((i) => i.type === "todo_list");
+  const steps = plan?.kind === "todo_list" && plan.steps.length ? plan.steps : item?.steps ?? [];
+  const rows = steps.map((s) => ({
+    label: (s.status === "completed" ? "\u2713 " : s.status === "running" ? "\u25B6 " : "\u25A1 ") + s.text
+  }));
+  rows.unshift({
+    label: steps.length ? steps.filter((s) => s.status === "completed").length + " of " + steps.length + " done" : "No agent checklist in this thread."
+  });
+  return rows;
+}
+function Checklist({
+  projection,
+  enabled
+}) {
+  const scroll = import_react52.useRef(null);
+  useKeyboard((key5) => {
+    if (!enabled || key5.defaultPrevented || key5.ctrl || key5.meta)
+      return;
+    const delta = ["up", "k"].includes(key5.name) ? -1 : ["down", "j"].includes(key5.name) ? 1 : 0;
+    if (delta) {
+      key5.preventDefault();
+      scroll.current?.scrollBy(delta);
+    }
+  });
+  return /* @__PURE__ */ import_jsx_runtime.jsx("scrollbox", {
+    ref: scroll,
+    height: "100%",
+    children: taskRows(projection).map((row, i) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+      fg: i === 0 ? theme.accent : theme.plain,
+      children: row.label
+    }, i))
+  });
+}
+function ThreadTools({
+  page,
+  client,
+  thread,
+  projection,
+  health,
+  jump,
+  close: close2,
+  height
+}) {
+  const [index3, setIndex] = import_react52.useState(0);
+  const [expanded, setExpanded] = import_react52.useState();
+  const [configured, setConfigured] = import_react52.useState([]);
+  const [servers, setServers] = import_react52.useState();
+  const [status2, setStatus] = import_react52.useState("");
+  const [busy, setBusy] = import_react52.useState(false);
+  const [revision, setRevision] = import_react52.useState(0);
+  import_react52.useEffect(() => {
+    if (page !== "mcp" || !thread)
+      return;
+    let active2 = true;
+    setServers(undefined);
+    setStatus("Reading thread configuration\u2026");
+    client.threadTools(thread.id).then((result3) => {
+      if (active2) {
+        setServers(result3);
+        setStatus("");
+      }
+    }, async () => {
+      const snapshot2 = client.registry.get(client.snapshot);
+      const cwd = thread.worktreePath ?? snapshot2?.projects.find((p) => p.id === thread.projectId)?.workspaceRoot;
+      const providers = client.registry.get(client.providers);
+      const driver = providers.find((p) => p.instanceId === thread.providerInstanceId)?.driver ?? thread.providerInstanceId;
+      const local = client.boundary.localHost ? await localMcpConfig(driver, cwd) : [];
+      if (active2) {
+        setConfigured(local);
+        setStatus("Server inventory unavailable \xB7 provider configuration and observed calls only");
+      }
+    });
+    return () => {
+      active2 = false;
+    };
+  }, [page, client, thread?.id, revision]);
+  let rows = [];
+  if (page === "health")
+    rows = [
+      { label: health ?? "Host metrics unavailable for this connection." }
+    ];
+  if (page === "tasks") {
+    rows = taskRows(projection);
+  }
+  if (page === "bookmarks" && thread) {
+    try {
+      rows = (client.boundary.marks?.bookmarks(thread.projectId) ?? []).map((mark2) => ({
+        label: (client.registry.get(client.snapshot)?.threads.find((t) => t.id === mark2.thread)?.title ?? "Saved thread") + " \xB7 " + mark2.label,
+        run: () => jump(mark2)
+      }));
+    } catch {
+      rows = [{ label: "Could not read bookmarks." }];
+    }
+    if (!rows.length)
+      rows.push({ label: "Right-click a message and choose Add bookmark." });
+  }
+  if (page === "mcp") {
+    const history = new Map;
+    const labels2 = new Map;
+    for (const entry of configured)
+      labels2.set(entry.split(" \xB7 ")[0], entry);
+    if (!servers && status2.startsWith("Server inventory unavailable"))
+      labels2.set("t3-code", "t3-code \xB7 T3 built-in integration");
+    for (const { item } of projection?.visibleTurnItems ?? []) {
+      if (item.type !== "dynamic_tool" || !item.toolName)
+        continue;
+      const match10 = /^mcp__(.+?)__(.+)$/.exec(item.toolName) ?? /^([^.]+)\.(.+)$/.exec(item.toolName);
+      if (!match10)
+        continue;
+      const [, server2, tool2] = match10;
+      const calls = history.get(server2) ?? new Map;
+      calls.set(tool2, item.status === "failed");
+      history.set(server2, calls);
+      if (!labels2.has(server2))
+        labels2.set(server2, server2 + " \xB7 recorded namespace");
+    }
+    for (const server2 of servers?.mcpServers ?? [])
+      labels2.set(server2.name, (server2.enabled ? "\u2713 " : "\u25A1 ") + server2.name + " \xB7 " + server2.definedBy + " default " + (server2.settingsEnabled ? "on" : "off"));
+    for (const [name, label] of labels2) {
+      rows.push({
+        label: (expanded === name ? "\u25BE " : "\u25B8 ") + label,
+        run: () => setExpanded(expanded === name ? undefined : name)
+      });
+      if (expanded !== name)
+        continue;
+      const s = servers?.mcpServers.find((server2) => server2.name === name);
+      if (s)
+        rows.push({
+          label: s.enabled ? "  Disable in this thread" : "  Enable in this thread",
+          run: async () => {
+            if (!thread || busy)
+              return;
+            const overrides = thread.toolOverrides ?? {};
+            const mcpServers = {
+              ...overrides.mcpServers,
+              [s.name]: !s.enabled
+            };
+            if (s.enabled !== s.settingsEnabled)
+              delete mcpServers[s.name];
+            setBusy(true);
+            try {
+              await client.dispatch({
+                type: "thread.tool-overrides.set",
+                commandId: CommandId.make(crypto.randomUUID()),
+                threadId: thread.id,
+                toolOverrides: { ...overrides, mcpServers }
+              });
+              setRevision((n) => n + 1);
+            } catch (error2) {
+              setStatus("Change refused. Finish active work and check server permissions.");
+            } finally {
+              setBusy(false);
+            }
+          }
+        });
+      const calls = history.get(name);
+      if (!calls?.size)
+        rows.push({ label: "  No tools recorded in loaded history" });
+      for (const [tool2, failed] of calls ?? [])
+        rows.push({
+          label: "  " + tool2 + (failed ? " \xB7 last call failed" : "")
+        });
+    }
+    if (!rows.length && !busy)
+      rows.push({ label: "No MCP servers or recorded calls to display." });
+  }
+  const selected = Math.max(0, Math.min(index3, rows.length - 1));
+  const visible = Math.max(1, Math.floor(height * 0.65) - 5);
+  const start = Math.max(0, selected - visible + 1);
+  const move = (delta) => setIndex(Math.max(0, Math.min(rows.length - 1, selected + delta)));
+  useKeyboard((key5) => {
+    if (key5.defaultPrevented)
+      return;
+    if (key5.name === "up" || key5.name === "k")
+      move(-1);
+    else if (key5.name === "down" || key5.name === "j")
+      move(1);
+    else if (key5.name === "return")
+      rows[selected]?.run?.();
+    else
+      return;
+    key5.preventDefault();
+  });
+  return /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+    position: "absolute",
+    top: "12%",
+    left: "5%",
+    width: "90%",
+    height: Math.min(Math.max(5, rows.length + (status2 ? 6 : 4)), Math.max(5, Math.floor(height * 0.75))),
+    backgroundColor: theme.canvas,
+    border: true,
+    title: toolTitles[page],
+    titleColor: theme.accent,
+    flexDirection: "column",
+    onMouseScroll: (e) => move(e.scroll?.direction === "up" ? -1 : 1),
+    children: [
+      status2 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        fg: theme.muted,
+        flexShrink: 0,
+        children: status2
+      }),
+      /* @__PURE__ */ import_jsx_runtime.jsx("scrollbox", {
+        minHeight: 1,
+        flexGrow: 1,
+        children: rows.slice(start, start + visible).map((r, i) => /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
+          fg: selected === start + i ? theme.accent : theme.plain,
+          onMouseUp: (e) => {
+            if (e.button === 0) {
+              setIndex(start + i);
+              r.run?.();
+            }
+          },
+          children: [
+            selected === start + i ? "\u203A " : "  ",
+            r.label
+          ]
+        }, start + i))
+      }),
+      /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        fg: theme.accent,
+        flexShrink: 0,
+        onMouseUp: (e) => {
+          if (e.button === 0)
+            close2();
+        },
+        children: "[Esc Close]"
+      })
+    ]
+  });
+}
+
 // src/client/thread-palette.tsx
-var import_react51 = __toESM(require_react(), 1);
+var import_react54 = __toESM(require_react(), 1);
 var oneLine = (value4) => value4.replace(/\s+/g, " ").trim().slice(0, 220);
 function attentionReason(thread, visited, now2) {
   if (thread.archivedAt || thread.deletedAt || thread.settledOverride === "settled" || thread.lineage.relationshipToParent === "subagent")
@@ -156193,6 +156733,7 @@ function ThreadPalette({
   close: close2,
   newThread,
   attention,
+  openTools,
   width: width2,
   height
 }) {
@@ -156200,14 +156741,14 @@ function ThreadPalette({
   useClientAtom(client, client.snapshot);
   useClientAtom(client, client.archives);
   const visited = useClientAtom(client, client.visitedThreads);
-  const [query2, setQuery] = import_react51.useState("");
-  const [cursor, setCursor] = import_react51.useState(0);
-  const [prompt, setPrompt] = import_react51.useState();
-  const [error2, setError] = import_react51.useState("");
-  const [busy, setBusy] = import_react51.useState(false);
-  const [matches, setMatches] = import_react51.useState([]);
-  const [loading, setLoading] = import_react51.useState(false);
-  import_react51.useEffect(() => {
+  const [query2, setQuery] = import_react54.useState("");
+  const [cursor, setCursor] = import_react54.useState(0);
+  const [prompt, setPrompt] = import_react54.useState();
+  const [error2, setError] = import_react54.useState("");
+  const [busy, setBusy] = import_react54.useState(false);
+  const [matches, setMatches] = import_react54.useState([]);
+  const [loading, setLoading] = import_react54.useState(false);
+  import_react54.useEffect(() => {
     if (mode2 !== "search")
       return;
     let stale = false;
@@ -156236,9 +156777,9 @@ function ThreadPalette({
     const reason = attentionReason(thread, visited.get(thread.id), new Date(client.now()).toISOString());
     return reason ? [{ thread, ...reason }] : [];
   }).sort((a, b) => a.priority - b.priority || toEpochMillis2(b.thread.updatedAt) - toEpochMillis2(a.thread.updatedAt)) : [];
-  const [details, setDetails] = import_react51.useState({});
+  const [details, setDetails] = import_react54.useState({});
   const requests = JSON.stringify(attentionRows.flatMap(({ thread }) => thread.pendingRuntimeRequest ? [[thread.id, thread.pendingRuntimeRequest.id]] : []));
-  import_react51.useEffect(() => {
+  import_react54.useEffect(() => {
     if (mode2 !== "attention")
       return;
     const abort = new AbortController;
@@ -156270,6 +156811,11 @@ function ThreadPalette({
     const detail = request2 && details[request2.id];
     return { key: thread.id, thread, label: `${thread.title} \xB7 ${label}${detail ? `: ${detail}` : ""}` };
   }) : [
+    ...openTools && mode2 === "palette" ? ["mcp", "bookmarks"].map((page) => ({
+      key: page,
+      toolPage: page,
+      label: toolTitles[page]
+    })) : [],
     ...[...threadActions, "undo"].map((action) => ({
       key: action,
       action,
@@ -156288,6 +156834,10 @@ function ThreadPalette({
     if (busy || !row)
       return;
     setError("");
+    if (row.toolPage) {
+      openTools?.(row.toolPage);
+      return;
+    }
     if (row.action === "attention") {
       attention?.();
       return;
@@ -156770,13 +157320,13 @@ function createDictation(client, effects, notice = () => {}, messageMs = MESSAGE
 }
 
 // src/client/composer.tsx
-var import_react55 = __toESM(require_react(), 1);
+var import_react58 = __toESM(require_react(), 1);
 
 // src/client/spell-ui.tsx
 import {
   SyntaxStyle
 } from "@opentui/core";
-var import_react54 = __toESM(require_react(), 1);
+var import_react57 = __toESM(require_react(), 1);
 var HIGHLIGHT_REF = 4242;
 var MAX_SUGGESTIONS = 5;
 function misspellingForCaret(found, caret) {
@@ -156793,14 +157343,14 @@ function useSpellCheck({
 }) {
   const renderer = useRenderer();
   const { width: screenWidth, height: screenHeight } = useTerminalDimensions();
-  const [version2, setVersion] = import_react54.useState(0);
-  const [menu, setMenu] = import_react54.useState();
-  const [notice, setNotice] = import_react54.useState("");
-  import_react54.useEffect(() => spell?.subscribe(() => setVersion((v) => v + 1)), [spell]);
-  const style = import_react54.useMemo(() => spell ? SyntaxStyle.fromStyles({ misspelled: { fg: theme.red, underline: true } }, renderer.nativeScene) : undefined, [spell, renderer]);
-  const found = import_react54.useMemo(() => spell?.check(text5) ?? [], [spell, text5, version2]);
+  const [version2, setVersion] = import_react57.useState(0);
+  const [menu, setMenu] = import_react57.useState();
+  const [notice, setNotice] = import_react57.useState("");
+  import_react57.useEffect(() => spell?.subscribe(() => setVersion((v) => v + 1)), [spell]);
+  const style = import_react57.useMemo(() => spell ? SyntaxStyle.fromStyles({ misspelled: { fg: theme.red, underline: true } }, renderer.nativeScene) : undefined, [spell, renderer]);
+  const found = import_react57.useMemo(() => spell?.check(text5) ?? [], [spell, text5, version2]);
   const open3 = menu ? undefined : found.find((m) => m.start <= caret && caret <= m.end);
-  import_react54.useEffect(() => {
+  import_react57.useEffect(() => {
     const target2 = editor2.current;
     if (!target2 || !style)
       return;
@@ -156821,11 +157371,11 @@ function useSpellCheck({
           hlRef: HIGHLIGHT_REF
         });
   }, [editor2, style, found, open3, text5]);
-  import_react54.useEffect(() => {
+  import_react57.useEffect(() => {
     setMenu(undefined);
     setNotice("");
   }, [text5]);
-  const show = import_react54.useCallback((m, x, y, editing = false) => {
+  const show = import_react57.useCallback((m, x, y, editing = false) => {
     const replace = (value4) => {
       if (!m || editor2.current?.plainText.slice(m.start, m.end) !== m.word)
         return;
@@ -157952,6 +158502,11 @@ function createComposer(client, storage) {
         ]
       });
     },
+    replaceImage(id2, key5, bytes2) {
+      validateClipboardPng(bytes2);
+      const all4 = client.registry.get(images);
+      client.registry.set(images, { ...all4, [id2]: (all4[id2] ?? []).map((image2) => image2.key === key5 ? { ...image2, bytes: bytes2 } : image2) });
+    },
     removeImage(id2, key5) {
       if (client.registry.get(busy))
         return;
@@ -158265,18 +158820,19 @@ function ThreadComposer({
   width: width2,
   onRows,
   onInputFocus,
+  onMcp,
   onSent
 }) {
-  const composer = import_react55.useMemo(() => createComposer(client, client.boundary.drafts), [client]);
-  const localDictation = import_react55.useMemo(() => createDictation(client, effects), [client, effects]);
+  const composer = import_react58.useMemo(() => createComposer(client, client.boundary.drafts), [client]);
+  const localDictation = import_react58.useMemo(() => createDictation(client, effects), [client, effects]);
   const dictation = suppliedDictation ?? localDictation;
-  import_react55.useEffect(() => () => localDictation.dispose(), [localDictation]);
-  import_react55.useEffect(() => dictation.setFallback((origin2, text5) => {
+  import_react58.useEffect(() => () => localDictation.dispose(), [localDictation]);
+  import_react58.useEffect(() => dictation.setFallback((origin2, text5) => {
     const draft = client.registry.get(composer.drafts)[origin2] ?? "";
     composer.setDraft(origin2, draft + (draft && !/\s$/.test(draft) ? " " : "") + text5);
   }), [client, composer, dictation]);
   useClientAtom(client, client.transcripts);
-  const [leaveCard, setLeaveCard] = import_react55.useState();
+  const [leaveCard, setLeaveCard] = import_react58.useState();
   const id2 = useClientAtom(client, client.selectedThreadId);
   const card = id2 ? pendingCard(client.getThread(id2).projection) : undefined;
   const cardKey = card && `${id2}:${requestKey(card)}`;
@@ -158287,7 +158843,7 @@ function ThreadComposer({
       setLeaveCard(answering ? cardKey : undefined);
     }
   });
-  import_react55.useEffect(() => {
+  import_react58.useEffect(() => {
     client.boundary.sendShortcut?.().then((value4) => client.registry.set(composer.shortcut, value4)).catch(() => {});
     return () => {
       composer.flush();
@@ -158321,6 +158877,7 @@ function ThreadComposer({
         width: width2,
         onRows,
         onInputFocus,
+        onMcp,
         onSent
       }, id2)
     ]
@@ -158339,15 +158896,16 @@ function Editor({
   width: width2,
   onRows,
   onInputFocus,
+  onMcp,
   onSent
 }) {
   const terminal2 = useTerminalDimensions();
   const images = useClientAtom(client, composer.images)[id2] ?? [];
-  const [mediaStatus, setMediaStatus] = import_react55.useState("");
-  const [mediaBusy, setMediaBusy] = import_react55.useState(false);
-  const mediaLock = import_react55.useRef(false);
-  const micState = import_react55.useSyncExternalStore(dictation.subscribe, dictation.getSnapshot);
-  const micMessage = import_react55.useSyncExternalStore(dictation.subscribe, dictation.getMessage);
+  const [mediaStatus, setMediaStatus] = import_react58.useState("");
+  const [mediaBusy, setMediaBusy] = import_react58.useState(false);
+  const mediaLock = import_react58.useRef(false);
+  const micState = import_react58.useSyncExternalStore(dictation.subscribe, dictation.getSnapshot);
+  const micMessage = import_react58.useSyncExternalStore(dictation.subscribe, dictation.getMessage);
   const recording = micState === "recording";
   const micLabel = recording ? effects?.toggleDictation ? "Stop mic" : "Recording" : micState === "transcribing" ? "Transcribing" : "mic";
   async function media3(kind) {
@@ -158408,26 +158966,26 @@ function Editor({
   const shortcut = useClientAtom(client, composer.shortcut);
   useClientAtom(client, client.transcripts);
   const snapshot2 = useClientAtom(client, client.snapshot);
-  const editor2 = import_react55.useRef(null);
-  const published = import_react55.useRef(client.registry.get(composer.drafts)[id2] ?? "");
+  const editor2 = import_react58.useRef(null);
+  const published = import_react58.useRef(client.registry.get(composer.drafts)[id2] ?? "");
   const publish2 = (value4) => {
     published.current = value4;
     composer.setDraft(id2, value4);
   };
-  import_react55.useEffect(() => dictation.register(id2, (value4) => {
+  import_react58.useEffect(() => dictation.register(id2, (value4) => {
     if (editor2.current) {
       editor2.current.insertText(value4);
       publish2(editor2.current.plainText);
     }
   }), [dictation, composer, id2]);
-  const [edit, setEdit] = import_react55.useState();
-  const [choices, setChoices] = import_react55.useState([]);
-  const [choice, setChoice] = import_react55.useState(0);
-  const [completionError, setCompletionError] = import_react55.useState("");
-  const [queuedIndex, setQueuedIndex] = import_react55.useState(0);
-  const [cursor, setCursor] = import_react55.useState(0);
+  const [edit, setEdit] = import_react58.useState();
+  const [choices, setChoices] = import_react58.useState([]);
+  const [choice, setChoice] = import_react58.useState(0);
+  const [completionError, setCompletionError] = import_react58.useState("");
+  const [queuedIndex, setQueuedIndex] = import_react58.useState(0);
+  const [cursor, setCursor] = import_react58.useState(0);
   const text5 = drafts[id2] ?? "";
-  const root = import_react55.useRef(null);
+  const root = import_react58.useRef(null);
   const preview2 = collapsed && !enabled && text5.length > 0;
   const spell = useSpellCheck({
     spell: effects?.spell,
@@ -158490,7 +159048,7 @@ function Editor({
   const project2 = snapshot2?.projects.find((project3) => project3.id === thread?.projectId);
   const instanceId = thread?.modelSelection.instanceId;
   const cwd = thread?.worktreePath ?? project2?.workspaceRoot;
-  import_react55.useEffect(() => {
+  import_react58.useEffect(() => {
     const latest = client.registry.get(composer.drafts)[id2] ?? "";
     if (latest === published.current)
       return;
@@ -158498,7 +159056,7 @@ function Editor({
     if (editor2.current && editor2.current.plainText !== latest)
       editor2.current.setText(latest);
   }, [client, composer, id2, text5]);
-  import_react55.useEffect(() => {
+  import_react58.useEffect(() => {
     let cancelled = false;
     const trigger = completionTrigger(text5, cursor);
     setChoices([]);
@@ -158543,7 +159101,34 @@ function Editor({
     target2.cursorOffset = trigger.start + inserted.length + 1;
     setChoices([]);
   }
+  async function markup(key5) {
+    if (mediaLock.current || busy || !effects?.markupImage)
+      return;
+    const image2 = images.find((entry) => entry.key === key5);
+    if (!image2)
+      return;
+    mediaLock.current = true;
+    setMediaBusy(true);
+    try {
+      const png = await effects.markupImage(image2.bytes);
+      if (png)
+        composer.replaceImage(id2, key5, png);
+      setMediaStatus(png ? "Screenshot updated" : "Markup cancelled");
+    } catch (error3) {
+      setMediaStatus(error3 instanceof Error ? error3.message : "Markup failed");
+    } finally {
+      mediaLock.current = false;
+      setMediaBusy(false);
+    }
+  }
   async function send2(alternate = false) {
+    if (onMcp && !edit && !images.length && text5.trim() === "/mcp") {
+      publish2("");
+      editor2.current?.setText("");
+      setChoices([]);
+      onMcp();
+      return;
+    }
     if (await composer.send(id2, alternate, edit)) {
       setEdit(undefined);
       onSent?.();
@@ -158590,6 +159175,14 @@ function Editor({
     }
     if (!enabled)
       return;
+    if (key5.meta && key5.name === "k" && effects?.markupImage) {
+      const image2 = images.findLast((entry) => !entry.upload || entry.upload.mimeType === "image/png");
+      if (image2) {
+        key5.preventDefault();
+        markup(image2.key);
+        return;
+      }
+    }
     if (key5.ctrl && key5.name === "c" && editor2.current?.hasSelection()) {
       key5.preventDefault();
       const selected = editor2.current.getSelectedText();
@@ -158653,7 +159246,7 @@ function Editor({
       }
       return;
     }
-    if (choices.length && ["tab", "up", "down", "return", "escape"].includes(key5.name) && !key5.ctrl && !key5.meta) {
+    if (!(onMcp && text5.trim() === "/mcp") && choices.length && ["tab", "up", "down", "return", "escape"].includes(key5.name) && !key5.ctrl && !key5.meta) {
       key5.preventDefault();
       if (key5.name === "escape")
         setChoices([]);
@@ -158686,7 +159279,7 @@ function Editor({
     choices: choices.length > 0,
     notes
   });
-  import_react55.useEffect(() => {
+  import_react58.useEffect(() => {
     if (compact2)
       onRows?.(compactRows);
   }, [compact2, compactRows, onRows]);
@@ -158842,10 +159435,12 @@ function Editor({
                   wrapMode: "none",
                   children: image2.upload?.name ?? `clipboard.png ${index3 + 1}`
                 }),
-                /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+                (!effects?.markupImage || image2.upload && image2.upload.mimeType !== "image/png") && /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
                   fg: theme.plain,
-                  selectable: false,
-                  children: `${Math.ceil(image2.bytes.length / 1024)} KB`
+                  children: [
+                    Math.ceil(image2.bytes.length / 1024),
+                    " KB"
+                  ]
                 }),
                 /* @__PURE__ */ import_jsx_runtime.jsx("text", {
                   selectable: false,
@@ -158855,6 +159450,11 @@ function Editor({
                       composer.removeImage(id2, image2.key);
                   },
                   children: "\xD7 remove"
+                }),
+                effects?.markupImage && (!image2.upload || image2.upload.mimeType === "image/png") && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+                  fg: theme.accent,
+                  onMouseUp: tap5(() => void markup(image2.key)),
+                  children: "Mark up"
                 })
               ]
             })
@@ -159108,7 +159708,7 @@ function Editor({
 }
 
 // src/client/transcript.tsx
-var import_react60 = __toESM(require_react(), 1);
+var import_react63 = __toESM(require_react(), 1);
 
 // vendor/t3/packages/shared/src/themePalettes.ts
 var BUILT_IN_THEME_IDS = ["t3-chat", "grove", "ocean", "ember", "iris"];
@@ -161855,12 +162455,12 @@ function currentActivity(thread, rows) {
 }
 
 // src/client/activity-row.tsx
-var import_react57 = __toESM(require_react(), 1);
+var import_react60 = __toESM(require_react(), 1);
 var FRAMES = ["\u280B", "\u2819", "\u2839", "\u2838", "\u283C", "\u2834", "\u2826", "\u2827", "\u2807", "\u280F"];
 function ActivityRow({ activity, width: width2 }) {
-  const [frame, setFrame] = import_react57.useState(0);
+  const [frame, setFrame] = import_react60.useState(0);
   const active2 = activity !== null;
-  import_react57.useEffect(() => {
+  import_react60.useEffect(() => {
     if (!active2)
       return;
     const timer = setInterval(() => setFrame((n) => (n + 1) % FRAMES.length), 100);
@@ -161897,7 +162497,7 @@ function ActivityRow({ activity, width: width2 }) {
 }
 
 // src/client/transcript-viewport.tsx
-var import_react58 = __toESM(require_react(), 1);
+var import_react61 = __toESM(require_react(), 1);
 
 // src/client/vim.ts
 var segmenter2 = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -162116,7 +162716,7 @@ function spanAt(row, cell) {
   }
   return;
 }
-var Row = import_react58.memo(function Row2({
+var Row = import_react61.memo(function Row2({
   row,
   activate,
   focused,
@@ -162128,7 +162728,7 @@ var Row = import_react58.memo(function Row2({
   cursor,
   place
 }) {
-  const down = import_react58.useRef(undefined);
+  const down = import_react61.useRef(undefined);
   const painted = paint(row.spans, from === undefined || to === undefined ? undefined : [from, to], cursor);
   return /* @__PURE__ */ import_jsx_runtime.jsx("text", {
     fg: theme.plain,
@@ -162177,7 +162777,7 @@ var Row = import_react58.memo(function Row2({
     }, index3))
   });
 });
-var SeparatorRow = import_react58.memo(function SeparatorRow2({ row }) {
+var SeparatorRow = import_react61.memo(function SeparatorRow2({ row }) {
   return /* @__PURE__ */ import_jsx_runtime.jsx("text", {
     fg: theme.plain,
     selectable: false,
@@ -162200,6 +162800,10 @@ function TranscriptViewport({
   history,
   loadEarlier,
   anchorState,
+  bookmark,
+  bookmarked,
+  jumpMessage,
+  jumpDone,
   measuredCache,
   activate,
   effects,
@@ -162208,17 +162812,17 @@ function TranscriptViewport({
 }) {
   const renderer = useRenderer();
   const { width: screenWidth, height: screenHeight } = useTerminalDimensions();
-  const root = import_react58.useRef(null);
-  const [menu, setMenu] = import_react58.useState();
-  import_react58.useEffect(() => {
+  const root = import_react61.useRef(null);
+  const [menu, setMenu] = import_react61.useState();
+  import_react61.useEffect(() => {
     if (!enabled)
       setMenu(undefined);
   }, [enabled]);
-  const [target2, setTarget] = import_react58.useState();
-  const [hoveredImage, setHoveredImage] = import_react58.useState();
-  const [feedback, setFeedback] = import_react58.useState("");
-  const [laptopSave, setLaptopSave] = import_react58.useState();
-  const preparingSave = import_react58.useRef(false);
+  const [target2, setTarget] = import_react61.useState();
+  const [hoveredImage, setHoveredImage] = import_react61.useState();
+  const [feedback, setFeedback] = import_react61.useState("");
+  const [laptopSave, setLaptopSave] = import_react61.useState();
+  const preparingSave = import_react61.useRef(false);
   const confirmLaptopSave = () => {
     if (!laptopSave || preparingSave.current)
       return;
@@ -162229,10 +162833,10 @@ function TranscriptViewport({
       preparingSave.current = false;
     });
   };
-  const [readState, setReadState] = import_react58.useState();
+  const [readState, setReadState] = import_react61.useState();
   const reading = !!readState;
-  const readGeneration = import_react58.useRef(0);
-  import_react58.useEffect(() => () => {
+  const readGeneration = import_react61.useRef(0);
+  import_react61.useEffect(() => () => {
     readGeneration.current++;
     effects?.stopReadback?.();
   }, [effects]);
@@ -162269,15 +162873,15 @@ function TranscriptViewport({
     });
   };
   const spinning = readState?.phase === "preparing";
-  const [spinFrame, setSpinFrame] = import_react58.useState(0);
-  import_react58.useEffect(() => {
+  const [spinFrame, setSpinFrame] = import_react61.useState(0);
+  import_react61.useEffect(() => {
     if (!spinning)
       return;
     const timer = setInterval(() => setSpinFrame((frame) => frame + 1), 100);
     return () => clearInterval(timer);
   }, [spinning]);
-  const busy = import_react58.useRef(false);
-  const nativeSelection = import_react58.useRef(false);
+  const busy = import_react61.useRef(false);
+  const nativeSelection = import_react61.useRef(false);
   const run3 = (label, task) => {
     if (busy.current)
       return;
@@ -162387,13 +162991,13 @@ function TranscriptViewport({
     if (text5)
       run3("copy", () => effects.copy(text5));
   });
-  const [localCache] = import_react58.useState(() => new MarkdownCache);
+  const [localCache] = import_react61.useState(() => new MarkdownCache);
   const cache3 = measuredCache ?? localCache;
-  const [localAnchor, setLocalAnchor] = import_react58.useState(null);
+  const [localAnchor, setLocalAnchor] = import_react61.useState(null);
   const anchor = anchorState ? anchorState.value : localAnchor;
   const setAnchor = anchorState?.set ?? setLocalAnchor;
-  const measuredRows = import_react58.useMemo(() => cache3.rows(items, width2, Math.max(1, height - (effects ? 3 : 1)), [...offeredActions(effects), ...effects?.readback ? ["__readback"] : []]), [cache3, items, width2, height, effects]);
-  const rows = import_react58.useMemo(() => {
+  const measuredRows = import_react61.useMemo(() => cache3.rows(items, width2, Math.max(1, height - (effects ? 3 : 1)), [...offeredActions(effects), ...effects?.readback ? ["__readback"] : []]), [cache3, items, width2, height, effects]);
+  const rows = import_react61.useMemo(() => {
     if (!readState)
       return measuredRows;
     const index3 = measuredRows.findLastIndex((row2) => row2.id === `${readState.id}:readback:0`);
@@ -162405,22 +163009,22 @@ function TranscriptViewport({
     const status2 = { text: ` ${icon9} ${label}`, action: span.action, target: span.target, color: theme.accent };
     return measuredRows.with(index3, { ...row, spans: [span, status2] });
   }, [measuredRows, readState, spinFrame]);
-  const [focus, setFocus] = import_react58.useState(null);
-  const actions = import_react58.useMemo(() => new Set(items.filter((i) => i.action).map((i) => String(i.id))), [items]);
+  const [focus, setFocus] = import_react61.useState(null);
+  const actions = import_react61.useMemo(() => new Set(items.filter((i) => i.action).map((i) => String(i.id))), [items]);
   const rowMessage = (row) => row.id.slice(0, row.id.lastIndexOf(":", row.id.lastIndexOf(":") - 1));
-  const hints = import_react58.useContext(HintsShown);
+  const hints = import_react61.useContext(HintsShown);
   const viewport = Math.max(1, height - (effects ? hints ? 3 : 2 : 1) - (laptopSave ? 2 : 0));
   const start = anchorIndex(rows, anchor, viewport);
   const scroll = (delta) => {
     const next2 = Math.max(0, Math.min(Math.max(0, rows.length - viewport), start + delta));
     setAnchor(next2 >= rows.length - viewport ? null : rows[next2]?.id ?? null);
   };
-  const vim = import_react58.useRef({ want: 0 });
-  const [, repaint] = import_react58.useState(0);
+  const vim = import_react61.useRef({ want: 0 });
+  const [, repaint] = import_react61.useState(0);
   const rowIndex = (id3) => anchorIndex(rows, id3, 1);
   const posOf = (at) => at && rows.length ? { row: rowIndex(at.id), col: at.col } : undefined;
-  const [matched, setMatched] = import_react58.useState();
-  const [matchLabel, setMatchLabel] = import_react58.useState("");
+  const [matched, setMatched] = import_react61.useState();
+  const [matchLabel, setMatchLabel] = import_react61.useState("");
   const put3 = (next2, sticky = false) => {
     const row = rows[next2.row];
     if (!row)
@@ -162435,6 +163039,36 @@ function TranscriptViewport({
     if (top !== start)
       setAnchor(top >= rows.length - viewport ? null : rows[top]?.id ?? null);
     repaint((n) => n + 1);
+  };
+  import_react61.useEffect(() => {
+    if (!jumpMessage)
+      return;
+    const index3 = rows.findIndex((row) => rowMessage(row) === jumpMessage);
+    if (index3 >= 0) {
+      put3({ row: index3, col: 0 });
+      setAnchor(rows[index3].id);
+      setFeedback("\u2605 Bookmark");
+      jumpDone?.();
+    } else if (!history?.loading && history?.hasMoreHistory && !history.error)
+      loadEarlier?.();
+    else if (!history?.loading) {
+      setFeedback("Bookmarked message unavailable");
+      jumpDone?.();
+    }
+  }, [jumpMessage, rows, history?.loading, history?.hasMoreHistory, history?.error]);
+  const toggleBookmark = () => {
+    const position = posOf(vim.current.cursor);
+    const row = position ? rows[position.row] : rows.slice(start, start + viewport).findLast((r) => items.some((m) => String(m.id) === rowMessage(r) && ["assistant", "user"].includes(m.kind)));
+    const message = row && items.find((item) => String(item.id) === rowMessage(row));
+    if (!message || !bookmark || !["assistant", "user"].includes(message.kind)) {
+      setFeedback("Select a user or assistant message");
+      return;
+    }
+    try {
+      setFeedback(bookmark(message));
+    } catch {
+      setFeedback("Could not save bookmark");
+    }
   };
   const leaveVisual = () => {
     vim.current.mode = undefined;
@@ -162454,14 +163088,14 @@ function TranscriptViewport({
     const anchor2 = posOf(v.anchor);
     return v.mode && cursor && anchor2 ? selectionText(rows, anchor2, cursor, v.mode) : "";
   };
-  const chooseCopy = () => {
-    menu?.items[0]?.run();
+  const chooseItem = (index3) => {
+    menu?.items[index3]?.run();
     setMenu(undefined);
   };
-  const searchDraft = import_react58.useRef("");
-  const [searching, setSearching] = import_react58.useState(false);
-  const [query2, setQuery] = import_react58.useState("");
-  import_react58.useEffect(() => {
+  const searchDraft = import_react61.useRef("");
+  const [searching, setSearching] = import_react61.useState(false);
+  const [query2, setQuery] = import_react61.useState("");
+  import_react61.useEffect(() => {
     if (!enabled || !keyboardEnabled)
       setSearching(false);
   }, [enabled, keyboardEnabled]);
@@ -162499,9 +163133,14 @@ function TranscriptViewport({
     if (menu) {
       if (key5.name === "escape")
         setMenu(undefined);
-      else if (key5.name === "return" || key5.name === "1")
-        chooseCopy();
-      else if (["up", "down", "tab"].includes(key5.name)) {} else
+      else if (key5.name === "return")
+        chooseItem(menu.index);
+      else if (/^[1-9]$/.test(key5.name))
+        chooseItem(Number(key5.name) - 1);
+      else if (["up", "down", "tab"].includes(key5.name)) {
+        const step = key5.name === "up" ? -1 : 1;
+        setMenu({ ...menu, index: (menu.index + menu.items.length + step) % menu.items.length });
+      } else
         setMenu(undefined);
       key5.preventDefault();
       return;
@@ -162521,6 +163160,11 @@ function TranscriptViewport({
         return;
     }
     const ch = key5.ctrl ? `C-${key5.name}` : /^[\x21-\x7e]$/.test(key5.sequence) ? key5.sequence : key5.name;
+    if (ch === "*" && bookmark) {
+      key5.preventDefault();
+      toggleBookmark();
+      return;
+    }
     if (ch === "/" || (ch === "n" || ch === "N") && query2) {
       key5.preventDefault();
       leaveVisual();
@@ -162731,17 +163375,31 @@ function TranscriptViewport({
     height,
     flexDirection: "column",
     onMouseDown: (event) => {
-      if (event.button === 2 && !event.modifiers.shift && enabled && effects) {
+      if (event.button === 2 && !event.modifiers.shift && enabled) {
         const text5 = selectedText() || visualText();
-        if (text5) {
+        const offset = event.y - (root.current?.y ?? 0);
+        const row = offset >= 0 && offset < viewport ? rows[start + offset] : undefined;
+        const message = row && items.find((item) => String(item.id) === rowMessage(row));
+        const choices = [];
+        if (text5 && effects)
+          choices.push({ label: "Copy", run: () => run3("copy", () => effects.copy(text5)) });
+        if (bookmark && message && ["user", "assistant"].includes(message.kind)) {
+          try {
+            choices.push({ label: bookmarked?.(message) ? "Remove bookmark" : "Add bookmark", run: () => {
+              try {
+                setFeedback(bookmark(message));
+              } catch {
+                setFeedback("Could not save bookmark");
+              }
+            } });
+          } catch {
+            setFeedback("Could not read bookmarks");
+          }
+        }
+        if (choices.length) {
           event.preventDefault();
           event.stopPropagation();
-          setMenu({
-            x: event.x,
-            y: event.y,
-            index: 0,
-            items: [{ label: "Copy", run: () => run3("copy", () => effects.copy(text5)) }]
-          });
+          setMenu({ x: event.x, y: event.y, index: 0, items: choices });
         }
         return;
       }
@@ -162891,6 +163549,14 @@ function TranscriptViewport({
             height: 1,
             flexDirection: "row",
             children: [
+              bookmark && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+                fg: theme.accent,
+                onMouseUp: (e) => {
+                  if (enabled && e.button === 0)
+                    toggleBookmark();
+                },
+                children: "[\u2605]"
+              }),
               reading && /* @__PURE__ */ import_jsx_runtime.jsx("box", {
                 onMouseUp: (e) => {
                   if (enabled && e.button === 0)
@@ -163019,7 +163685,7 @@ function TranscriptViewport({
             containOrigin: true,
             screenWidth: Math.min(screenWidth, (root.current?.x ?? 0) + width2),
             screenHeight: Math.min(screenHeight, (root.current?.y ?? 0) + height),
-            onPick: chooseCopy
+            onPick: chooseItem
           })
         ]
       })
@@ -163038,7 +163704,9 @@ function ThreadTranscript({
   openFile: openFile2,
   openDiff,
   openAgent,
-  threadId
+  threadId,
+  bookmarkJump,
+  jumpDone
 }) {
   const renderer = useRenderer();
   useKeyboard((key5) => {
@@ -163052,13 +163720,13 @@ function ThreadTranscript({
   const states = useClientAtom(client, client.transcripts);
   const shell2 = useClientAtom(client, client.snapshot);
   const status2 = useClientAtom(client, client.status);
-  const [caches] = import_react60.useState(() => new Map);
-  const [anchors, setAnchors] = import_react60.useState(new Map);
+  const [caches] = import_react63.useState(() => new Map);
+  const [anchors, setAnchors] = import_react63.useState(new Map);
   const state2 = id3 ? states.get(id3) : undefined;
-  const [expanded, setExpanded] = import_react60.useState(new Set);
-  const [details, setDetails] = import_react60.useState(new Map);
-  const visibleRows = import_react60.useMemo(() => state2?.projection?.visibleTurnItems ?? [], [state2?.projection]);
-  const items = import_react60.useMemo(() => {
+  const [expanded, setExpanded] = import_react63.useState(new Set);
+  const [details, setDetails] = import_react63.useState(new Map);
+  const visibleRows = import_react63.useMemo(() => state2?.projection?.visibleTurnItems ?? [], [state2?.projection]);
+  const items = import_react63.useMemo(() => {
     const rows = visibleRows.map((row) => {
       const detail = details.get(`${row.sourceThreadId}/${row.sourceItemId}`);
       return detail?.item && detail.revision === turnItemDetailRevision(row.item) ? { ...row, item: detail.item } : row;
@@ -163152,6 +163820,13 @@ ${detail.message}` } : message;
         openFile: openFile2,
         cwd: shell2?.threads.find((t) => t.id === id3)?.worktreePath ?? shell2?.projects.find((p) => p.id === shell2.threads.find((t) => t.id === id3)?.projectId)?.workspaceRoot,
         activate,
+        jumpMessage: bookmarkJump?.thread === id3 ? bookmarkJump.message : undefined,
+        jumpDone,
+        bookmarked: (message) => client.boundary.marks?.bookmarks(state2.projection.thread.projectId).some((mark2) => mark2.thread === id3 && mark2.message === String(message.id)) ?? false,
+        bookmark: client.boundary.marks ? (message) => {
+          const saved = client.boundary.marks.toggle({ project: state2.projection.thread.projectId, thread: id3, message: String(message.id), label: message.text.replace(/\s+/g, " ").trim().slice(0, 160) || message.kind });
+          return saved ? "\u2605 Bookmark saved" : "Bookmark removed";
+        } : undefined,
         measuredCache: caches.get(id3),
         items,
         width: width2,
@@ -163174,7 +163849,7 @@ ${detail.message}` } : message;
 }
 
 // src/client/frame.tsx
-var import_react65 = __toESM(require_react(), 1);
+var import_react69 = __toESM(require_react(), 1);
 
 // src/client/context-content.ts
 function textBytes(text5) {
@@ -163297,7 +163972,7 @@ function contextContentOf(projection, activeProviderThreadId, hasMoreHistory) {
 }
 
 // src/client/context-meter.tsx
-var import_react63 = __toESM(require_react(), 1);
+var import_react66 = __toESM(require_react(), 1);
 var tokensText = (value4) => formatContextWindowTokens(value4).replace(/m$/, "M");
 var num = (value4) => typeof value4 === "number" && Number.isFinite(value4) ? value4 : null;
 function latestUsage(turns) {
@@ -163591,8 +164266,8 @@ function ContextDropdown({
   now: nowOf,
   close: close2
 }) {
-  const [now2, setNow] = import_react63.useState(nowOf);
-  import_react63.useEffect(() => {
+  const [now2, setNow] = import_react66.useState(nowOf);
+  import_react66.useEffect(() => {
     const timer = setInterval(() => setNow(nowOf()), 60000);
     return () => clearInterval(timer);
   }, [nowOf]);
@@ -163600,7 +164275,7 @@ function ContextDropdown({
   const inner = Math.max(1, outer - 4);
   const lines = detailLines(detail, inner, now2, content);
   const boxHeight = Math.min(Math.max(3, height - 1), lines.length + 3);
-  const scroll = import_react63.useRef(null);
+  const scroll = import_react66.useRef(null);
   useKeyboard((key5) => {
     if (key5.defaultPrevented || key5.ctrl || key5.meta)
       return;
@@ -163700,7 +164375,7 @@ function ContextDropdown({
 }
 
 // src/client/notices.tsx
-var import_react64 = __toESM(require_react(), 1);
+var import_react67 = __toESM(require_react(), 1);
 
 // src/client/notice-logic.ts
 var providerName = (provider2) => provider2.displayName ?? PROVIDER_DISPLAY_NAMES[provider2.driver] ?? provider2.driver;
@@ -163798,13 +164473,13 @@ var SUCCESS_MS = 4000;
 var errorText = (error2) => error2 instanceof Error ? error2.message : typeof error2 === "string" ? error2 : "request failed";
 function useProviderUpdateNotice(client) {
   const providers = useClientAtom(client, client.providers);
-  const candidates = import_react64.useMemo(() => updateCandidates(providers), [providers]);
+  const candidates = import_react67.useMemo(() => updateCandidates(providers), [providers]);
   const key5 = updateKey(candidates);
   const oneClick = candidates.filter((c2) => canOneClick(c2, providers));
-  const [dismissed, setDismissed] = import_react64.useState(new Set);
-  const [run3, setRun] = import_react64.useState(null);
+  const [dismissed, setDismissed] = import_react67.useState(new Set);
+  const [run3, setRun] = import_react67.useState(null);
   const store = client.boundary.noticeDismissals;
-  import_react64.useEffect(() => {
+  import_react67.useEffect(() => {
     store?.read().then((keys3) => setDismissed((now2) => new Set([...now2, ...keys3]))).catch(() => {});
   }, [store]);
   const dismissKey = (k) => {
@@ -163817,13 +164492,13 @@ function useProviderUpdateNotice(client) {
     });
   };
   const outcome = run3 ? updateOutcome(run3, providers) : null;
-  import_react64.useEffect(() => {
+  import_react67.useEffect(() => {
     if (outcome?.phase !== "succeeded")
       return;
     const timer = setTimeout(() => setRun(null), SUCCESS_MS);
     return () => clearTimeout(timer);
   }, [outcome?.phase]);
-  const started = import_react64.useRef(false);
+  const started = import_react67.useRef(false);
   const startUpdate = () => {
     if (started.current || oneClick.length === 0)
       return;
@@ -163864,12 +164539,12 @@ function useProviderUpdateNotice(client) {
 }
 function useLimitNotice(client, thread) {
   const limit = limitNotice(thread);
-  const [pending, setPending] = import_react64.useState(false);
-  const [error2, setError] = import_react64.useState(null);
+  const [pending, setPending] = import_react67.useState(false);
+  const [error2, setError] = import_react67.useState(null);
   const runId = limit?.runId;
-  import_react64.useEffect(() => setError(null), [runId]);
-  const [, tick2] = import_react64.useState(0);
-  import_react64.useEffect(() => {
+  import_react67.useEffect(() => setError(null), [runId]);
+  const [, tick2] = import_react67.useState(0);
+  import_react67.useEffect(() => {
     if (!limit)
       return;
     const timer = setInterval(() => tick2((n) => n + 1), 60000);
@@ -163964,6 +164639,56 @@ function NoticeRows({ layout }) {
   });
 }
 
+// src/client/host-health.ts
+var import_react68 = __toESM(require_react(), 1);
+import { cpus, freemem, hostname, totalmem } from "os";
+import { statfs } from "fs/promises";
+function useHostHealth(path) {
+  const [health, setHealth] = import_react68.useState();
+  import_react68.useEffect(() => {
+    setHealth(undefined);
+    if (!path)
+      return;
+    let active2 = true;
+    const cpu = () => cpus().reduce(([idle, total], { times: times2 }) => [
+      idle + times2.idle,
+      total + Object.values(times2).reduce((a, b) => a + b, 0)
+    ], [0, 0]);
+    let previous;
+    const sample2 = async () => {
+      const current2 = cpu();
+      const total = previous ? current2[1] - previous[1] : 0;
+      const percent = previous && total ? Math.round(100 * (1 - (current2[0] - previous[0]) / total)) : undefined;
+      previous = current2;
+      const disk = await statfs(path).catch(() => {
+        return;
+      });
+      if (!active2)
+        return;
+      const gib = (n) => (n / 2 ** 30).toFixed(1);
+      const ram = totalmem(), free = freemem();
+      const available = disk && disk.bavail * disk.bsize;
+      const text5 = [
+        hostname(),
+        "CPU " + (percent === undefined ? "sampling\u2026" : percent + "%"),
+        "RAM " + gib(ram - free) + "/" + gib(ram) + " GiB",
+        available === undefined ? "Disk unavailable" : gib(available) + " GiB disk free"
+      ].join(" \xB7 ");
+      setHealth({
+        text: text5,
+        pressure: (percent ?? 0) >= 95 || free / ram < 0.05 || available !== undefined && available < 2 ** 31
+      });
+    };
+    sample2();
+    const timer = setInterval(() => void sample2(), 5000);
+    return () => {
+      active2 = false;
+      clearInterval(timer);
+    };
+  }, [path]);
+  return health;
+}
+
 // src/client/frame.tsx
 var MODEL_WATCH_MS = 5 * 60 * 1000;
 function rightWidth(kind2, width2) {
@@ -163995,13 +164720,13 @@ function AppFrame({
   const selectedId = useClientAtom(client, client.selectedThreadId);
   const snapshot2 = useClientAtom(client, client.snapshot);
   const visitedThreads = useClientAtom(client, client.visitedThreads);
-  const attentionCount = import_react65.useMemo(() => {
+  const attentionCount = import_react69.useMemo(() => {
     const now2 = new Date(client.now()).toISOString();
     return snapshot2?.threads.filter((thread) => attentionReason(thread, visitedThreads.get(thread.id), now2)).length ?? 0;
   }, [client, snapshot2, visitedThreads]);
   const attentionLabel = attentionCount ? `[! ${attentionCount}]` : "[!]";
   useClientAtom(client, client.transcripts);
-  const [agentStack, setAgentStack] = import_react65.useState([]);
+  const [agentStack, setAgentStack] = import_react69.useState([]);
   const agentId = agentStack.at(-1) ?? null;
   const agentCard = agentId ? pendingCard(client.getThread(agentId).projection) : undefined;
   const hasCard = !!(agentId ? agentCard : selectedId && pendingCard(client.getThread(selectedId).projection));
@@ -164010,7 +164735,7 @@ function AppFrame({
   const agentThread = agentId ? snapshot2?.threads.find((thread) => thread.id === agentId) ?? client.registry.get(client.archives).find((thread) => thread.id === agentId) : undefined;
   const selected = snapshot2?.threads.find((thread) => thread.id === selectedId);
   const providers = useClientAtom(client, client.providers);
-  import_react65.useEffect(() => {
+  import_react69.useEffect(() => {
     client.refreshModels();
     const timer = setInterval(() => void client.refreshModels(), MODEL_WATCH_MS);
     return () => clearInterval(timer);
@@ -164030,14 +164755,14 @@ function AppFrame({
   const effort = modelSelection2?.options?.find((option3) => ["reasoningEffort", "effort", "variant"].includes(option3.id))?.value;
   const statusText = `tercet \xB7 ${status2} \xB7 threads=${count}${selected ? ` \xB7 ${runtimeModeLabels[selected.runtimeMode] ?? selected.runtimeMode}` : ""}`;
   const agentsText = runningAgents > 0 ? `${runningAgents} ${runningAgents === 1 ? "agent" : "agents"} running` : "";
-  const [layoutMode, setLayoutMode] = import_react65.useState("auto");
-  import_react65.useEffect(() => {
+  const [layoutMode, setLayoutMode] = import_react69.useState("auto");
+  import_react69.useEffect(() => {
     client.boundary.layoutMode?.().then(setLayoutMode).catch(() => {});
   }, [client]);
   const layout = layoutFor({ width: width2, height, mode: layoutMode });
   const compact2 = layout.compact;
   const oneView = layout.narrow && compact2;
-  const [infoOpen, setInfoOpen] = import_react65.useState(false);
+  const [infoOpen, setInfoOpen] = import_react69.useState(false);
   const routedId = agentId ?? selected?.id;
   const route = useModelRoutes(client.boundary.modelRoutes, routedId ? [routedId] : []).get(routedId ?? "");
   const routeText = route ? routeParts(route).map((part) => part === "REROUTED" ? `REROUTED to ${route.rerouted.got}` : part).map((part) => ` \xB7 ${part}`).join("") : "";
@@ -164047,7 +164772,7 @@ function AppFrame({
   ] : [];
   const infoToggle = compact2 && height < 30 && allHeaderRows.length > 0;
   const headerRows = !compact2 || height >= 30 || infoOpen ? allHeaderRows : [];
-  const notice = import_react65.useContext(ServerNotice);
+  const notice = import_react69.useContext(ServerNotice);
   const noticeRows = notice ? wrapName(`! ${notice.text} [ Dismiss${hintFor("dismissNotice") === "none" ? "" : ` (${hintFor("dismissNotice")})`} ]`, width2) : [];
   const providerNotice = useProviderUpdateNotice(client);
   const limitBanner = useLimitNotice(client, agentId ? undefined : selected);
@@ -164056,14 +164781,14 @@ function AppFrame({
   const dismissable = !!notice || extraNotices.some((n) => n.dismiss);
   const noticeButton = (command2) => extraNotices.flatMap((n) => n.buttons).find((b) => b.command === command2);
   const topRows = headerRows.length + noticeRows.length + extraLayout.reduce((sum3, l) => sum3 + l.rows, 0);
-  const [hintsShown, setHintsShown] = import_react65.useState(true);
-  import_react65.useEffect(() => {
+  const [hintsShown, setHintsShown] = import_react69.useState(true);
+  import_react69.useEffect(() => {
     client.boundary.showHints?.().then(setHintsShown).catch(() => {});
   }, [client]);
   const chromeRows = topRows + (hintsShown && !compact2 ? 2 : 0);
-  const [sidebarWanted, setSidebar] = import_react65.useState(!attached);
-  const [focus, setFocusPane] = import_react65.useState(attached ? "composer" : "sidebar");
-  const [sent, setSent] = import_react65.useState(false);
+  const [sidebarWanted, setSidebar] = import_react69.useState(!attached);
+  const [focus, setFocusPane] = import_react69.useState(attached ? "composer" : "sidebar");
+  const [sent, setSent] = import_react69.useState(false);
   const setFocus = (next2) => {
     if (next2 === "composer")
       setSent(false);
@@ -164071,22 +164796,22 @@ function AppFrame({
   };
   const hasQueued = !agentId && !!selectedId && !!client.getThread(selectedId).projection?.runs.some((run3) => run3.status === "queued");
   const composerCollapsed = !hasCard && !hasQueued && (!!agentId || focus !== "composer" || sent);
-  const [composerRows, setComposerRows] = import_react65.useState(() => compactComposerRows(40, {}));
+  const [composerRows, setComposerRows] = import_react69.useState(() => compactComposerRows(40, {}));
   const panesRows = height - 2 - chromeRows;
   const composerHeight = hasCard ? Math.min(19, Math.max(15, height - 5 - chromeRows)) : composerCollapsed ? 3 : compact2 ? Math.max(3, panesRows < 14 ? panesRows - 2 : Math.min(composerRows + 4, panesRows - 2)) : 9;
-  const [filePath, setFilePath] = import_react65.useState();
-  const [diffTarget, setDiffTarget] = import_react65.useState();
-  const [diffSerial, setDiffSerial] = import_react65.useState(0);
-  const [editorSession, setEditorSession] = import_react65.useState();
-  const [right, setRight] = import_react65.useState(null);
+  const [filePath, setFilePath] = import_react69.useState();
+  const [diffTarget, setDiffTarget] = import_react69.useState();
+  const [diffSerial, setDiffSerial] = import_react69.useState(0);
+  const [editorSession, setEditorSession] = import_react69.useState();
+  const [right, setRight] = import_react69.useState(null);
   const sidebarWidth = oneView ? width2 : width2 < 100 ? 22 : 30;
   const tuckSidebar = width2 >= 70 && (right === "files" || right === "diff") && width2 - sidebarWidth - rightWidth(right, width2) - 2 < 60;
-  const [compactSidebar, setCompactSidebar] = import_react65.useState(false);
-  import_react65.useEffect(() => setCompactSidebar(false), [right, tuckSidebar]);
+  const [compactSidebar, setCompactSidebar] = import_react69.useState(false);
+  import_react69.useEffect(() => setCompactSidebar(false), [right, tuckSidebar]);
   const sidebar = oneView ? focus === "sidebar" : tuckSidebar ? compactSidebar : sidebarWanted;
   const inChat = focus === "transcript" || focus === "composer";
   const hasSidebar = oneView ? !attached : sidebar;
-  const rightTitle = right === "files" ? "Files" : right === "diff" ? "Diff" : right === "editor" ? "Editor" : right === "terminal" ? "Terminal" : "Launchers";
+  const rightTitle = right === "tasks" ? "Agent checklist" : right === "files" ? "Files" : right === "diff" ? "Diff" : right === "editor" ? "Editor" : right === "terminal" ? "Terminal" : "Launchers";
   const rightOuter = (kind2) => oneView ? Math.max(1, width2) : rightWidth(kind2, width2);
   const tabs = [
     ...hasSidebar ? [{ label: "Threads", pane: "sidebar" }] : [],
@@ -164095,14 +164820,14 @@ function AppFrame({
   ];
   const tabsText = [...tabs.map((tab) => `[${tab.label}]`), ...infoToggle ? ["[Info]"] : []].join(" ");
   const chipColumns = oneView ? width2 - Bun.stringWidth(tabsText) - 2 : width2 - Bun.stringWidth(statusText) - (agentsText ? 2 + Bun.stringWidth(agentsText) : 0) - 2;
-  import_react65.useEffect(() => {
+  import_react69.useEffect(() => {
     if (!sidebar && focus === "sidebar")
       setFocusPane(right ? "right" : "transcript");
   }, [sidebar, focus, right]);
-  const [queuedRun, setQueuedRun] = import_react65.useState();
-  const runThread = import_react65.useRef(selectedId);
+  const [queuedRun, setQueuedRun] = import_react69.useState();
+  const runThread = import_react69.useRef(selectedId);
   runThread.current = selectedId;
-  const effects = import_react65.useMemo(() => !configured || configured.run || !client.terminalAvailable ? configured : {
+  const effects = import_react69.useMemo(() => !configured || configured.run || !client.terminalAvailable ? configured : {
     ...configured,
     run: ({ command: command2 }) => {
       setQueuedRun((last) => ({
@@ -164115,22 +164840,32 @@ function AppFrame({
       return Promise.resolve();
     }
   }, [configured, client]);
-  const [overlay, setOverlay] = import_react65.useState(null);
+  const [overlay, setOverlay] = import_react69.useState(null);
+  const [bookmarkJump, setBookmarkJump] = import_react69.useState();
+  const health = useHostHealth(client.boundary.localHost ? snapshot2?.projects.find((p) => p.id === selected?.projectId)?.workspaceRoot ?? process.cwd() : undefined);
+  function openTools(page) {
+    if (page === "tasks") {
+      setRight("tasks");
+      setOverlay(null);
+      setFocus("right");
+    } else
+      setOverlay(page);
+  }
   const activeProviderThreadId = selected?.activeProviderThreadId;
   const hasMoreHistory = transcript?.history.hasMoreHistory ?? false;
-  const contextContent = import_react65.useMemo(() => overlay === "context" && projection ? contextContentOf(projection, activeProviderThreadId, hasMoreHistory) : null, [overlay, projection, activeProviderThreadId, hasMoreHistory]);
-  const actions = import_react65.useMemo(() => createThreadActions(client), [client]);
-  import_react65.useEffect(() => {
+  const contextContent = import_react69.useMemo(() => overlay === "context" && projection ? contextContentOf(projection, activeProviderThreadId, hasMoreHistory) : null, [overlay, projection, activeProviderThreadId, hasMoreHistory]);
+  const actions = import_react69.useMemo(() => createThreadActions(client), [client]);
+  import_react69.useEffect(() => {
     client.viewThread(agentId);
   }, [client, agentId]);
-  import_react65.useEffect(() => setAgentStack([]), [selectedId]);
-  import_react65.useEffect(() => setQueuedRun(undefined), [selectedId]);
-  import_react65.useEffect(() => {
+  import_react69.useEffect(() => setAgentStack([]), [selectedId]);
+  import_react69.useEffect(() => setQueuedRun(undefined), [selectedId]);
+  import_react69.useEffect(() => {
     if (right !== "terminal")
       setQueuedRun(undefined);
   }, [right]);
   const agentCardKey = agentId && agentCard ? `${agentId}:${requestKey(agentCard)}` : undefined;
-  import_react65.useEffect(() => {
+  import_react69.useEffect(() => {
     if (agentCardKey)
       setFocus("composer");
   }, [agentCardKey]);
@@ -164143,19 +164878,19 @@ function AppFrame({
     setAgentStack((stack) => stack.slice(0, -1));
     setFocus("transcript");
   };
-  const [menuTarget, setMenuTarget] = import_react65.useState();
-  const [actionError, setActionError] = import_react65.useState("");
-  const dictation = import_react65.useMemo(() => createDictation(client, effects), [client, effects]);
-  const micMessage = import_react65.useSyncExternalStore(dictation.subscribe, dictation.getMessage);
-  import_react65.useEffect(() => () => dictation.dispose(), [dictation]);
-  import_react65.useEffect(() => onMediaNotice(setActionError), []);
-  const [quitArmed, setQuitArmed] = import_react65.useState(false);
-  import_react65.useEffect(() => {
+  const [menuTarget, setMenuTarget] = import_react69.useState();
+  const [actionError, setActionError] = import_react69.useState("");
+  const dictation = import_react69.useMemo(() => createDictation(client, effects), [client, effects]);
+  const micMessage = import_react69.useSyncExternalStore(dictation.subscribe, dictation.getMessage);
+  import_react69.useEffect(() => () => dictation.dispose(), [dictation]);
+  import_react69.useEffect(() => onMediaNotice(setActionError), []);
+  const [quitArmed, setQuitArmed] = import_react69.useState(false);
+  import_react69.useEffect(() => {
     if (oneView && focus === "right" && !right)
       setFocusPane("transcript");
   }, [oneView, focus, right]);
-  const center = import_react65.useRef("transcript");
-  import_react65.useEffect(() => {
+  const center = import_react69.useRef("transcript");
+  import_react69.useEffect(() => {
     if (focus === "transcript" || focus === "composer")
       center.current = focus;
   }, [focus]);
@@ -164171,9 +164906,9 @@ function AppFrame({
   ];
   const cwd = selected?.worktreePath ?? snapshot2?.projects.find((p) => p.id === selected?.projectId)?.workspaceRoot;
   const busyWorkspace = (path) => (snapshot2?.threads ?? []).filter((t) => (t.worktreePath ?? snapshot2?.projects.find((p) => p.id === t.projectId)?.workspaceRoot) === path).some((t) => !!t.activeRunId || !!t.activityRunStatus || client.getThread(t.id).projection?.runs.some((run3) => !["completed", "failed", "cancelled", "interrupted", "rolled_back"].includes(run3.status)));
-  const busyWorkspaceRef = import_react65.useRef(busyWorkspace);
+  const busyWorkspaceRef = import_react69.useRef(busyWorkspace);
   busyWorkspaceRef.current = busyWorkspace;
-  const branchTarget = import_react65.useRef(undefined);
+  const branchTarget = import_react69.useRef(undefined);
   branchTarget.current = selected && cwd ? {
     projectId: selected.projectId,
     threadId: selected.id,
@@ -164183,8 +164918,8 @@ function AppFrame({
     knownWorkspaces: snapshot2?.threads.filter((t) => t.projectId === selected.projectId),
     running: busyWorkspace(cwd)
   } : undefined;
-  const branchWorkflow = import_react65.useMemo(() => createBranchWorkflow(client, () => branchTarget.current, (path) => busyWorkspaceRef.current(path)), [client]);
-  const pullRequestWorkflow = import_react65.useMemo(() => createPullRequestWorkflow(client, () => branchTarget.current), [client]);
+  const branchWorkflow = import_react69.useMemo(() => createBranchWorkflow(client, () => branchTarget.current, (path) => busyWorkspaceRef.current(path)), [client]);
+  const pullRequestWorkflow = import_react69.useMemo(() => createPullRequestWorkflow(client, () => branchTarget.current), [client]);
   const runShell = () => Promise.resolve().then(() => {
     if (!cwd || !effects?.shell)
       throw new Error("Unavailable");
@@ -164308,8 +165043,8 @@ function AppFrame({
         setFocus(target2);
     }
   };
-  const [pending, setPending] = import_react65.useState(null);
-  import_react65.useEffect(() => {
+  const [pending, setPending] = import_react69.useState(null);
+  import_react69.useEffect(() => {
     if (!pending || overlay)
       return;
     setPending(null);
@@ -164418,7 +165153,7 @@ function AppFrame({
     borderStyle: "rounded",
     borderColor: focus === id3 ? theme.accent : theme.border,
     titleColor: focus === id3 ? theme.accent : theme.muted,
-    title: `${focus === id3 ? "\u25CF " : ""}${paneGlyphs[id3 === "right" ? right === "editor" ? "terminal" : right ?? "files" : id3]} ${title}`,
+    title: `${focus === id3 ? "\u25CF " : ""}${paneGlyphs[id3 === "right" ? right === "tasks" ? "transcript" : right === "editor" ? "terminal" : right ?? "files" : id3]} ${title}`,
     onMouseDown: () => {
       if (id3 === "composer" && composerCollapsed)
         return;
@@ -164526,6 +165261,11 @@ function AppFrame({
                   })
                 ]
               }),
+              health?.pressure && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+                fg: theme.accent,
+                onMouseUp: () => openTools("health"),
+                children: "[PC load]"
+              }),
               client.boundary.needsYou && snapshot2 && /* @__PURE__ */ import_jsx_runtime.jsx("box", {
                 marginLeft: 1,
                 flexShrink: 0,
@@ -164611,6 +165351,8 @@ function AppFrame({
                     height: "100%",
                     children: /* @__PURE__ */ import_jsx_runtime.jsx(ThreadTranscript, {
                       effects,
+                      bookmarkJump,
+                      jumpDone: () => setBookmarkJump(undefined),
                       threadId: agentId ?? undefined,
                       openAgent,
                       openDiff: agentId ? undefined : (target2) => {
@@ -164644,6 +165386,7 @@ function AppFrame({
                         visible: !agentId,
                         height: "100%",
                         children: /* @__PURE__ */ import_jsx_runtime.jsx(ThreadComposer, {
+                          onMcp: () => openTools("mcp"),
                           client,
                           effects,
                           dictation,
@@ -164687,7 +165430,10 @@ function AppFrame({
                   }), { height: composerHeight })
                 ]
               }),
-              right && pane("right", rightTitle, content.right ?? (right === "editor" ? /* @__PURE__ */ import_jsx_runtime.jsx(EditorPanel, {
+              right && pane("right", rightTitle, content.right ?? (right === "tasks" ? /* @__PURE__ */ import_jsx_runtime.jsx(Checklist, {
+                enabled: !overlay && focus === "right",
+                projection
+              }) : right === "editor" ? /* @__PURE__ */ import_jsx_runtime.jsx(EditorPanel, {
                 session: editorSession,
                 enabled: !overlay && focus === "right",
                 width: rightOuter("editor") - 2,
@@ -164712,6 +165458,7 @@ function AppFrame({
                 }
               }) : right === "launchers" ? /* @__PURE__ */ import_jsx_runtime.jsx(LaunchersPanel, {
                 open: openRight,
+                openTools,
                 shell: effects?.shell ? runShell : undefined,
                 agents,
                 openAgent,
@@ -164827,6 +165574,7 @@ function AppFrame({
           (overlay === "palette" || overlay === "attention" || overlay === "search" || overlay === "menu") && /* @__PURE__ */ import_jsx_runtime.jsx(ThreadPalette, {
             client,
             mode: overlay,
+            openTools,
             target: menuTarget,
             actions,
             newThread: () => setOverlay("workspace"),
@@ -164840,6 +165588,22 @@ function AppFrame({
             width: width2,
             height
           }, overlay),
+          overlay && Object.hasOwn(toolTitles, overlay) && /* @__PURE__ */ import_jsx_runtime.jsx(ThreadTools, {
+            page: overlay,
+            client,
+            thread: selected,
+            projection,
+            health: health?.text,
+            height,
+            close: () => setOverlay(null),
+            jump: (mark2) => {
+              setAgentStack([]);
+              client.openThread(mark2.thread);
+              setBookmarkJump(mark2);
+              setOverlay(null);
+              setFocus("transcript");
+            }
+          }, overlay + selectedId),
           (overlay === "model" || overlay === "effort") && /* @__PURE__ */ import_jsx_runtime.jsx(ModelPicker, {
             client,
             effort: overlay === "effort",
@@ -164848,6 +165612,7 @@ function AppFrame({
             height
           }, overlay),
           overlay === "pullRequests" && /* @__PURE__ */ import_jsx_runtime.jsx(PullRequestPanel, {
+            marks: client.boundary.marks,
             workflow: pullRequestWorkflow,
             target: branchTarget.current,
             effects,
@@ -164998,8 +165763,8 @@ function applyLook(settings5, appearance) {
 }
 
 // src/keys.ts
-import { homedir as homedir7 } from "os";
-async function runKeys(env = process.env, home = homedir7()) {
+import { homedir as homedir8 } from "os";
+async function runKeys(env = process.env, home = homedir8()) {
   try {
     const { settings: settings5 } = await loadSettings(settingsDir(env, home), readOptional, home);
     applyLook(settings5);
@@ -165378,8 +166143,8 @@ ${found.rows.slice(0, 8).map((row) => `  ${row.shortId}  ${row.title}`).join(`
 }
 
 // src/upgrade.ts
-import { chmodSync, existsSync as existsSync2, renameSync as renameSync2, rmSync, writeFileSync } from "fs";
-import { dirname as dirname6, join as join10 } from "path";
+import { chmodSync as chmodSync2, existsSync as existsSync2, renameSync as renameSync2, rmSync, writeFileSync } from "fs";
+import { dirname as dirname7, join as join11 } from "path";
 var REPO = "Steven-ODell/tercet";
 function assetName(platform2 = process.platform, arch = process.arch) {
   const os = { linux: "linux", darwin: "darwin", win32: "windows" }[platform2];
@@ -165460,10 +166225,10 @@ async function runUpgrade(args2, fetcher = fetch, self2 = process.execPath) {
     const bytes2 = new Uint8Array(await download.arrayBuffer());
     if (sha2563(bytes2) !== expected)
       throw new Error("the download does not match SHA256SUMS; nothing was changed");
-    const next2 = join10(dirname6(self2), `.${wanted}.new`);
+    const next2 = join11(dirname7(self2), `.${wanted}.new`);
     writeFileSync(next2, bytes2);
     if (process.platform !== "win32")
-      chmodSync(next2, 493);
+      chmodSync2(next2, 493);
     const old = `${self2}.old`;
     if (process.platform === "win32") {
       rmSync(old, { force: true });
@@ -165483,11 +166248,11 @@ async function runUpgrade(args2, fetcher = fetch, self2 = process.execPath) {
 
 // src/readback-setup.ts
 import { spawn as spawn4 } from "child_process";
-import { createHash } from "crypto";
+import { createHash as createHash2 } from "crypto";
 import { createReadStream, statSync as statSync2 } from "fs";
 import { mkdir as mkdir6, open as open3, rename as rename3, rm as rm4 } from "fs/promises";
-import { homedir as homedir8 } from "os";
-import { join as join11, win32 as win324 } from "path";
+import { homedir as homedir9 } from "os";
+import { join as join12, win32 as win324 } from "path";
 import { createInterface } from "readline";
 var KOKORO_RELEASE_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0";
 var KOKORO_FILES = [
@@ -165512,7 +166277,7 @@ status prints ready, or what is missing, and exits 1 when read aloud is not read
 var megabytes = (bytes2) => `${Math.round(bytes2 / 1e6)} MB`;
 async function runSetup(options2, deps, signal) {
   const win = deps.platform === "win32";
-  const at = win ? win324.join : join11;
+  const at = win ? win324.join : join12;
   const { home } = options2;
   const venvDir = at(home, ".venv");
   const ownVenv = !deps.env.KOKORO_PYTHON;
@@ -165658,7 +166423,7 @@ function systemDeps(overrides = {}) {
       }
     },
     sha256: (path) => new Promise((resolve9, reject) => {
-      const hash2 = createHash("sha256");
+      const hash2 = createHash2("sha256");
       createReadStream(path).on("data", (chunk) => hash2.update(chunk)).once("error", reject).once("end", () => resolve9(hash2.digest("hex")));
     }),
     mkdir: async (path) => void await mkdir6(path, { recursive: true }),
@@ -165742,7 +166507,7 @@ async function runReadback(args2, deps = systemDeps()) {
     deps.error(`tercet readback ${sub}: ${error2.message}`);
     return 2;
   }
-  const user = homedir8();
+  const user = homedir9();
   let settingsHome = "";
   let engine2 = "local";
   try {
@@ -165789,7 +166554,7 @@ if ((args2.includes("--help") || args2.includes("-h")) && !["list", "tmux", "upg
   console.log(USAGE);
   process.exit(0);
 }
-var migrated = args2.includes("--version") ? undefined : migrateLegacyDir(process.env, homedir9());
+var migrated = args2.includes("--version") ? undefined : migrateLegacyDir(process.env, homedir10());
 if (migrated)
   process.stderr.write(`${migrated}
 `);
@@ -165929,7 +166694,7 @@ ${lines.join(`
       sshHost,
       laptopHost: laptopHostLookup(process.env, output, (path) => Bun.file(path).text()),
       loadImage,
-      personalDictionary: join12(settingsDir(process.env, homedir9()), "dictionary.txt")
+      personalDictionary: join13(settingsDir(process.env, homedir10()), "dictionary.txt")
     });
     const repaint = () => {
       const { columns, rows } = process.stdout;

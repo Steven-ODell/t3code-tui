@@ -1,3 +1,4 @@
+import { toolTitles, type ToolPage } from "./thread-tools";
 import { theme } from "./theme";
 import { useEffect, useState } from "react";
 import { useKeyboard } from "@opentui/react";
@@ -56,6 +57,7 @@ export function ThreadPalette({
   close,
   newThread,
   attention,
+  openTools,
   width,
   height,
 }: {
@@ -65,6 +67,7 @@ export function ThreadPalette({
   actions: ReturnType<typeof createThreadActions>;
   close: () => void;
   newThread?: () => void;
+  openTools?: (page: ToolPage) => void;
   attention?: () => void;
   width: number;
   height: number;
@@ -149,6 +152,7 @@ export function ThreadPalette({
     label: string;
     action?: ThreadAction | "undo" | "attention";
     thread?: OrchestrationV2ThreadShell;
+    toolPage?: ToolPage;
     id?: OrchestrationThreadSearchMatch["threadId"];
   };
   const candidates: Row[] =
@@ -164,6 +168,9 @@ export function ThreadPalette({
           return { key: thread.id, thread, label: `${thread.title} · ${label}${detail ? `: ${detail}` : ""}` };
         })
       : [
+          ...(openTools && mode === "palette" ? (["mcp", "bookmarks"] as const).map(page => ({
+            key: page, toolPage:page,label:toolTitles[page],
+          })) : []),
           ...[...threadActions, "undo" as const].map((action) => ({
             key: action,
             action,
@@ -194,6 +201,7 @@ export function ThreadPalette({
   async function execute(row?: Row) {
     if (busy || !row) return;
     setError("");
+    if (row.toolPage) { openTools?.(row.toolPage); return; }
     if (row.action === "attention") {
       attention?.();
       return;

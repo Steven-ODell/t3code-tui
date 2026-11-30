@@ -27,7 +27,7 @@ tercet · live · threads=1 · Supervised Context 3% ▱▱▱▱▱▱▱▱▱
 │                            ││                                                                                        │
 │                            ││                                                                                        │
 │                            ││                                                                                        │
-│                            ││[copy]                                                                                  │
+│                            ││[★][copy]                                                                               │
 │                            ││✓ yank                                                                                  │
 │                            ││Following tail · {/} work · Enter expand                                                │
 │                            ││                                                                                        │

@@ -49,9 +49,13 @@ import { targetKeys } from "../actions";
 import { onMediaNotice } from "./media";
 import { NoticeRows, noticeLayout, useLimitNotice, useProviderUpdateNotice, type Notice } from "./notices";
 
+import { Checklist, ThreadTools, toolTitles, type ToolPage } from "./thread-tools";
+import type { Bookmark } from "./thread-marks";
+import { useHostHealth } from "./host-health";
+
 type Pane = "sidebar" | "transcript" | "composer" | "right";
-type RightPanel = "files" | "diff" | "launchers" | "terminal" | "editor";
-type Overlay =
+type RightPanel = "tasks" | "files" | "diff" | "launchers" | "terminal" | "editor";
+type Overlay = ToolPage |
   "pullRequests" | "branches" | "workspace" | "model" | "effort" | "palette" | "attention" | "search" | "menu" | "help" | "keys" | "context";
 
 /** Outer width of the right pane. Files and diff show file contents, so they take a real share. */
@@ -268,7 +272,7 @@ export function AppFrame({
   const sidebar = oneView ? focus === "sidebar" : tuckSidebar ? compactSidebar : sidebarWanted;
   const inChat = focus === "transcript" || focus === "composer";
   const hasSidebar = oneView ? !attached : sidebar;
-  const rightTitle =
+  const rightTitle = right === "tasks" ? "Agent checklist" :
     right === "files"
       ? "Files"
       : right === "diff"
@@ -316,6 +320,12 @@ export function AppFrame({
     [configured, client],
   );
   const [overlay, setOverlay] = useState<Overlay | null>(null);
+  const [bookmarkJump, setBookmarkJump] = useState<Bookmark>();
+  const health = useHostHealth(client.boundary.localHost ? snapshot?.projects.find(p=>p.id===selected?.projectId)?.workspaceRoot ?? process.cwd() : undefined);
+  function openTools(page: ToolPage) {
+    if (page === "tasks") { setRight("tasks"); setOverlay(null); setFocus("right"); }
+    else setOverlay(page);
+  }
   const activeProviderThreadId = selected?.activeProviderThreadId;
   const hasMoreHistory = transcript?.history.hasMoreHistory ?? false;
   const contextContent = useMemo(
@@ -720,7 +730,7 @@ export function AppFrame({
       borderColor={focus === id ? theme.accent : theme.border}
       // The border stays quiet when unfocused; its title must still read.
       titleColor={focus === id ? theme.accent : theme.muted}
-      title={`${focus === id ? "● " : ""}${paneGlyphs[id === "right" ? (right === "editor" ? "terminal" : (right ?? "files")) : id]} ${title}`}
+      title={`${focus === id ? "● " : ""}${paneGlyphs[id === "right" ? (right === "tasks" ? "transcript" : right === "editor" ? "terminal" : (right ?? "files")) : id]} ${title}`}
       onMouseDown={() => {
         // Opening on press moves the Send row under this click's release.
         if (id === "composer" && composerCollapsed) return;
@@ -822,6 +832,7 @@ export function AppFrame({
               />
             </>
           )}
+          {health?.pressure && <text fg={theme.accent} onMouseUp={()=>openTools("health")}>[PC load]</text>}
           {client.boundary.needsYou && snapshot && (
             <box
               marginLeft={1}
@@ -916,6 +927,8 @@ export function AppFrame({
                   <box visible={!compact || transcriptRows >= 1} height="100%">
                   <ThreadTranscript
                     effects={effects}
+                    bookmarkJump={bookmarkJump}
+                    jumpDone={() => setBookmarkJump(undefined)}
                     threadId={agentId ?? undefined}
                     openAgent={openAgent}
                     openDiff={
@@ -966,7 +979,7 @@ export function AppFrame({
                 <>
                   {/* Stays mounted while an agent is viewed so an unsent draft is kept. */}
                   <box visible={!agentId} height="100%">
-                    <ThreadComposer
+                    <ThreadComposer onMcp={() => openTools("mcp")}
                       client={client}
                       effects={effects}
                       dictation={dictation}
@@ -1020,7 +1033,9 @@ export function AppFrame({
               "right",
               rightTitle,
               content.right ??
-                (right === "editor" ? (
+                (right === "tasks" ? (
+                  <Checklist enabled={!overlay && focus === "right"} projection={projection} />
+                ) : right === "editor" ? (
                   <EditorPanel
                     session={editorSession}
                     enabled={!overlay && focus === "right"}
@@ -1054,6 +1069,7 @@ export function AppFrame({
                   <LaunchersPanel
                     key={selectedId}
                     open={openRight}
+                    openTools={openTools}
                     shell={effects?.shell ? runShell : undefined}
                     agents={agents}
                     openAgent={openAgent}
@@ -1192,6 +1208,7 @@ export function AppFrame({
             key={overlay}
             client={client}
             mode={overlay}
+            openTools={openTools}
             target={menuTarget}
             actions={actions}
             newThread={() => setOverlay("workspace")}
@@ -1208,6 +1225,12 @@ export function AppFrame({
             height={height}
           />
         )}
+        {overlay && Object.hasOwn(toolTitles, overlay) && <ThreadTools key={overlay + selectedId} page={overlay as ToolPage}
+          client={client} thread={selected} projection={projection} health={health?.text} height={height}
+          close={()=>setOverlay(null)} jump={mark=>{
+            setAgentStack([]); client.openThread(mark.thread as ThreadId); setBookmarkJump(mark);
+            setOverlay(null); setFocus("transcript");
+          }} />}
         {(overlay === "model" || overlay === "effort") && (
           <ModelPicker
             key={overlay}
@@ -1218,7 +1241,7 @@ export function AppFrame({
             height={height}
           />
         )}
-        {overlay === "pullRequests" && <PullRequestPanel workflow={pullRequestWorkflow} target={branchTarget.current} effects={effects} close={() => setOverlay(null)} />}
+        {overlay === "pullRequests" && <PullRequestPanel marks={client.boundary.marks} workflow={pullRequestWorkflow} target={branchTarget.current} effects={effects} close={() => setOverlay(null)} />}
         {overlay === "branches" && <BranchPanel workflow={branchWorkflow} target={branchTarget.current} close={() => setOverlay(null)} />}
         {overlay === "workspace" && (
           <NewThreadPicker

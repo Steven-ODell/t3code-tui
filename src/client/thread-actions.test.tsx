@@ -353,3 +353,27 @@ test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
   },
   90000,
 );
+
+test("MCP menu enables one disabled server while preserving the other thread overrides", async () => {
+  const { ThreadTools } = await import("./thread-tools");
+  const commands: OrchestrationV2Command[] = [];
+  const client = createClient({
+    readToken: () => Effect.succeed("fake"), issueToken: () => Effect.die("unused"),
+    wake: () => Effect.void, follow: () => Effect.never, pause: () => Effect.never,
+    threadTools: () => Effect.succeed({mcpServers:[{name:"blender",definedBy:"project",settingsEnabled:false,enabled:false}]}),
+    dispatch: (_,command) => Effect.sync(() => { commands.push(command); }),
+  },false);
+  client.start();
+  await new Promise<void>(resolve => queueMicrotask(resolve));
+  const view = await testRender(<ThreadTools page="mcp" thread={{...shell,toolOverrides:{mcpServers:{other:false},skills:{demo:false}}}}
+    client={client} height={26} close={()=>{}} jump={()=>{}} />, {width:90,height:26});
+  try {
+    await view.waitForFrame(frame => frame.includes("blender"));
+    for (const key of ["RETURN","ARROW_DOWN","RETURN"]) {
+      await act(async () => view.mockInput.pressKey(key)); await view.flush();
+    }
+    expect(commands).toHaveLength(1);
+    expect(commands[0]).toMatchObject({type:"thread.tool-overrides.set",threadId:shell.id,
+      toolOverrides:{mcpServers:{other:false,blender:true},skills:{demo:false}}});
+  } finally { await view.dispose(); await client.dispose(); }
+});

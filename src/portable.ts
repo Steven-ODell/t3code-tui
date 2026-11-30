@@ -267,7 +267,38 @@ if [ -z "\${WAYLAND_DISPLAY:-}" ]; then
   done
 fi`;
 
+// Omasnap saves its flattened PNG on the desktop running the editor. Return only
+// this invocation's output; Escape leaves the draft untouched.
+const OMASNAP_EDIT = `set -eu
+dir=$(mktemp -d)
+trap 'rm -rf -- "$dir"' EXIT
+mkdir "$dir/output"
+export OMASNAP_SCREENSHOT_DIR="$dir/output"
+if [ -z "\${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+  for lock in "$XDG_RUNTIME_DIR"/hypr/*/*.lock; do
+    [ -f "$lock" ] || continue
+    grep -Fxq "$WAYLAND_DISPLAY" "$lock" || continue
+    instance=$(dirname "$lock")
+    export HYPRLAND_INSTANCE_SIGNATURE="\${instance##*/}"
+    break
+  done
+fi
+if [ "$1" = edit ]; then
+  cat > "$dir/input.png"
+  omasnap --file "$dir/input.png" >&2
+else
+  omasnap region --editor overlay >&2
+fi
+for png in "$dir/output"/*.png; do
+  if [ -f "$png" ]; then cat "$png"; break; fi
+done`;
+
 const REGION_CAPTURE = `${WAYLAND_SESSION}
+if command -v omasnap >/dev/null 2>&1; then
+  set -- capture
+  ${OMASNAP_EDIT}
+  exit 0
+fi
 region=$(slurp) || {
   status=$?
   [ "$status" = 1 ] && exit 0
@@ -854,8 +885,18 @@ export function hostActions(deps: HostDeps): Actions {
   if (opener) {
     actions.openPath = (path) => open(path, { url: path, path });
   }
-  if ((host.which("slurp") && host.which("grim")) ||
+  if (host.which("omasnap") || (host.which("slurp") && host.which("grim")) ||
       ((deps.sshHost || host.env.SSH_CONNECTION || host.env.TMUX) && host.which("ssh"))) {
+    actions.markupImage = async (png) => {
+      const via = await deps.sshHost?.();
+      const local = via || (deps.clipboardLocal ? await deps.clipboardLocal()
+        : !host.env.SSH_CONNECTION && !host.env.TMUX && !host.env.SSH_TTY && !host.env.SSH_CLIENT);
+      if (!local) throw new Error("Cannot identify desktop for markup");
+      const script = WAYLAND_SESSION + "\nset -- edit\n" + OMASNAP_EDIT;
+      const args = via ? [...sshArgs(via).filter(arg => arg !== "-n"), "sh -c " + shellQuote(script)] : ["sh", "-c", script];
+      const result = await runArgs(host, args, { stdin: png, capture: true, timeoutMs: 600_000 });
+      return result.length ? result : undefined;
+    };
     actions.captureRegion = async () => {
       const via = await deps.sshHost?.();
       if (!via) {
@@ -866,7 +907,7 @@ export function hostActions(deps: HostDeps): Actions {
       const args = via
         ? [...sshArgs(via), `sh -c ${shellQuote(REGION_CAPTURE)}`]
         : ["sh", "-c", REGION_CAPTURE];
-      const png = await runArgs(host, args, { capture: true });
+      const png = await runArgs(host, args, { capture: true, timeoutMs: 600_000 });
       return png.length ? png : undefined;
     };
   }

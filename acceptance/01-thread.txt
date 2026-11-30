@@ -27,7 +27,7 @@ tercet · live · threads=1 · Supervised                                       
 │                            ││                                                                                        │
 │                            ││                                                                                        │
 │                            ││                                                                                        │
-│                            ││Hover / click text · [ / ] focus block                                                  │
+│                            ││[★]Hover / click text · [ / ] focus block                                               │
 │                            ││hjkl wbe move · v/V select · y yank · Y block                                           │
 │                            ││Following tail                                                                          │
 │                            ││                                                                                        │

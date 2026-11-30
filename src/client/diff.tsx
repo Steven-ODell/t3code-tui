@@ -1,3 +1,4 @@
+import { useReviewedFiles } from "./reviewed-files";
 import { theme } from "./theme";
 import { hintFor } from "./keymap";
 import { fileIcon } from "./icons";
@@ -83,7 +84,18 @@ export function DiffPanel({
   const [index, setIndex] = useState(0);
   const [opened, setOpened] = useState(false);
   const [offset, setOffset] = useState(0);
-  const files = useMemo(() => diffFiles(patch), [patch]);
+  const marks = client.boundary.marks;
+  const parsed = useMemo(() => diffFiles(patch), [patch]);
+  const { allFiles, remaining, files, showReviewed, setShowReviewed, isReviewed, toggle } =
+    useReviewedFiles(parsed, marks, threadId ?? undefined, String(turn ?? "all"));
+  function toggleReviewed() {
+    if (!file || !threadId || !marks) return;
+    try {
+      toggle(file);
+      if (!showReviewed) { setIndex(Math.max(0, Math.min(index, files.length-2))); setOpened(false); setOffset(0); }
+    } catch { setError("Could not save review state"); }
+  }
+  function toggleFilter() { setShowReviewed(!showReviewed); setIndex(0); setOpened(false); setOffset(0); }
   useEffect(() => {
     let active = true;
     setPatch("");
@@ -109,6 +121,7 @@ export function DiffPanel({
         setPatch(result.diff);
         const found = diffFiles(result.diff).findIndex((f) => f.path === target?.path);
         if (found >= 0) {
+          setShowReviewed(true);
           setIndex(found);
           setOpened(true);
         }
@@ -140,7 +153,9 @@ export function DiffPanel({
     if (!enabled || key.defaultPrevented || key.ctrl || key.meta || key.name === "tab") return;
     if (key.name === "escape" && !opened) return;
     key.preventDefault();
-    if (key.name === "escape") back();
+    if (key.sequence === "v") toggleReviewed();
+    else if (key.sequence === "V") toggleFilter();
+    else if (key.name === "escape") back();
     else if (key.name === "h") {
       if (opened) back();
     } else if (key.name === "up" || key.name === "k") move(-1);
@@ -170,6 +185,8 @@ export function DiffPanel({
       <box flexDirection="row" flexWrap="wrap" flexShrink={0}>
         {button("[a All]", () => setTurn(undefined))}
         {button("[t Turn]", cycle)}
+        {marks && button("[v Reviewed]", toggleReviewed)}
+        {marks && button(showReviewed ? "[V Hide reviewed]" : "[V Show reviewed]", toggleFilter)}
         {button(opened ? "[Esc Back]" : `[${hintFor("leave")} Close]`, back)}
         {button("[r Retry]", () => setRetry((n) => n + 1))}
       </box>
@@ -177,7 +194,7 @@ export function DiffPanel({
         {turn === undefined ? "Full thread" : `Turn ${turn}`} · whitespace ignored
       </text>
       <text fg={theme.plain} flexShrink={0}>
-        {files.length} files +{formatDiffCount(files.reduce((n, f) => n + f.additions, 0))} −
+        {remaining.length} files left of {allFiles.length} +{formatDiffCount(files.reduce((n, f) => n + f.additions, 0))} −
         {formatDiffCount(files.reduce((n, f) => n + f.deletions, 0))}
       </text>
       {!threadId && <text fg={theme.plain}>Select a thread</text>}
@@ -186,7 +203,7 @@ export function DiffPanel({
       {pending && <text fg={theme.plain}>Loading diff…</text>}
       {error && <text fg={theme.plain}>{error}</text>}
       {!pending && !error && latest > 0 && !files.length && (
-        <text fg={theme.plain}>No changed files</text>
+        <text fg={theme.plain}>{allFiles.length ? "All files reviewed" : "No changed files"}</text>
       )}
       {opened && file && (
         <text fg={theme.plain} flexShrink={0}>
@@ -224,7 +241,7 @@ export function DiffPanel({
                 <text fg={index === start + i ? theme.accent : theme.bright} selectable={false}>
                   {index === start + i ? "› " : "  "}
                   <span fg={fileIcon(f.path).color}>{fileIcon(f.path).glyph} </span>
-                  {f.path} +{formatDiffCount(f.additions)} −{formatDiffCount(f.deletions)}
+                  {isReviewed(f) ? "✓ " : ""}{f.path} +{formatDiffCount(f.additions)} −{formatDiffCount(f.deletions)}
                 </text>
               </box>
             ))}

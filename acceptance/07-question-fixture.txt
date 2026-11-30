@@ -11,7 +11,7 @@ tercet · live · threads=1 · Supervised Context 3% ▱▱▱▱▱▱▱▱▱
 │                            ││[read]                                                                                  │
 │                            ││[+] checkpoint · completed · checkpoint                                                 │
 │                            ││[+] user input request · undefined · user input request                                 │
-│                            ││[copy]                                                                                  │
+│                            ││[★][copy]                                                                               │
 │                            ││✓ yank                                                                                  │
 │                            ││Following tail · {/} work · Enter expand                                                │
 │                            ││                                                                                        │

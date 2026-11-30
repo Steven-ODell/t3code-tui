@@ -126,6 +126,12 @@ export function createComposer(client: Client, storage?: DraftStore) {
         ],
       });
     },
+    replaceImage(id: string, key: string, bytes: Uint8Array) {
+      validateClipboardPng(bytes);
+      const all = client.registry.get(images);
+      client.registry.set(images, { ...all, [id]: (all[id] ?? []).map(image =>
+        image.key === key ? { ...image, bytes } : image) });
+    },
     removeImage(id: string, key: string) {
       if (client.registry.get(busy)) return;
       client.registry.set(images, {

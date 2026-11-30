@@ -156,7 +156,7 @@ export function TranscriptViewport({
   keyboardEnabled = true,
   history,
   loadEarlier,
-  anchorState,
+  anchorState, bookmark, bookmarked, jumpMessage, jumpDone,
   measuredCache,
   activate,
   effects,
@@ -175,6 +175,10 @@ export function TranscriptViewport({
   history?: { hasMoreHistory: boolean; loading: boolean; error: string | null };
   loadEarlier?: () => void;
   measuredCache?: MarkdownCache;
+  bookmarked?: (message: Message) => boolean;
+  bookmark?: (message: Message) => string;
+  jumpMessage?: string;
+  jumpDone?: () => void;
   anchorState?: { value: string | null; set: (value: string | null) => void };
 }) {
   const renderer = useRenderer();
@@ -423,6 +427,20 @@ export function TranscriptViewport({
     if (top !== start) setAnchor(top >= rows.length - viewport ? null : (rows[top]?.id ?? null));
     repaint((n) => n + 1);
   };
+  useEffect(() => {
+    if (!jumpMessage) return;
+    const index = rows.findIndex(row => rowMessage(row) === jumpMessage);
+    if (index >= 0) { put({row:index,col:0}); setAnchor(rows[index]!.id); setFeedback("★ Bookmark"); jumpDone?.(); }
+    else if (!history?.loading && history?.hasMoreHistory && !history.error) loadEarlier?.();
+    else if (!history?.loading) { setFeedback("Bookmarked message unavailable"); jumpDone?.(); }
+  }, [jumpMessage,rows,history?.loading,history?.hasMoreHistory,history?.error]);
+  const toggleBookmark = () => {
+    const position = posOf(vim.current.cursor);
+    const row = position ? rows[position.row] : rows.slice(start,start+viewport).findLast(r => items.some(m=>String(m.id)===rowMessage(r) && ["assistant","user"].includes(m.kind)));
+    const message = row && items.find(item=>String(item.id)===rowMessage(row));
+    if (!message || !bookmark || !["assistant","user"].includes(message.kind)) { setFeedback("Select a user or assistant message"); return; }
+    try { setFeedback(bookmark(message)); } catch { setFeedback("Could not save bookmark"); }
+  };
   const leaveVisual = () => {
     vim.current.mode = undefined;
     vim.current.anchor = undefined;
@@ -439,8 +457,8 @@ export function TranscriptViewport({
     const anchor = posOf(v.anchor);
     return v.mode && cursor && anchor ? selectionText(rows, anchor, cursor, v.mode) : "";
   };
-  const chooseCopy = () => {
-    menu?.items[0]?.run();
+  const chooseItem = (index: number) => {
+    menu?.items[index]?.run();
     setMenu(undefined);
   };
   const searchDraft = useRef("");
@@ -479,9 +497,11 @@ export function TranscriptViewport({
     }
     if (menu) {
       if (key.name === "escape") setMenu(undefined);
-      else if (key.name === "return" || key.name === "1") chooseCopy();
-      else if (["up", "down", "tab"].includes(key.name)) {
-        /* One choice. */
+      else if (key.name === "return") chooseItem(menu.index);
+      else if (/^[1-9]$/.test(key.name)) chooseItem(Number(key.name)-1);
+      else if (["up","down","tab"].includes(key.name)) {
+        const step = key.name === "up" ? -1 : 1;
+        setMenu({...menu,index:(menu.index + menu.items.length + step) % menu.items.length});
       } else setMenu(undefined);
       key.preventDefault();
       return;
@@ -504,6 +524,7 @@ export function TranscriptViewport({
       : /^[\x21-\x7e]$/.test(key.sequence)
         ? key.sequence
         : key.name;
+    if (ch === "*" && bookmark) { key.preventDefault(); toggleBookmark(); return; }
     if (ch === "/" || ((ch === "n" || ch === "N") && query)) {
       key.preventDefault();
       leaveVisual();
@@ -722,17 +743,24 @@ export function TranscriptViewport({
       height={height}
       flexDirection="column"
       onMouseDown={(event) => {
-        if (event.button === 2 && !event.modifiers.shift && enabled && effects) {
+        if (event.button === 2 && !event.modifiers.shift && enabled) {
           const text = selectedText() || visualText();
-          if (text) {
+          const offset = event.y - (root.current?.y ?? 0);
+          const row = offset >= 0 && offset < viewport ? rows[start + offset] : undefined;
+          const message = row && items.find(item => String(item.id) === rowMessage(row));
+          const choices: TextMenu["items"] = [];
+          if (text && effects) choices.push({label:"Copy",run:()=>run("copy",()=>effects.copy(text))});
+          if (bookmark && message && ["user","assistant"].includes(message.kind)) {
+            try {
+              choices.push({label:bookmarked?.(message) ? "Remove bookmark" : "Add bookmark",run:()=>{
+                try { setFeedback(bookmark(message)); } catch { setFeedback("Could not save bookmark"); }
+              }});
+            } catch { setFeedback("Could not read bookmarks"); }
+          }
+          if (choices.length) {
             event.preventDefault();
             event.stopPropagation();
-            setMenu({
-              x: event.x,
-              y: event.y,
-              index: 0,
-              items: [{ label: "Copy", run: () => run("copy", () => effects.copy(text)) }],
-            });
+            setMenu({x:event.x,y:event.y,index:0,items:choices});
           }
           return;
         }
@@ -866,6 +894,7 @@ export function TranscriptViewport({
       {effects && (
         <box height={hints ? 2 : 1} flexShrink={0} flexDirection="column">
           <box height={1} flexDirection="row">
+            {bookmark && <text fg={theme.accent} onMouseUp={e=>{if(enabled && e.button===0)toggleBookmark();}}>[★]</text>}
             {reading && <box onMouseUp={(e) => { if (enabled && e.button === 0) stopReading(); }}>
               <text selectable={false} fg={theme.accent}>[stop reading] </text>
             </box>}
@@ -981,7 +1010,7 @@ export function TranscriptViewport({
             containOrigin
             screenWidth={Math.min(screenWidth, (root.current?.x ?? 0) + width)}
             screenHeight={Math.min(screenHeight, (root.current?.y ?? 0) + height)}
-            onPick={chooseCopy}
+            onPick={chooseItem}
           />
         </>
       )}

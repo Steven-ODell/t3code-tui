@@ -27,9 +27,11 @@ export function ThreadTranscript({
   openFile,
   openDiff,
   openAgent,
-  threadId,
+  threadId, bookmarkJump, jumpDone,
 }: {
   /** Shows this thread instead of the selected one: the agent view's child. */
+  bookmarkJump?: import("./thread-marks").Bookmark;
+  jumpDone?: () => void;
   threadId?: import("@t3tools/contracts").ThreadId;
   /** A subagent item with a child thread opens that thread instead of expanding. */
   openAgent?: (threadId: import("@t3tools/contracts").ThreadId) => void;
@@ -179,6 +181,13 @@ export function ThreadTranscript({
             ?.workspaceRoot
         }
         activate={activate}
+        jumpMessage={bookmarkJump?.thread === id ? bookmarkJump.message : undefined}
+        jumpDone={jumpDone}
+        bookmarked={message => client.boundary.marks?.bookmarks(state.projection!.thread.projectId).some(mark => mark.thread === id && mark.message === String(message.id)) ?? false}
+        bookmark={client.boundary.marks ? message => {
+          const saved = client.boundary.marks!.toggle({project:state.projection!.thread.projectId, thread:id, message:String(message.id), label:message.text.replace(/\s+/g," ").trim().slice(0,160) || message.kind});
+          return saved ? "★ Bookmark saved" : "Bookmark removed";
+        } : undefined}
         measuredCache={caches.get(id)}
         key={id}
         items={items}

@@ -779,6 +779,30 @@ test("region selection routes PNG output to the caller, locally or over SSH", as
   await expect(actions.captureRegion!()).rejects.toThrow("ssh broke");
 });
 
+test("Omasnap capture and markup return the private saved PNG, including over SSH; cancel returns nothing", async () => {
+  const fake = await fakePath(["omasnap", "ssh"]);
+  const host = systemHost({ PATH: fake.dir + ":/usr/bin", XDG_RUNTIME_DIR: fake.dir, WAYLAND_DISPLAY: "wayland-test" }, "linux");
+  await fake.output("omasnap", PNG);
+  await writeFile(fake.dir + "/omasnap", `#!/bin/sh
+set -eu
+if test -e "${fake.dir}/cancel"; then exit 0; fi
+case "$1" in
+  --file) cmp "$2" "${fake.dir}/omasnap.out" ;;
+  region) test "$2 $3" = "--editor overlay" ;;
+  *) exit 2 ;;
+esac
+cp "${fake.dir}/omasnap.out" "$OMASNAP_SCREENSHOT_DIR/saved shot.png"
+`);
+  await writeFile(fake.dir + "/ssh", '#!/bin/sh\nfor arg do command=$arg; done\nexec sh -c "$command"\n');
+  let via: string | undefined;
+  const {actions} = build(host, defaultSettings(), {sshHost: async () => via, clipboardLocal: async () => true});
+  for (via of [undefined, "laptop"]) {
+    expect(await actions.captureRegion!()).toEqual(PNG);
+    expect(await actions.markupImage!(PNG)).toEqual(PNG);
+  }
+  await writeFile(fake.dir + "/cancel", "");
+  expect(await actions.markupImage!(PNG)).toBeUndefined();
+});
 test("Save to laptop confirms the SSH client, transfers bytes, and preserves an existing download", async () => {
   if (process.platform !== "linux") return;
   const { dir } = await fakePath([]);

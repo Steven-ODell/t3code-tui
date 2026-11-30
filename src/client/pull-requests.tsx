@@ -1,4 +1,4 @@
-import { createElement, Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createElement, Fragment, useMemo, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useKeyboard } from "@opentui/react";
 import { useLayout } from "./layout-context";
 import type { TextareaRenderable, ScrollBoxRenderable } from "@opentui/core";
@@ -6,11 +6,13 @@ import type { PullRequestReviewVerdict } from "@t3tools/contracts";
 import type { Actions } from "../actions";
 import type { BranchTarget } from "./git-workflows.tsx";
 import { workspaceCwd, workspaceKey } from "./git-workflows.ts";
+import { useReviewedFiles } from "./reviewed-files";
+import type { threadMarks } from "./thread-marks";
 import { diffFiles } from "./diff";
 import { prKey, type PRSelection, type PullRequestWorkflow } from "./pull-requests.ts";
 import { theme } from "./theme";
 
-export function PullRequestPanel({ workflow, target, effects, close }: { workflow: PullRequestWorkflow; target?: BranchTarget; effects?: Actions; close: () => void }) {
+export function PullRequestPanel({ workflow, target, effects, close, marks }: { marks?: ReturnType<typeof threadMarks>; workflow: PullRequestWorkflow; target?: BranchTarget; effects?: Actions; close: () => void }) {
   const state = useSyncExternalStore(workflow.subscribe, workflow.snapshot);
   const [selection, setSelection] = useState<PRSelection>();
   const [cursor, setCursor] = useState(0);
@@ -35,7 +37,18 @@ export function PullRequestPanel({ workflow, target, effects, close }: { workflo
   const list = value && "entries" in value ? value : undefined;
   const data = value && "detail" in value ? value : undefined;
   const diff = value && "sources" in value ? value : undefined;
-  const files = diffFiles(diff?.sources.map((s) => s.diff).join("\n") ?? "");
+  const parsed = useMemo(() => diffFiles(diff?.sources.map(s => s.diff).join("\n") ?? ""), [diff]);
+  const {files, remaining, allFiles, showReviewed, setShowReviewed, toggle, isReviewed} =
+    useReviewedFiles(parsed, marks, selection?.url, "pr");
+  function review() {
+    const selected = files[file ?? cursor];
+    if (!selected) return;
+    try {
+      toggle(selected);
+      if (!showReviewed) { setFile(undefined); setCursor(Math.max(0,Math.min(file ?? cursor,files.length-2))); }
+    } catch { setNotice("Could not save review state"); }
+  }
+  function filter() { setFile(undefined); setCursor(0); setShowReviewed(!showReviewed); }
   const busy = state.status === "loading";
   const refresh = () => { if (target) void workflow.refresh(target, selection); };
   const choose = (index: number) => {
@@ -70,6 +83,9 @@ export function PullRequestPanel({ workflow, target, effects, close }: { workflo
     }
     if (event.ctrl || event.meta) return;
     if (confirm) { if (event.name === "return") { event.preventDefault(); execute(); } return; }
+    if (diff && marks && ["v","V"].includes(event.sequence)) {
+      event.preventDefault(); if (event.sequence === "V") filter(); else review(); return;
+    }
     if (selection && event.name === "o") { event.preventDefault(); external(selection.url); }
     if (selection && event.name === "y") { event.preventDefault(); effects?.copy(selection.url); }
     if (selection && ["l", "u", "w", "W"].includes(event.sequence)) { event.preventDefault(); link(({ l: "link", u: "unlink", w: "watch", W: "unwatch" } as const)[event.sequence as "l" | "u" | "w" | "W"]); }
@@ -136,8 +152,10 @@ export function PullRequestPanel({ workflow, target, effects, close }: { workflo
       </>}
       {diff && <>
         <text flexShrink={0} fg={theme.muted}>Local branch comparison; may differ from remote PR. Enter/click a file; Esc back.</text>
+        {marks && buttons(button("[v Reviewed]",review),button(showReviewed ? "[V Hide reviewed]" : "[V Show reviewed]",filter))}
+        <text flexShrink={0} fg={theme.muted}>{remaining.length} files left of {allFiles.length}</text>
         {(diff.incomplete || diff.sources.some((s) => s.truncated || s.patchesDeferred)) && <text fg={theme.red}>Comparison incomplete. Use host diff for full changes.</text>}
-        {file === undefined ? files.map((f, i) => <text flexShrink={0} key={i} fg={cursor === i ? theme.accent : theme.plain} onMouseUp={() => setFile(i)}>{`${cursor === i ? "› " : ""}${f.path} +${f.additions} −${f.deletions}`}</text>) : files[file]?.lines.map((line, i) => <text flexShrink={0} key={i} fg={line.startsWith("+") ? theme.green : line.startsWith("-") ? theme.red : theme.plain}>{line}</text>)}
+        {file === undefined ? files.map((f, i) => <text flexShrink={0} key={i} fg={cursor === i ? theme.accent : theme.plain} onMouseUp={() => setFile(i)}>{`${cursor === i ? "› " : ""}${isReviewed(f) ? "✓ " : ""}${f.path} +${f.additions} −${f.deletions}`}</text>) : files[file]?.lines.map((line, i) => <text flexShrink={0} key={i} fg={line.startsWith("+") ? theme.green : line.startsWith("-") ? theme.red : theme.plain}>{line}</text>)}
       </>}
     </scrollbox>}
   </box>;
