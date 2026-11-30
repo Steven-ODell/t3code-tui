@@ -51,10 +51,12 @@ export interface Message {
   text: string;
 }
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-const messageClock = new Intl.DateTimeFormat("en-US", {
+const messageDate = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
   year: "numeric",
+});
+const messageClock = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
   second: "2-digit",
@@ -499,10 +501,11 @@ export function measureMarkdown(
       offset += wrapped.cells;
     }
     if (lineIndex === 0 && item.timestamp !== undefined && Number.isFinite(item.timestamp)) {
+      const timestamp = `${messageDate.format(item.timestamp)}, ${messageClock.format(item.timestamp)}`;
       rows.push({
         id: `${item.id}:timestamp:0`,
         separator: true,
-        spans: [{ text: fit(messageClock.format(item.timestamp), width), color: theme.plain }],
+        spans: [{ text: fit(timestamp, width), color: theme.plain }],
       });
     }
   });

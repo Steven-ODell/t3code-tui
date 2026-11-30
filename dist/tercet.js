@@ -84426,10 +84426,12 @@ function editorAction(url, spec) {
 
 // src/client/markdown.ts
 var segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-var messageClock = new Intl.DateTimeFormat("en-US", {
+var messageDate = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
-  year: "numeric",
+  year: "numeric"
+});
+var messageClock = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
   second: "2-digit"
@@ -84788,10 +84790,11 @@ function measureMarkdown(item, width, imageHeight = 12, offered = []) {
       offset += wrapped.cells;
     }
     if (lineIndex === 0 && item.timestamp !== undefined && Number.isFinite(item.timestamp)) {
+      const timestamp = `${messageDate.format(item.timestamp)}, ${messageClock.format(item.timestamp)}`;
       rows.push({
         id: `${item.id}:timestamp:0`,
         separator: true,
-        spans: [{ text: fit(messageClock.format(item.timestamp), width), color: theme.plain }]
+        spans: [{ text: fit(timestamp, width), color: theme.plain }]
       });
     }
   });
