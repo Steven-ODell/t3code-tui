@@ -1,5 +1,13 @@
 # Changelog
 
+## tercet 0.1.13 (2026-11-29)
+
+Works with T3 Code servers >=0.1.9 <0.2.0, tested on 0.1.9.
+
+Changes since v0.1.12:
+
+- Show message timestamps in the transcript (f460a6c)
+
 ## tercet 0.1.12 (2026-11-29)
 
 Works with T3 Code servers >=0.1.9 <0.2.0, tested on 0.1.9.
