@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# The README preview in a real Ghostty window on bgrun's invisible monitor. Hyprland only; needs
+# bgrun (off-screen, muted runner), ghostty, grim, jq and python3. Nothing appears on screen.
+#   preview-rig start          open it and wait until it can take keys
+#   preview-rig key STR...     type into it; backslash escapes work ('\x1bd' is Alt+d, '\r' Enter)
+#   preview-rig shot FILE.png  capture the window itself (works with the screen locked)
+#   preview-rig stop           close it
+set -euo pipefail
+root=$(git -C "$(dirname "$(readlink -f "$0")")" rev-parse --show-toplevel)
+name=tercet-preview
+run=${XDG_RUNTIME_DIR:-/tmp}/tercet-preview
+socket=$run/keys.sock
+
+case "${1:-}" in
+  start)
+    mkdir -p "$run/config" "$run/tmp"
+    rm -f "$socket"
+    bgrun -t "${TERCET_PREVIEW_TIMEOUT:-5m}" -C "$root" "$name" -- \
+      ghostty --config-default-files=false \
+      --config-file="$root/scripts/demo/preview-ghostty.conf" \
+      --gtk-single-instance=false --class=dev.tercet.preview --fullscreen=true \
+      -e env XDG_CONFIG_HOME="$run/config" TERCET_PREVIEW_SOCKET="$socket" COLORTERM=truecolor TMPDIR="$run/tmp" \
+      "$(command -v bun)" "$root/scripts/demo/preview.tsx"
+    for _ in $(seq 100); do [[ -S $socket ]] && break; sleep 0.1; done
+    [[ -S $socket ]] || { echo "preview did not start; see: bgrun log $name" >&2; exit 1; }
+    ;;
+  key)
+    shift
+    python3 -I - "$socket" "$@" <<'PY'
+import codecs, socket, sys, time
+for text in sys.argv[2:]:
+    with socket.socket(socket.AF_UNIX) as s:
+        s.connect(sys.argv[1])
+        s.sendall(codecs.decode(text, "unicode_escape").encode("latin-1"))
+    time.sleep(0.25)
+PY
+    ;;
+  shot)
+    # Only the preview window's own surface, never the monitor: this still works, and shows
+    # nothing else, when the screen is locked.
+    id=$(hyprctl clients -j | jq -r '[.[] | select(.class == "dev.tercet.preview")][0].stableId // empty')
+    [[ -n $id ]] || { echo "no preview window" >&2; exit 1; }
+    timeout 10 grim -T "$id" "${2:?usage: preview-rig shot FILE.png}"
+    ;;
+  stop)
+    bgrun kill "$name"
+    rm -rf "$run"
+    ;;
+  *)
+    sed -n '2,7p' "$0" >&2
+    exit 2
+    ;;
+esac

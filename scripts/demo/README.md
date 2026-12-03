@@ -1,5 +1,22 @@
 # README demo recordings
 
+## Preview rig (real Ghostty, real images)
+
+`preview.tsx` is the app on made-up threads: a thread already running, a scripted live reply to
+any message you send, an image attachment, reviewable diffs, a model list, and a real shell in a
+throwaway repository. `preview-rig` runs it in Ghostty on bgrun's invisible monitor, types into
+it through a private socket and captures the window itself, so it also works on a locked screen.
+Hyprland only.
+
+```bash
+scripts/demo/preview-rig start
+scripts/demo/preview-rig key j j j '\r'          # open "Night sky too dark"
+scripts/demo/preview-rig shot /tmp/frame.png
+scripts/demo/preview-rig stop
+```
+
+The sections below describe the older VHS recordings, which cannot draw images.
+
 `docs/media/demo.gif` (the original demo) has been removed from the tree; `demo.tape` remains.
 To run `record-extended`, first restore the original opening GIF from git history, e.g.
 `git show 7df0c26:docs/media/demo.gif > docs/media/demo.gif`, and delete it again afterwards.
