@@ -49,8 +49,8 @@ a new `@t3tools/*` file means running it again.
 
 ## Demo
 
-`scripts/demo/record-extended` records the README GIF (`docs/media/demo-extended.gif`) from
-`scripts/demo/app.tsx`, which shows made-up threads with no server; `scripts/demo/README.md` has the
-steps. It needs `vhs`, `ttyd`, chromium and bun, and shows nothing on screen. VHS's terminal has no Kitty or
-Sixel, so images render as blocks. `scripts/demo/record` is the older tmux pipeline (needs tmux and
-`uv`). Look at every frame before committing a new GIF.
+`scripts/demo/preview-record` records the README's `docs/media/preview.gif` and
+`preview-phone.png` from `scripts/demo/preview.tsx`, which shows made-up threads with no server,
+in a real Ghostty window on an invisible monitor, so images render. It needs Hyprland, Ghostty,
+`bgrun`, ffmpeg and ImageMagick; `scripts/demo/README.md` has the steps. Look at every frame
+before committing a new recording.

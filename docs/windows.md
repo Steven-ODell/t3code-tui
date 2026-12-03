@@ -4,10 +4,9 @@ Tercet now has native Windows integrations; WSL is not required. Use Windows 10/
 Windows Terminal, Bun 1.4.0 or newer, and the supported T3 server on the same machine.
 Install/configure T3 and at least one provider first, as on Linux and macOS.
 
-This implementation has Linux regression coverage. A native Windows CI job is prepared,
-but has not been run during development on the Linux workstation. Windows Terminal mouse,
+A native Windows CI job runs on GitHub (see Automated coverage below). Windows Terminal mouse,
 keyboard, resizing and exit restoration still need a hands-on trial. Do not describe Windows
-as fully verified until both checks pass. Wine is not a substitute for that trial.
+as fully verified until that passes. Wine is not a substitute for that trial.
 
 ## Installation and updates
 

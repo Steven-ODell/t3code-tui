@@ -70,6 +70,20 @@ terminal (`--vo=kitty`, `sixel`, or `tct` in tmux and on the blocks method) unti
 Audio works like video without a frame. Other files show a placeholder and open with the opener.
 A tool that is missing removes its action; it never shows an error on the card.
 
+## Screenshots
+
+Press **Alt+y** in the composer, sidebar or transcript to select a rectangle and attach its PNG
+to the draft you started from. Escape cancels. Rebind `keys.screenshot` in settings.
+
+On a Wayland desktop with Omasnap, the region opens in its annotation editor: **Ctrl+s** attaches
+the edited PNG, **Esc** cancels, and **Mark up** reopens an attached PNG. Desktops with `slurp`
+and `grim` capture a plain region.
+
+Over SSH the capture runs on the machine you type on and returns the PNG directly. The server
+must be able to SSH back to that machine as the desktop user without prompting (set up OpenSSH
+`User` and `IdentityFile`, and trust its host key). Clipboard image limits apply (2000 px,
+10 MB).
+
 ## Limits
 
 - Sixel output comes from OpenTUI and has not been checked on a real Sixel terminal yet.

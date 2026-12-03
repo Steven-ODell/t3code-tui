@@ -96,6 +96,24 @@ source. A checkout runs on React's development build, and `tercet --version` say
 build)`. That build is slower and holds more memory on very large threads (see
 `docs/performance.md`); tests need it, because `act()` only exists there.
 
+## Connecting to your server
+
+tercet talks to `http://127.0.0.1:3773` by default, the address `t3` serves on. On first start
+it asks the local `t3` command for a session token (`t3 auth session issue`) and keeps it in
+`~/.config/tercet/token`, so tercet must find the `t3` command. It checks PATH and the usual
+install folders; if it still cannot (common on Windows), set `server.t3Command` to the full path
+of `t3` (`t3.cmd` on Windows) in your [settings file](settings.md), or issue a token yourself with
+`t3 auth session issue` and set `server.tokenFile`. `tercet doctor` shows which one applies.
+
+tercet works with the projects and agents your server already has. Add a project in the web
+app or with `t3 project add <folder>`, and set up at least one provider there too.
+
+To use it from another computer, SSH to the server machine and run `tercet` there. tercet adds no
+tunnels or pairing. Copying text still reaches the computer you type on through OSC 52 if your
+terminal allows it. For a server elsewhere, set an `https://` `server.url` and a
+`server.tokenFile` you issued yourself; tercet will not send this machine's token anywhere but
+loopback.
+
 ## Update and remove
 
 | Installed with | Update                                           | Remove                                      |

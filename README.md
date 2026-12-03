@@ -18,26 +18,92 @@ over SSH and inside tmux, and needs no window.
   live in one settings file. Anything you don't set up has no button, and `tercet doctor`
   tells you what works on your setup.
 
-Pick whichever install suits you. All three give you the same `tercet` command:
+## What it can do
+
+### Threads
+
+- The web app's thread list: pinned, active, snoozed and settled threads, live status, and
+  subagents you can open read-only.
+- Jump by title (`Ctrl+p`), search across threads (`Ctrl+/`), start a thread in a project,
+  branch or worktree (`Ctrl+n`).
+- Thread actions (`.`): settle, pin, rename, archive, fork, delete and undo.
+- **Needs you** (`[!]`) lists the threads waiting on you.
+- Watch replies and tool calls stream in. Tool calls collapse to one row each, or one per batch;
+  Enter or a click expands them.
+- Find text in a transcript (`/`), move and yank with vim keys, copy code blocks, and bookmark
+  messages (right-click).
+
+### Composing
+
+- Multi-line drafts with `@file`, `/skill` and `:emoji` completion and
+  [spell check](docs/settings.md#spell-check).
+- While a turn runs, queue a message, steer the running turn, edit or drop what is queued, or stop.
+- Answer the agent's questions and approve or deny its requests in place.
+- Pick the model, effort and permissions (`Alt+m`, `Alt+e`) and keep
+  [favorites](docs/settings.md#favorites).
+- See context use (`Alt+u`), the agent's checklist and its MCP servers (`/mcp`).
+
+### Reviewing code
+
+- **Diff** (`Alt+d`): all changes or one turn at a time. Mark files reviewed to hide them until
+  they change.
+- **Files** (`Alt+f`): browse, find and search the workspace, preview, and
+  [edit in Neovim inside tercet](docs/settings.md#embedded-terminal-editor) or your own editor.
+- **Terminal** (`Alt+j`): the thread's terminal.
+- **Branches and worktrees** (`Alt+g`): see status, create and switch.
+- **Pull requests** (`Alt+w`): checks and discussion, comment, approve or request changes (each
+  confirmed first), and create a PR. More on [branches and
+  PRs](docs/git-workflows.md#branches).
+
+Reviewed marks and bookmarks are tercet's own, kept on the machine it runs on.
+
+### Images and voice
+
+- Images draw in the transcript: Kitty graphics, Sixel or colored blocks, whatever your terminal
+  can do. Video shows a first frame (with `ffmpeg`) and opens in your
+  player. See [images and
+  video](docs/media.md).
+- Paste an image (`Alt+p`), attach files (`Alt+a`) or capture part of the screen (`Alt+y`,
+  [screenshots](docs/media.md#screenshots)). Which of these appear depends on the tools on your
+  machine.
+- **Dictation** (`Alt+v` or `[mic]`): speak into the draft, using your T3 server's speech model.
+  It needs a recorder and a model: [dictation](docs/settings.md#dictation).
+- **Read aloud** (`[read]` under a reply): Kokoro speech, after a one-time
+  `tercet readback setup` (about 354 MB): [read aloud](docs/settings.md#response-readback-kokoro).
+
+### Remote and phone use
+
+- SSH to the machine that runs your T3 server and run `tercet`. tercet adds no tunnels or
+  pairing, so use whatever already reaches that machine.
+- Under 70 columns or 24 rows (a phone over SSH) it switches to a [compact
+  layout](docs/settings.md#layout): one view at a time, tappable tabs and a menu with every
+  command.
+- Copied text reaches the computer you type on, if your terminal allows OSC 52.
+
+### Yours to configure
+
+One [settings file](docs/settings.md) holds keys, 15 theme presets, icons and your own commands
+(editor, terminal, extra clipboards, a `[run]` button on shell blocks).
+
+## Install and first run
+
+You need a [T3 Code](https://github.com/pingdotgg/t3code) server on the same machine, with at
+least one project (add it in the web app or with `t3 project add <folder>`) and one provider
+(Codex, Claude and so on) set up. tercet is built and tested against T3 0.1.9; other versions
+start under a warning banner.
 
 ```bash
-# 1. Prebuilt binary: no Bun, checksum-verified, goes in ~/.local/bin
+# Linux and macOS: prebuilt binary, checksum-verified, goes in ~/.local/bin
 curl -fsSL https://raw.githubusercontent.com/Steven-ODell/tercet/main/install.sh | sh
-
-# 2. With Bun 1.4.0 or newer
-bun install -g github:Steven-ODell/tercet
-
-# 3. From a clone, built by hand
-git clone https://github.com/Steven-ODell/tercet && cd tercet && bun install && bun run build && bun link
 ```
 
-Windows (PowerShell): `irm https://raw.githubusercontent.com/Steven-ODell/tercet/main/install.ps1 | iex`.
-Binaries for Linux and macOS (x64 and arm64) and Windows (x64) are also on the
-[releases page](https://github.com/Steven-ODell/tercet/releases), each release listing the T3
-Code versions it was tested against. You need a T3 Code server on the same machine; tercet is built
-and tested against T3 0.1.9, and other versions start under a warning banner. The Bun and clone
-routes need [Bun](https://bun.com) (tested with 1.4.0); the install script's `--bun` flag checks
-for it first.
+```powershell
+# Windows (experimental)
+irm https://raw.githubusercontent.com/Steven-ODell/tercet/main/install.ps1 | iex
+```
+
+With Bun 1.4.0 or newer you can instead run `bun install -g github:Steven-ODell/tercet`.
+Building from a clone, updating, removing and every option: [installing](docs/install.md).
 
 Then:
 
@@ -46,33 +112,52 @@ tercet doctor   # what tercet found: server, token, terminal, images, clipboard
 tercet          # open it
 ```
 
-Updating (`tercet upgrade` for the binary), removing and every install option: [docs/install.md](docs/install.md).
+tercet connects to `http://127.0.0.1:3773`, the address `t3` serves on, and on first start gets
+a session token from the local `t3` command. If your server is elsewhere or `t3` is not found,
+see [connecting](docs/install.md#connecting-to-your-server).
 
-## Run it on the machine that has your T3 server
+## Basic workflow
 
-tercet talks to `http://127.0.0.1:3773` by default, the address `t3` serves on. On first start
-it asks the local `t3` command for a session token (`t3 auth session issue`) and keeps it in
-`~/.config/tercet/token`, so tercet must find the `t3` command. It checks PATH and the usual
-install folders; if it still cannot (common on Windows), set `server.t3Command` to the full path
-of `t3` (`t3.cmd` on Windows) in your settings file, or issue a token yourself with
-`t3 auth session issue` and set `server.tokenFile`. `tercet doctor` shows which one applies.
+1. Run `tercet`. Pick a thread with `j`/`k` and Enter, or press `Ctrl+n` for a new one.
+2. Type and press Enter. The reply streams in. While it runs, Enter queues your next message and
+   `Alt+Enter` steers the running turn.
+3. `Alt+d` to review what changed; `v` marks a file reviewed.
+4. `Ctrl+p` to jump to the next thread. `Ctrl+c` twice quits.
 
-tercet works with the projects and agents your server already has. Add a project in the web
-app or with `t3 project add <folder>`, and set up at least one provider (Codex, Claude and so
-on) there too.
+The mouse works too. `?` shows every key inside the app and `tercet keys` prints them, both with
+your own bindings.
 
-To use it from another computer, SSH to the server machine and run `tercet` there. Use whatever
-you already use to reach that machine; tercet adds no tunnels or pairing. Copying text still
-reaches the computer you type on through OSC 52 if your terminal allows it. For a server
-elsewhere, set an `https://` `server.url` and a `server.tokenFile` you issued yourself; tercet
-will not send this machine's token anywhere but loopback.
+| Key                                   | Does                                              |
+| ------------------------------------- | ------------------------------------------------- |
+| `Ctrl+p`, `Ctrl+n`, `Ctrl+/`          | palette, new thread, search threads               |
+| `.`                                   | thread actions                                    |
+| `Alt+m`, `Alt+e`                      | model, effort and permissions                     |
+| `Alt+f`, `Alt+d`, `Alt+j`             | files, diff, terminal                             |
+| `Alt+g`, `Alt+w`                      | branches, pull requests                           |
+| `Alt+l`                               | panels: also agent checklist, PC health, agents   |
+| `Alt+h`, `Ctrl+j`, `Ctrl+k`, `Ctrl+l` | move between panes                                |
+| `Esc`                                 | close an overlay, or go to the next pane          |
+| `i a o`                               | write in the composer                             |
+| `Alt+Enter`, `Ctrl+s`                 | in the composer: steer, stop                      |
+| `Ctrl+u`, `Ctrl+x`                    | in the composer: edit or drop a queued message    |
+| `h j k l w b e`, `gg G`               | move in the transcript                            |
+| `/`, then `n` or `N`                  | find in the transcript                            |
+| `v V`, `y yy`                         | select, yank                                      |
+| `Y`, `O`                              | copy or open the block, link or selection         |
 
-Press **Alt+y** in the composer, sidebar or transcript to select a rectangle and attach its
-PNG to the draft you started from. Escape cancels. Rebind `keys.screenshot` in settings.
-On a Wayland desktop with Omasnap, the region opens in its annotation editor. Press **Ctrl+s** to attach the edited PNG, or **Esc** to cancel. **Mark up** reopens an attached PNG. Desktops with `slurp` and `grim` can capture a plain region. Over SSH,
-the PC must be able to SSH back to the client address as the desktop user without prompting
-(configure OpenSSH User/IdentityFile and trust the laptop host key). The commands run on
-the laptop and return the PNG directly. Clipboard image limits apply (2000 px / 10 MB).
+Rebinding, and keys that depend on your terminal: [keys](docs/settings.md#keys). On macOS, Alt
+needs "Use Option as Meta key" or similar.
+
+### From the command line
+
+```bash
+tercet list                  # threads as a table (--json for scripts, --all for archived)
+tercet attach 3f9a1c2e       # one thread full screen: its id, short id or part of its title
+tercet tmux --watch          # a tmux window for each thread that is working
+tercet upgrade               # replace the binary with the newest release
+```
+
+Details: [command line](docs/cli.md).
 
 ## Terminals
 
@@ -94,173 +179,6 @@ coverage](docs/windows.md).
 "Expected" follows from how tercet detects images: it asks the terminal, and uses whatever the
 terminal answers. Run `tercet doctor` in yours and see the `images` line. Reports of other
 terminals are welcome.
-
-## From the command line
-
-The same server and token, without the screen:
-
-```bash
-tercet list                  # threads as a table: id, state, project, title
-tercet list --json           # the same as JSON, for scripts (add --all for archived ones)
-tercet attach 3f9a1c2e       # one thread full screen: its id, short id or part of its title
-tercet tmux                  # a tmux window per active thread, each running `tercet attach`
-tercet tmux --watch          # keep going: a window opens when a thread starts working
-tercet upgrade               # replace the binary with the newest release (--check: only look)
-```
-
-`state` is `running`, `waiting` (stopped on an approval or question), `failed`, `limited` or
-`idle`. `list --json` gives `id`, `shortId`, `title`, `project`, `projectId`, `state`, `pinned`,
-`archived`, `provider`, `model`, `branch` and `updatedAt`, so
-`tercet list --json | jq -r '.[] | select(.state == "waiting") | .title'` finds what needs you.
-
-`tercet tmux` puts the active threads (running or waiting) in a session called `tercet`
-(`--session NAME` to change it, `--socket NAME` for `tmux -L NAME`) and exits; attach with
-`tmux attach -t tercet`. With `--watch` it stays running, opens a window for each thread as it
-starts working, and closes a window once its thread has been idle for 30 seconds and nobody is
-looking at it (`--keep` never closes). Close a window yourself while its thread still works and
-it stays closed until the thread settles. Both commands take the connection options of
-`tercet --help`, and `tmux` passes them on to each window.
-
-Inside the app, Enter while a turn runs queues your message after it, Alt+Enter steers it into
-the running turn, and `Ctrl+x` drops a queued one.
-
-## Read responses aloud
-
-Click **[read]** below an assistant response to hear it through Kokoro. It plays on the machine you
-click from, including over SSH. A spinner beside it means the speech is being made, a play icon
-means it is playing. **[stop reading]** (or clicking **[read]** again) cancels it. Voice and speed
-are configurable in settings.
-
-Read aloud needs a one-time setup, and tercet never does it for you. Run:
-
-```sh
-tercet readback setup
-```
-
-It shows what it will do and asks y/N first. It creates a Python venv, installs `kokoro-onnx` and
-numpy there, and downloads the two Kokoro model files (about 354 MB, checked against SHA-256).
-`--yes` skips the question, `--dry-run` prints the plan and changes nothing. `tercet readback status`
-says whether it is ready and what is missing. Until then, clicking **[read]** shows "Read aloud is
-not set up. Run `tercet readback setup`." and `tercet doctor` has a `read aloud` row with the same
-hint. You also need an audio player (mpv, ffplay or afplay). Details, other locations and the
-Kokoro-FastAPI alternative: [readback setup](docs/settings.md#response-readback-kokoro).
-
-## Settings
-
-T3's own settings (projects, providers, models, permissions) come from the T3 server, so there
-is nothing to copy over. The settings file holds only what belongs to tercet: keys, look,
-commands and images. It is one JSON-with-comments file, `~/.config/tercet/settings.json` (or
-under `$XDG_CONFIG_HOME`), and it does not exist at first. Create it yourself:
-
-```sh
-mkdir -p ~/.config/tercet
-$EDITOR ~/.config/tercet/settings.json
-```
-
-Every key is optional and a missing key means the default. A typo stops startup with the line and
-key named. tercet reads the file at startup, so restart it after editing, and run `tercet doctor`
-to check the file (the `settings` line should say `ok`). For example:
-
-```jsonc
-{
-  "defaults": { "provider": "codex", "model": "gpt-5.5", "sendShortcut": "enter" },
-  "theme": { "preset": "cyberdream" }, // 15 presets (nord, gruvbox, catppuccin-mocha...), "ansi", or "auto"
-  "icons": "unicode", // "nerd" with a Nerd Font, "ascii" for no glyphs at all
-  "keys": { "palette": "Ctrl+k", "focusUp": "Alt+k" },
-  "launchers": { "terminal": ["foot", "-D", "{cwd}"], "editor": "nvim" },
-  "commands": {
-    // A [run] button on shell code blocks: runs the block in a new foot window, in the
-    // thread's folder, and leaves a shell open there.
-    "run": ["foot", "-D", "{cwd}", "bash", "-c", "eval \"$1\"; exec bash", "run", "{text}"],
-  },
-}
-```
-
-To have every message you send start with where you typed it (useful when you type from more
-than one machine), set `messageTag`. It is off unless `local` or `ssh` is set. `local` is used when
-you type on the machine tercet runs on; `ssh` when you type over SSH, with `{client}` replaced by
-the client's name from `clients` (else its address). A message that already starts with `<from `
-is not tagged again, and queued edits are left as they are:
-
-```jsonc
-"messageTag": {
-  "local": "<from PC>",
-  "ssh": "<from {client} SSH to PC>",
-  "clients": { "100.97.33.14": "laptop" },
-}
-```
-
-Commands run without a shell, and thread text always stays one argument. Every key, the command
-templates and their placeholders: [docs/settings.md](docs/settings.md). Images and video:
-[docs/media.md](docs/media.md).
-
-## Spell check
-
-Misspelled words in the composer are underlined in red. Right-click one (or press `Alt+s`) for a
-menu of corrections, `Add to dictionary` and `Ignore`. The English dictionary is built in; code,
-paths, URLs and mentions are skipped. Turn it off with `"spell": { "enabled": false }`; details
-in [docs/settings.md](docs/settings.md#spell-check).
-
-## Dictation
-
-Press `Alt+v` or click `[mic]`, speak, then press again to transcribe into the editable draft.
-Text stays in the thread where recording began and is never sent automatically. Press mic
-again during transcription to cancel; Esc in the composer cancels built-in recording too.
-
-Install a local recorder (see [capture dependencies](docs/install.md#dictation-capture)) and
-configure your T3 server's speech model in its web app under **Settings → Voice**. tercet uses
-that server model over authenticated HTTP, without a separate transcription app. Model setup
-and downloads are explicit; tercet never performs them for you. `commands.dictation` remains
-an override for external integrations. SSH does not forward your microphone.
-
-## Keys
-
-`?` shows the cheat sheet in the app and `tercet keys` prints it, both built from your current
-bindings. The defaults:
-
-| Key                                   | Does                                             |
-| ------------------------------------- | ------------------------------------------------ |
-| `Ctrl+p`                              | palette: jump to a thread or run a thread action |
-| `Ctrl+n`                              | new thread                                       |
-| `Ctrl+/`                              | search threads                                   |
-| `Alt+m`, `Alt+e`                      | model, effort and permissions                    |
-| `Alt+f`, `Alt+d`                      | files, diff                                      |
-| `Alt+j`                               | the thread's terminal                            |
-| `Alt+h`, `Ctrl+j`, `Ctrl+k`, `Ctrl+l` | move between panes                               |
-| `Esc`                                 | close an overlay, or go to the next pane         |
-| `h j k l w b e`, `gg G`               | move in the transcript                           |
-| `/`, then `n` or `N`                     | find literal text in the loaded transcript, next or previous match |
-| `v V`, `y yy`                         | select, yank                                     |
-| `i a o`                               | write in the composer                            |
-| `Y`, `O`                              | copy or open the block, link or selection        |
-| `Ctrl+c` with selected text           | copy selection                                   |
-| `Ctrl+c` twice, without selection     | quit                                             |
-
-Click the Context meter or press `Alt+u` to see provider-reported usage and a breakdown of loaded transcript text. The breakdown estimates tokens for messages, visible reasoning, and tool arguments and results. It lists the four largest tools by loaded text, with call counts.
-
-Click `[!]` beside the Context meter, or pick **Needs you** in the palette, to list the threads
-waiting on you, such as failed runs and replies ready to review. The number on the button is how
-many there are. Set `"extras": { "needsYou": false }` to hide it.
-
-Files and Diff temporarily hide the thread list when keeping it open would leave fewer than 60 columns for the transcript. Closing the panel restores your previous layout.
-
-Drag to highlight transcript text, then right-click **Copy**; completed drags also copy
-immediately. The menu preserves the selection and holds transcript scrolling while open.
-Vim visual selections also offer right-click Copy; `y` still yanks them. In the composer,
-right-click for Copy, Cut, Paste, Select all, Undo/Redo and spelling suggestions. Hold Shift
-to use your terminal's native mouse selection instead. A focused embedded terminal keeps
-Ctrl+C as an interrupt.
-
-To rebind, name the command in the `keys` setting. `tercet keys` prints each command's name in
-its last column (`palette`, `focusUp`, `newThread` and so on), and `"none"` unbinds one:
-
-```jsonc
-"keys": { "palette": "Ctrl+k", "newThread": "Ctrl+t", "search": "none" }
-```
-
-Alt keys need your terminal to send Esc for Alt (on macOS: "Use Option as Meta key" or
-similar). More on [keys that depend on the
-terminal](docs/settings.md#keys-that-depend-on-the-terminal).
 
 ## Troubleshooting
 
@@ -295,15 +213,18 @@ terminal](docs/settings.md#keys-that-depend-on-the-terminal).
   `"ignoreVersion": true` under `server` in the settings file, tries anyway at your own risk.
 - **Can't connect.** `tercet doctor` checks the server and token. A server on another port or
   host needs `server.url`; one started with another `--base-dir` needs `server.baseDir`.
+- **Settings stop startup.** The error names the file, line and key. `tercet doctor` also lists
+  keys tercet ignored, which is how you find a typo.
+- **No `[mic]`, screenshot or `[read]` working.** Each needs a tool on your machine;
+  `tercet doctor` says what is missing.
 
 ## Known limits
 
-- Native Windows support is experimental pending a passing Windows CI run and a hands-on terminal trial.
-- Over SSH tercet can write your local clipboard (OSC 52) but not read it, so paste from the
-  computer you type on goes through your terminal's own paste. A `commands.paste` template can
-  fetch it another way.
+- Native Windows support is experimental until it has had a hands-on terminal trial.
+- Over SSH tercet can write your local clipboard (OSC 52) but not read it, so paste with your
+  terminal's own paste. A `commands.paste` template can fetch it another way.
 - T3 Code's RPC is not a public, stable API. tercet pins the T3 versions it was tested with and
-  says so plainly when the server is newer; expect an update after a T3 release.
+  says so when the server is newer; expect an update after a T3 release.
 - No plan-mode UI. Approvals are minimal. Browser and device views open the web app.
 
 ## Credits
@@ -315,25 +236,3 @@ tercet is built on [OpenTUI](https://github.com/anomalyco/opentui) and React, an
 tercet is an unofficial, community client. It is not made by or affiliated with T3 Tools Inc.
 
 MIT License, Steven O'Dell.
-
-## Edit files inside tercet
-
-Open Files with `Alt+f`, select a file with Enter, then press `e` or click **Edit here**.
-This starts Neovim in a dedicated embedded terminal (`nvim --clean`, falling back to `vi`).
-Press `i` to insert, Esc to return to normal mode, then `:w` Enter to save or `:wq` Enter
-to save and quit. After exit, Enter returns to Files with a fresh preview.
-
-`Alt+h` moves back to chat; `Alt+c` hides the editor; `Alt+r` resumes it. Hidden editors keep
-running, even across thread changes, and show their original workspace at the top. One editor
-runs at a time: opening another file while it runs resumes that session. Use the editor's
-`:edit path` or quit it before opening a different file. Ordinary keys, Esc and Ctrl combinations
-belong to the focused editor. The mouse operates Tercet's buttons and pane focus; edit text
-with the keyboard.
-
-`o` / **External editor** uses your configured launcher, then VISUAL/EDITOR. Terminal editors
-open in a separate terminal window by default; `launchers.editorMode: "tmux"` opts into tmux
-sessions. GUI editors such as VS Code launch directly; settings can link an absolute executable
-path when it is outside PATH. No editor set means a setup prompt. See [settings](docs/settings.md).
-For a different embedded terminal editor, set `commands.embeddedEditor` as described in
-[settings](docs/settings.md). Read-only mode blocks editor launch. Run Tercet on the server
-machine (SSH works); direct connections to remote servers cannot use the embedded editor.

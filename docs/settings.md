@@ -227,6 +227,22 @@ it does not follow a terminal that switches between light and dark while tercet 
 `theme.accent` replaces the preset's accent (focus, titles, buttons). Presets and the accent
 apply at startup.
 
+## Message tag
+
+To have every message you send start with where you typed it (useful when you type from more
+than one machine), set `messageTag`. It is off unless `local` or `ssh` is set. `local` is used
+when you type on the machine tercet runs on; `ssh` when you type over SSH, with `{client}`
+replaced by the client's name from `clients` (else its address). A message that already starts
+with `<from ` is not tagged again, and queued edits are left as they are:
+
+```jsonc
+"messageTag": {
+  "local": "<from PC>",
+  "ssh": "<from {client} SSH to PC>",
+  "clients": { "100.64.0.2": "laptop" },
+}
+```
+
 ## Keys
 
 `tercet keys` prints the cheat sheet for your settings file, the same one `?` shows inside tercet. Each
@@ -279,6 +295,24 @@ Pane keys (vim motions, list movement) are not rebindable.
 - **Cmd and Super** never reach programs in a terminal, so they can't be bound.
 - **Paste** uses bracketed paste: pasted text arrives as one paste, never as key presses, so a
   pasted `?` or capital runs no command. A terminal without bracketed paste delivers it as typing.
+
+### Panels and the mouse
+
+Click the Context meter or press `Alt+u` to see provider-reported usage and a breakdown of loaded
+transcript text. The breakdown estimates tokens for messages, visible reasoning, and tool
+arguments and results, and lists the four largest tools by loaded text, with call counts.
+
+Click `[!]` beside the Context meter, or pick **Needs you** in the palette, to list the threads
+waiting on you, such as failed runs and replies ready to review. The number on the button is how
+many there are. Set `"extras": { "needsYou": false }` to hide it.
+
+Files and Diff temporarily hide the thread list when keeping it open would leave fewer than 60
+columns for the transcript. Closing the panel restores your layout.
+
+Drag to highlight transcript text; completed drags copy at once, and right-click offers **Copy**.
+In the composer, right-click for Copy, Cut, Paste, Select all, Undo, Redo and spelling
+suggestions. Hold Shift to use your terminal's native selection. A focused embedded terminal
+keeps `Ctrl+c` as interrupt.
 
 ## Icons
 
@@ -505,7 +539,8 @@ Set `"enabled": false` to turn it all off. Other languages are not supported yet
 ## Dictation
 
 Without `commands.dictation`, tercet captures local audio and uses the connected T3 server's
-speech model. In T3's web app, open Settings → Voice to install/select a model first. The
+speech model. You need a local recorder ([capture dependencies](install.md#dictation-capture)).
+In T3's web app, open Settings → Voice to install/select a model first. The
 upstream default is Parakeet Unified English 0.6B (731 MB, English only).
 
 ```jsonc
