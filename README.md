@@ -4,7 +4,10 @@ tercet is a terminal UI for [T3 Code](https://github.com/pingdotgg/t3code). Your
 transcripts and composer run in the terminal, next to the web app, on the same server. It works
 over SSH and inside tmux, and needs no window.
 
-![tercet: threads, image preview, diff, reply, terminal, embedded editor and external tmux editor](docs/media/demo-extended.gif)
+<p>
+  <img src="docs/media/preview.gif" width="74%" alt="tercet: thread list, a reply streaming with tool calls, an image in the transcript, diff review, model picker, quick jump and the integrated terminal">
+  <img src="docs/media/preview-phone.png" width="22%" alt="tercet's phone layout on a narrow screen">
+</p>
 
 - **The web app's behavior, in a terminal.** Same thread list, shelves and models, live
   streaming, a composer with `@file`, `/skill` and `:emoji`, diffs and the files panel. Mouse

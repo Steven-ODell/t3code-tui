@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Record the README preview: docs/media/preview.gif and preview-phone.png.
+
+    scripts/demo/preview-record [gif] [phone]    (both when neither is named)
+
+Drives preview-rig on a fixed timeline while capturing its window. Needs what the rig needs,
+plus ffmpeg and ImageMagick.
+"""
+import json, os, pathlib, socket, subprocess, sys, tempfile, threading, time
+
+demo = pathlib.Path(__file__).resolve().parent
+rig = str(demo / "preview-rig")
+media = demo.parent.parent / "docs" / "media"
+keys = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "tercet-preview", "keys.sock")
+FPS = 15
+
+
+def run(*args, **kw):
+    return subprocess.run(args, check=True, **kw)
+
+
+def send(data, pause):
+    with socket.socket(socket.AF_UNIX) as s:
+        s.connect(keys)
+        s.sendall(data.encode("latin-1"))
+    time.sleep(pause)
+
+
+def write(text, pause, each=0.06):
+    for char in text:
+        send(char, each)
+    time.sleep(pause)
+
+
+def window():
+    clients = json.loads(run("hyprctl", "clients", "-j", capture_output=True).stdout)
+    return next(str(c["stableId"]) for c in clients if c["class"] == "dev.tercet.preview")
+
+
+def scenes():
+    time.sleep(1.5)                      # 1. thread list, one thread running
+    send("j", 0.5)
+    send("\r", 1.5)
+    send("\x0c", 0.3)                    # 2. send a message; tools and reply stream in
+    send("\n", 0.4)
+    write("Add a --json flag to forecast", 0.5)
+    send("\r", 6.8)
+    send("\x1b", 0.3)                    # 3. a real image in the transcript
+    send("\x1bh", 0.5)
+    send("j", 0.3)
+    send("j", 0.4)
+    send("\r", 3.0)
+    send("\x1bd", 1.2)                   # 4. its diff, one file marked reviewed
+    send("\r", 0.9)
+    send("v", 1.8)
+    send("\x1bm", 1.2)                   # 5. model picker
+    send("j", 0.5)
+    send("j", 0.9)
+    send("\x1b", 0.4)
+    send("\x1bc", 0.5)              # close the diff before jumping threads
+    send("\x10", 0.8)                    # 6. palette jump, then the terminal
+    write("retry", 0.8, 0.12)
+    send("\r", 1.2)
+    send("\x1bj", 1.0)
+    write("git status -sb", 0.2)
+    send("\r", 0.8)
+    write("bun test", 0.2)
+    send("\r", 2.0)
+
+
+def gif():
+    run(rig, "start")
+    try:
+        time.sleep(1.5)
+        target = window()
+        with tempfile.TemporaryDirectory() as temp:
+            raw = os.path.join(temp, "raw.mkv")
+            encoder = subprocess.Popen(
+                ["ffmpeg", "-v", "error", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "ppm",
+                 "-i", "-", "-c:v", "libx264rgb", "-preset", "ultrafast", "-qp", "0", raw],
+                stdin=subprocess.PIPE)
+            done = threading.Event()
+            failed = []
+
+            def capture():
+                start, written = time.monotonic(), 0
+                try:
+                    while not done.is_set():
+                        frame = run("grim", "-t", "ppm", "-T", target, "-", capture_output=True,
+                                    timeout=10).stdout
+                        # Repeat a frame when capture falls behind, so playback keeps real time.
+                        due = int((time.monotonic() - start) * FPS) + 1
+                        for _ in range(due - written):
+                            encoder.stdin.write(frame)
+                        written = due
+                        time.sleep(max(0, start + written / FPS - time.monotonic()))
+                except Exception as error:
+                    failed.append(error)
+
+            camera = threading.Thread(target=capture)
+            camera.start()
+            try:
+                scenes()
+            finally:
+                done.set()
+                camera.join()
+                encoder.stdin.close()
+                encoder.wait()
+            if failed or encoder.returncode:
+                sys.exit(f"capture failed: {failed or encoder.returncode}")
+            # No dithering: flat terminal colors stay crisp and the file stays small.
+            run("ffmpeg", "-v", "error", "-y", "-i", raw, "-filter_complex",
+                "scale=1280:-2:flags=lanczos,split[a][b];[a]palettegen=stats_mode=full[p];"
+                "[b][p]paletteuse=dither=none:diff_mode=rectangle", str(media / "preview.gif"))
+    finally:
+        run(rig, "stop")
+
+
+def phone():
+    run(rig, "start", "phone")
+    try:
+        time.sleep(1.5)
+        send("j", 0.4)
+        send("\r", 1.2)
+        send("\x0c", 0.3)
+        send("\n", 0.4)
+        write("Add a --json flag", 0.4, 0.02)
+        send("\r", 9.0)
+        with tempfile.TemporaryDirectory() as temp:
+            shot = os.path.join(temp, "phone.png")
+            run(rig, "shot", shot)
+            # The padding is the terminal's own background; keep an even margin of it.
+            run("magick", shot, "-gravity", "center", "-crop", "570x1080+0+0", "+repage",
+                "-strip", str(media / "preview-phone.png"))
+    finally:
+        run(rig, "stop")
+
+
+for name in sys.argv[1:] or ["gif", "phone"]:
+    {"gif": gif, "phone": phone}[name]()

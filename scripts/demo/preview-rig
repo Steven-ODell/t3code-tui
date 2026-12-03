@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The README preview in a real Ghostty window on bgrun's invisible monitor. Hyprland only; needs
 # bgrun (off-screen, muted runner), ghostty, grim, jq and python3. Nothing appears on screen.
-#   preview-rig start          open it and wait until it can take keys
+#   preview-rig start [phone]  open it (phone: a narrow phone-sized screen) and wait for keys
 #   preview-rig key STR...     type into it; backslash escapes work ('\x1bd' is Alt+d, '\r' Enter)
 #   preview-rig shot FILE.png  capture the window itself (works with the screen locked)
 #   preview-rig stop           close it
@@ -14,10 +14,14 @@ socket=$run/keys.sock
 case "${1:-}" in
   start)
     mkdir -p "$run/config" "$run/tmp"
+    # Close a preview left running first: removing its socket would leave it deaf.
+    bgrun kill "$name" >/dev/null 2>&1 || true
     rm -f "$socket"
+    extra=()
+    [[ ${2:-} == phone ]] && extra=(--config-file="$root/scripts/demo/preview-phone.conf")
     bgrun -t "${TERCET_PREVIEW_TIMEOUT:-5m}" -C "$root" "$name" -- \
       ghostty --config-default-files=false \
-      --config-file="$root/scripts/demo/preview-ghostty.conf" \
+      --config-file="$root/scripts/demo/preview-ghostty.conf" "${extra[@]}" \
       --gtk-single-instance=false --class=dev.tercet.preview --fullscreen=true \
       -e env XDG_CONFIG_HOME="$run/config" TERCET_PREVIEW_SOCKET="$socket" COLORTERM=truecolor TMPDIR="$run/tmp" \
       "$(command -v bun)" "$root/scripts/demo/preview.tsx"

@@ -75,7 +75,7 @@ const shellEnv = {
   GIT_CONFIG_NOSYSTEM: "1",
 };
 for (const args of [
-  ["init", "-q", "-b", "feat/json-output"],
+  ["init", "-q", "-b", "fix/retry-test"],
   ["add", "."],
   ["-c", "user.name=Demo", "-c", "user.email=demo@example.com", "commit", "-qm", "Add forecast"],
 ])
@@ -193,7 +193,7 @@ const conversations: Record<string, Item[]> = {
     [
       "assistant_message",
       {
-        text: "Ambient light was tuned for the old, brighter palette. I raised it to `0.85` and lifted the horizon color.",
+        text: "It was tuned for the old palette. I raised ambient to `0.85`.",
       },
     ],
   ]),

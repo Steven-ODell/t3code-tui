@@ -15,12 +15,24 @@ scripts/demo/preview-rig shot /tmp/frame.png
 scripts/demo/preview-rig stop
 ```
 
+The README's `docs/media/preview.gif` and `preview-phone.png` come from `preview-record`, which
+drives the rig on a fixed timeline and captures the window (about 35 seconds for the GIF; needs
+ffmpeg and ImageMagick). It overwrites both files, so look through them before committing.
+
+```bash
+scripts/demo/preview-record          # both
+scripts/demo/preview-record phone    # or just one: gif, phone
+```
+
+The phone screen is side padding set in `preview-phone.conf`, in points: it depends on the
+machine's text scale, so check the still after recording elsewhere.
+
 The sections below describe the older VHS recordings, which cannot draw images.
 
 `docs/media/demo.gif` (the original demo) has been removed from the tree; `demo.tape` remains.
 To run `record-extended`, first restore the original opening GIF from git history, e.g.
 `git show 7df0c26:docs/media/demo.gif > docs/media/demo.gif`, and delete it again afterwards.
-The README uses `docs/media/demo-extended.gif`: the original animation followed by
+`docs/media/demo-extended.gif`, the earlier README preview, is the original animation followed by
 real integrated-terminal, embedded-Neovim and external-tmux-editor operations.
 
 Record the appended segment and assemble a candidate off-screen:
