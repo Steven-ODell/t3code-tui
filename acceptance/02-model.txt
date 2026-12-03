@@ -4,32 +4,32 @@ tercet · live · threads=1 · Supervised                                       
 ╭─● ≡ Threads─────────│Press / or type to filter all providers…                                  │─────────────────────╮
 │[h] All threads      │High where supported · Fast off · Claude/Codex full access                │                     │
 │                     │OpenCode asks · change permissions afterward with Alt+e                   │                     │
-│  tercet acceptance s│› ✻ Claude · Claude Opus 5.5 (unavailable)                                │                     │
-│  › · ■ demo-app     │  ✻ Claude · Claude Sonnet 5.5 (unavailable)                              │                     │
-│  ▸ Settled (0)      │  ✻ Claude · Claude Fable 5.2 (unavailable)                               │                     │
-│                     │  ✻ Claude · Claude Fable 5.1 (unavailable)                               │                     │
-│                     │  ✻ Claude · Claude Fable 5 (unavailable)                                 │                     │
-│                     │  ✻ Claude · Claude Opus 5 (unavailable)                                  │                     │
-│                     │  ✻ Claude · Claude Opus 4.8 (unavailable)                                │                     │
-│                     │  ✻ Claude · Claude Opus 4.7 (unavailable)                                │                     │
-│                     │  ✻ Claude · Claude Opus 4.6 (unavailable)                                │                     │
-│                     │  ✻ Claude · Claude Opus 4.5 (unavailable)                                │                     │
-│                     │  ✻ Claude · Claude Sonnet 5 (unavailable)                                │                     │
-│                     │  ✻ Claude · Claude Sonnet 4.6 (unavailable)                              │                     │
-│                     │  ✻ Claude · Claude Haiku 5.5 (unavailable)                               │                     │
-│                     │  ✻ Claude · Claude Haiku 4.5 (unavailable)                               │                     │
-│                     │  ✕ Grok · Grok Build (unavailable)                                       │                     │
-│                     │  › OpenCode · Beam Free                                                  │                     │
-│                     │  › OpenCode · Big Pickle                                                 │                     │
-│                     │  › OpenCode · DeepSeek V4.1 Flash Free                                   │                     │
-│                     │  › OpenCode · Flint 40B Free                                             │                     │
-│                     │  › OpenCode · Hy4 flash Free                                             │                     │
-│                     │  › OpenCode · Iceman Free                                                │                     │
-│                     │  › OpenCode · Inkling 2 Mini (Local)                                     │                     │
-│                     │  › OpenCode · MiMo-V2.6-Flash Free                                       │                     │
-│                     │  › OpenCode · Nemotron 3.5 Lightning Free                                │                     │
-│                     │  › OpenCode · Nemotron 3.5 Super VL Free                                 │                     │
-│                     │  › OpenCode · Qwen3.8 9B (Local)                                         │                     │
+│  tercet acceptance s│› ✻ Claude · Fixture Claude (unavailable)                                 │                     │
+│  › · ■ demo-app     │  ◎ Codex · Fixture Codex (unavailable)                                   │                     │
+│  ▸ Settled (0)      │  › OpenCode · Flint 40B Free                                             │                     │
+│                     │  › OpenCode · Fixture Other                                              │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
+│                     │                                                                          │                     │
 │                     │j/k or ↑/↓ select · l/Enter choose · right-click favorite · h back        │                     │
 │                     │[ Esc Close ]                                                             │─────────────────────╯
 │                     └──────────────────────────────────────────────────────────────────────────┘─────────────────────╮

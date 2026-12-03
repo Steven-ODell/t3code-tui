@@ -12,6 +12,7 @@ import {
   ProviderSessionId,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2ThreadProjection,
+  type ServerProvider,
   ORCHESTRATION_V2_WS_METHODS as RPC,
 } from "@t3tools/contracts";
 import * as Stream from "effect/Stream";
@@ -51,6 +52,52 @@ await Effect.runPromise(
     }),
   ),
 );
+// Provider catalogs change whenever a provider ships or retires a model, so the screens never show
+// the server's: whatever it reports, for any provider, the app gets this list. Turns still run on
+// the real server, so the free model's slug has to be one OpenCode really offers.
+const provider = (
+  instanceId: string,
+  enabled: boolean,
+  models: [slug: string, name: string][],
+) =>
+  ({
+    instanceId,
+    driver: instanceId,
+    enabled,
+    installed: enabled,
+    version: null,
+    status: enabled ? "ready" : "disabled",
+    auth: { status: "unknown" },
+    checkedAt: "2026-01-01T00:00:00.000Z",
+    slashCommands: [],
+    skills: [],
+    models: models.map(([slug, name]) => ({
+      slug,
+      name,
+      isCustom: false,
+      capabilities: {
+        optionDescriptors: [
+          {
+            id: "variant",
+            label: "Reasoning",
+            type: "select",
+            options: [
+              { id: "low", label: "low" },
+              { id: "high", label: "high" },
+            ],
+          },
+        ],
+      },
+    })),
+  }) as unknown as ServerProvider;
+const providers = [
+  provider("claudeAgent", false, [["fixture-claude", "Fixture Claude"]]),
+  provider("codex", false, [["fixture-codex", "Fixture Codex"]]),
+  provider("opencode", true, [
+    ["opencode/flint-40b-free", "Flint 40B Free"],
+    ["opencode/fixture-other", "Fixture Other"],
+  ]),
+];
 // An empty settings file in the sandbox HOME: the actions are what a stranger gets by default.
 const home = process.env.HOME!;
 await Bun.write(`${home}/.config/tercet/settings.json`, "{}\n");
@@ -82,7 +129,13 @@ const client = createClient(
             });
           else receive(item);
         },
-        config,
+        (event) => {
+          if (event.type === "snapshot")
+            config({ ...event, config: { ...event.config, providers } });
+          else if (event.type === "providerStatuses")
+            config({ ...event, payload: { ...event.payload, providers } });
+          else config(event);
+        },
         archive,
       ),
     drafts: { read: async () => ({}), write: async () => {} },

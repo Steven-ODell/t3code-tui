@@ -29,6 +29,10 @@ maintainer's background-job wrapper; `bun run check` skips it when `bgrun` is mi
 intended UI change, `scripts/acceptance.sh --record` rewrites the screens: read the diff before
 committing it.
 
+Recorded screens must not depend on what a provider offers today. The run replaces every
+provider's model list with a fixed one (`scripts/acceptance-app.tsx`); keep it that way for any
+new screen. Only the live turn uses a real model, the free one named in `scripts/sandbox.sh`.
+
 ## Style
 
 - Code is formatted with Prettier at width 100. Format only the lines you touch:
