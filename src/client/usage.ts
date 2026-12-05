@@ -5,7 +5,7 @@ import { providersWithLimits } from "../ext/usage-limits";
 
 export interface SidebarLimitWindow {
   readonly id: string;
-  /** "5h", "7d", or the provider's own label when the duration is unknown or shared. */
+  /** "5h", "7d", or a compact family/provider label when durations are shared or unknown. */
   readonly shortLabel: string;
   readonly window: ServerProviderUsageWindow;
   readonly usedPercent: number;
@@ -24,6 +24,13 @@ export interface SidebarLimitProvider {
   readonly windows: ReadonlyArray<SidebarLimitWindow>;
 }
 
+const ANTIGRAVITY_KIND_ORDER: Record<ServerProviderUsageWindow["kind"], number> = {
+  session: 0,
+  weekly: 1,
+  monthly: 2,
+  other: 3,
+};
+
 function durationLabel(minutes: number | undefined): string | null {
   if (minutes === undefined || minutes <= 0) return null;
   if (minutes % (24 * 60) === 0) return `${minutes / (24 * 60)}d`;
@@ -31,18 +38,52 @@ function durationLabel(minutes: number | undefined): string | null {
   return `${minutes}m`;
 }
 
+function antigravityShortLabel(
+  window: ServerProviderUsageWindow,
+  duration: string | null,
+): string | null {
+  const family = window.id.startsWith("gemini-")
+    ? "gem"
+    : window.id.startsWith("3p-")
+      ? "3p"
+      : window.id.startsWith("claude-")
+        ? "cld"
+        : window.id.startsWith("gpt-")
+          ? "gpt"
+          : null;
+  if (family === null) return null;
+  return duration ? `${family} ${duration}` : family;
+}
+
+function orderWindows(
+  driver: ServerProvider["driver"],
+  windows: ReadonlyArray<ServerProviderUsageWindow>,
+): ReadonlyArray<ServerProviderUsageWindow> {
+  if (driver !== "antigravity") return windows;
+  return [...windows].sort(
+    (left, right) =>
+      Number(!left.id.startsWith("gemini-")) - Number(!right.id.startsWith("gemini-")) ||
+      left.id
+        .replace(/-(5h|weekly|quota)$/, "")
+        .localeCompare(right.id.replace(/-(5h|weekly|quota)$/, "")) ||
+      ANTIGRAVITY_KIND_ORDER[left.kind] - ANTIGRAVITY_KIND_ORDER[right.kind],
+  );
+}
+
 /**
  * The subscription windows to show in the sidebar footer, per provider that
- * reports any. Windows keep the provider's order; a duration two windows share
- * (Claude's weekly and weekly-Opus) falls back to the provider's labels.
+ * reports any. Windows keep the provider's order (Antigravity groups Gemini
+ * ahead of 3P, session before weekly); a duration two windows share (Claude's
+ * weekly and weekly-Opus) falls back to the provider's labels.
  */
 export function sidebarLimitProviders(
   providers: ReadonlyArray<ServerProvider>,
   now: number,
 ): ReadonlyArray<SidebarLimitProvider> {
   return providersWithLimits(providers).flatMap((provider) => {
-    const windows = provider.usageLimits?.windows ?? [];
-    if (windows.length === 0) return [];
+    const rawWindows = provider.usageLimits?.windows ?? [];
+    if (rawWindows.length === 0) return [];
+    const windows = orderWindows(provider.driver, rawWindows);
     const durations = windows.map((window) => durationLabel(window.windowDurationMins));
     return [
       {
@@ -55,9 +96,13 @@ export function sidebarLimitProviders(
           const elapsed = elapsedShare(window, now);
           const usedPercent = Math.round(window.usedPercent);
           const elapsedPercent = elapsed === null ? null : Math.round(elapsed * 100);
+          const shortLabel =
+            (provider.driver === "antigravity"
+              ? antigravityShortLabel(window, duration)
+              : null) ?? (unique ? duration : window.label);
           return {
             id: window.id,
-            shortLabel: unique ? duration : window.label,
+            shortLabel,
             window,
             usedPercent,
             elapsedPercent,

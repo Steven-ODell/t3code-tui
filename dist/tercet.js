@@ -152455,6 +152455,12 @@ function providersWithLimits(providers) {
 }
 
 // src/client/usage.ts
+var ANTIGRAVITY_KIND_ORDER = {
+  session: 0,
+  weekly: 1,
+  monthly: 2,
+  other: 3
+};
 function durationLabel(minutes2) {
   if (minutes2 === undefined || minutes2 <= 0)
     return null;
@@ -152464,11 +152470,23 @@ function durationLabel(minutes2) {
     return `${minutes2 / 60}h`;
   return `${minutes2}m`;
 }
+function antigravityShortLabel(window2, duration) {
+  const family5 = window2.id.startsWith("gemini-") ? "gem" : window2.id.startsWith("3p-") ? "3p" : window2.id.startsWith("claude-") ? "cld" : window2.id.startsWith("gpt-") ? "gpt" : null;
+  if (family5 === null)
+    return null;
+  return duration ? `${family5} ${duration}` : family5;
+}
+function orderWindows(driver, windows) {
+  if (driver !== "antigravity")
+    return windows;
+  return [...windows].sort((left, right) => Number(!left.id.startsWith("gemini-")) - Number(!right.id.startsWith("gemini-")) || left.id.replace(/-(5h|weekly|quota)$/, "").localeCompare(right.id.replace(/-(5h|weekly|quota)$/, "")) || ANTIGRAVITY_KIND_ORDER[left.kind] - ANTIGRAVITY_KIND_ORDER[right.kind]);
+}
 function sidebarLimitProviders(providers, now2) {
   return providersWithLimits(providers).flatMap((provider2) => {
-    const windows = provider2.usageLimits?.windows ?? [];
-    if (windows.length === 0)
+    const rawWindows = provider2.usageLimits?.windows ?? [];
+    if (rawWindows.length === 0)
       return [];
+    const windows = orderWindows(provider2.driver, rawWindows);
     const durations = windows.map((window2) => durationLabel(window2.windowDurationMins));
     return [
       {
@@ -152480,9 +152498,10 @@ function sidebarLimitProviders(providers, now2) {
           const elapsed = elapsedShare(window2, now2);
           const usedPercent = Math.round(window2.usedPercent);
           const elapsedPercent = elapsed === null ? null : Math.round(elapsed * 100);
+          const shortLabel = (provider2.driver === "antigravity" ? antigravityShortLabel(window2, duration) : null) ?? (unique ? duration : window2.label);
           return {
             id: window2.id,
-            shortLabel: unique ? duration : window2.label,
+            shortLabel,
             window: window2,
             usedPercent,
             elapsedPercent,
