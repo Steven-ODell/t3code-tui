@@ -1,5 +1,17 @@
 # Changelog
 
+## tercet 0.1.15 (2026-12-04)
+
+Works with T3 Code servers >=0.1.9 <0.2.0, tested on 0.1.9.
+
+Changes since v0.1.14:
+
+- usage: compact Antigravity family labels and order Gemini before 3P (df50da5)
+- docs: reorganize the README and move setup detail into docs (cbddc22)
+- test: pin every provider's model list in the acceptance run (e966738)
+- Replace the README preview with a real-Ghostty recording and a phone still (62c7375)
+- Add a preview rig: made-up threads in an off-screen Ghostty (d2df9ed)
+
 ## tercet 0.1.14 (2026-11-30)
 
 Works with T3 Code servers >=0.1.9 <0.2.0, tested on 0.1.9.
