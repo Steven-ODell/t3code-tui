@@ -154,7 +154,7 @@ test("writeFavorite edits the target of a symlinked settings file and keeps the 
     await writeFavorite(link, codex, true);
     expect((await lstat(link)).isSymbolicLink()).toBe(true);
     expect(await readFile(real, "utf8")).toContain("gpt-5.5");
-    expect(await readdir(dir)).toEqual(["real.jsonc", "settings.json"]);
+    expect((await readdir(dir)).sort()).toEqual(["real.jsonc", "settings.json"]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
