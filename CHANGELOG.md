@@ -1,5 +1,13 @@
 # Changelog
 
+## tercet 0.1.17 (2026-12-06)
+
+Works with T3 Code servers >=0.1.9 <0.2.0, tested on 0.1.9.
+
+Changes since v0.1.16:
+
+- icons: use Google G glyph for Antigravity (a60040a)
+
 ## tercet 0.1.16 (2026-12-05)
 
 Works with T3 Code servers >=0.1.9 <0.2.0, tested on 0.1.9.
