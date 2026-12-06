@@ -89,7 +89,7 @@ Command-line flags (`--url`, `--base-dir`, `--token-file`) win over the file. Se
 | `server.hideWarning`                                  | true or false                                                   | `false`                                    | now       |
 | `defaults.provider`                                   | provider instance id                                            | any                                        | now       |
 | `defaults.model`                                      | model slug                                                      | the thread's or project's model            | now       |
-| `defaults.mode`                                       | `approval-required`, `auto-accept-edits`, `auto`, `full-access` | per provider                               | now       |
+| `defaults.mode`                                       | `approval-required`, `auto-accept-edits`, `auto`, `full-access` | `approval-required`, every provider        | now       |
 | `defaults.sendShortcut`                               | `enter`, `mod-enter`, `mod-enter-multiline`                     | `enter`                                    | now       |
 | `defaults.favorites`                                  | list of `{ provider, model, options? }`                         | `[]`                                       | now       |
 | `defaults.autoFavorites`                               | list of `{ provider, model }` (`*` wildcard in `model`)         | `[]`                                       | now       |

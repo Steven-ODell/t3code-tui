@@ -297,7 +297,8 @@ test("defaults pick the new thread's model and mode when a provider offers them"
   const limited = provider("c", ["m"], { supportedRuntimeModes: ["approval-required"] });
   expect(runtimeModeFor(limited, "full-access")).toBe("approval-required");
   expect(runtimeModeFor(provider("d", ["m"]), "auto-accept-edits")).toBe("auto-accept-edits");
-  expect(runtimeModeFor(provider("codex", ["m"]), undefined)).toBe("full-access");
+  expect(runtimeModeFor(provider("codex", ["m"]), undefined)).toBe("approval-required");
+  expect(runtimeModeFor(provider("opencode", ["m"]), "full-access")).toBe("full-access");
 });
 
 test("keys rebind commands, and a conflict names both actions on one line", () => {

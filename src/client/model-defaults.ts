@@ -57,11 +57,9 @@ export function selectionFor(
   };
 }
 
+/** The mode when `defaults.mode` is not set: the safe one, for every provider alike. */
 export function defaultRuntimeMode(provider: ServerProvider): RuntimeMode {
-  const wanted =
-    provider.driver === "codex" || provider.driver === "claudeAgent"
-      ? "full-access"
-      : "approval-required";
+  const wanted = "approval-required";
   return !provider.supportedRuntimeModes || provider.supportedRuntimeModes.includes(wanted)
     ? wanted
     : (provider.supportedRuntimeModes[0] ?? "approval-required");

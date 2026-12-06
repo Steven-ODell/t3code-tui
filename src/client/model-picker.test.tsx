@@ -152,7 +152,7 @@ test("keyboard and pointer model/options/runtime selection, cancellation, errors
     expect(view.captureCharFrame()).toContain("★ Favorites · Opus 5.5");
     await key("RETURN");
     expect(view.captureCharFrame()).not.toContain("Effort and options");
-    expect(client.registry.get(client.newRuntimeMode)).toBe("full-access");
+    expect(client.registry.get(client.newRuntimeMode)).toBe("approval-required");
     expect(client.registry.get(client.newModelSelection)?.options).toEqual([
       { id: "reasoningEffort", value: "high" },
       { id: "fastMode", value: false },
@@ -171,7 +171,7 @@ test("keyboard and pointer model/options/runtime selection, cancellation, errors
       { id: "fastMode", value: true },
       { id: "serviceTier", value: "priority" },
     ]);
-    expect(client.registry.get(client.newRuntimeMode)).toBe("approval-required");
+    expect(client.registry.get(client.newRuntimeMode)).toBe("full-access");
     await key("e", true);
     expect(view.captureCharFrame()).toContain("Effort: max");
     await key("ESCAPE");
@@ -598,9 +598,7 @@ test("fresh choices override catalog speed/effort defaults, and permissions foll
       driver: ProviderDriverKind.make(driver),
       instanceId: ProviderInstanceId.make("personal"),
     };
-    expect(defaultRuntimeMode(custom)).toBe(
-      driver === "opencode" ? "approval-required" : "full-access",
-    );
+    expect(defaultRuntimeMode(custom)).toBe("approval-required");
   }
   const openModel = {
     ...model,

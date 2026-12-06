@@ -239,7 +239,7 @@ test("thread menu by key and right mouse, fuzzy palette, rename and delete confi
         threadId: created.threadId,
         modelSelection: { model: "opus" },
       },
-      { type: "thread.runtime-mode.set", threadId: created.threadId, runtimeMode: "full-access" },
+      { type: "thread.runtime-mode.set", threadId: created.threadId, runtimeMode: "approval-required" },
     ]);
     await view.waitForFrame((frame) => frame.includes(`● ${paneGlyphs.composer} Composer`));
     await act(async () => {

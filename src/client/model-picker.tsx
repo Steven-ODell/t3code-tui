@@ -21,7 +21,7 @@ import { useClientAtom } from "./screen";
 import { wrapName } from "./sidebar";
 import { useLayout } from "./layout-context";
 
-import { defaultRuntimeMode, selectionFor } from "./model-defaults";
+import { runtimeModeFor, selectionFor } from "./model-defaults";
 export { selectionFor } from "./model-defaults";
 
 export type FavoriteRef = { provider: string; model: string };
@@ -399,7 +399,7 @@ export function ModelPicker({
       undefined,
       entry?.options,
     );
-    const runtimeMode = defaultRuntimeMode(row.provider);
+    const runtimeMode = runtimeModeFor(row.provider, client.boundary.newThreadDefaults?.mode);
     if (!effort) {
       void apply(chosen, runtimeMode, row.provider, row.model);
       return;

@@ -153259,7 +153259,7 @@ function selectionFor(provider2, model3, previous, favoriteOptions) {
   };
 }
 function defaultRuntimeMode(provider2) {
-  const wanted = provider2.driver === "codex" || provider2.driver === "claudeAgent" ? "full-access" : "approval-required";
+  const wanted = "approval-required";
   return !provider2.supportedRuntimeModes || provider2.supportedRuntimeModes.includes(wanted) ? wanted : provider2.supportedRuntimeModes[0] ?? "approval-required";
 }
 function defaultSelection(providers, defaults) {
@@ -153479,7 +153479,7 @@ function ModelPicker({
     }
     const entry = favoriteEntry(entries3, row.provider.instanceId, row.model.slug);
     const chosen = selectionFor(row.provider, row.model, undefined, entry?.options);
-    const runtimeMode = defaultRuntimeMode(row.provider);
+    const runtimeMode = runtimeModeFor(row.provider, client.boundary.newThreadDefaults?.mode);
     if (!effort) {
       apply2(chosen, runtimeMode, row.provider, row.model);
       return;
