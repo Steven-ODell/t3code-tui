@@ -1,5 +1,15 @@
 # Changelog
 
+## tercet 0.1.16 (2026-12-05)
+
+Works with T3 Code servers >=0.1.9 <0.2.0, tested on 0.1.9.
+
+Changes since v0.1.15:
+
+- Faster launch: the binary is built with precompiled bytecode (`--version` 269 -> 122 ms on Linux) and the last thread list is cached, so the first screen draws before the server answers (9318496)
+- Favorites: write through a symlinked settings file instead of replacing the link (bc08296)
+- **Behavior change:** new threads now start approval-required for every provider. Before, Codex and Claude started in full access. Set `defaults.mode` in your settings to choose a different starting mode (502db27)
+
 ## tercet 0.1.15 (2026-12-04)
 
 Works with T3 Code servers >=0.1.9 <0.2.0, tested on 0.1.9.
