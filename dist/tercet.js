@@ -146319,7 +146319,7 @@ async function detectAppearance(input, output, env) {
   return fromEnv ? { appearance: fromEnv, source: "COLORFGBG" } : { appearance: null, source: "no answer from the terminal" };
 }
 // package.json
-var version = "0.1.17";
+var version = "0.1.18";
 
 // src/doctor.ts
 var TERCET_VERSION = version;
@@ -153404,7 +153404,7 @@ function catalogRows(providers, favorites, query2, auto = []) {
   ];
 }
 function selectable(provider2) {
-  return provider2.enabled && provider2.status !== "disabled" && provider2.status !== "error" && provider2.availability !== "unavailable" && provider2.supportsTextGeneration !== false;
+  return provider2.enabled && provider2.status !== "disabled" && provider2.status !== "error" && provider2.availability !== "unavailable";
 }
 function ModelPicker({
   client,
@@ -155168,7 +155168,7 @@ function createThreadActions(client) {
         const providers = client.registry.get(client.providers);
         const defaults = client.boundary.newThreadDefaults;
         const initialSelection = client.registry.get(client.newModelSelection) ?? defaultSelection(providers, defaults) ?? thread?.modelSelection ?? project2.defaultModelSelection ?? client.registry.get(client.snapshot)?.threads.find((t) => t.projectId === project2.id)?.modelSelection;
-        const fallback = providers.find((p) => p.enabled && p.status !== "disabled" && p.status !== "error" && p.availability !== "unavailable" && p.supportsTextGeneration !== false && p.models.length);
+        const fallback = providers.find((p) => p.enabled && p.status !== "disabled" && p.status !== "error" && p.availability !== "unavailable" && p.models.length);
         const seed = initialSelection ?? (fallback && { instanceId: fallback.instanceId, model: fallback.models[0].slug });
         if (!seed)
           throw new Error("No model available. Enable a provider first");
