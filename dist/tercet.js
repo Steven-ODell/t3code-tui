@@ -133814,7 +133814,7 @@ function clientRpcRequiredScopes(method, input) {
 }
 // src/client/platform.ts
 import { chmod, mkdir as mkdir5, readFile as readFile5, rename as rename2, writeFile as writeFile4 } from "fs/promises";
-import { dirname as dirname6 } from "path";
+import { dirname as dirname7 } from "path";
 
 // src/client/favorites-file.ts
 import { randomUUID } from "crypto";
@@ -145898,6 +145898,32 @@ function webThreadUrl(url, threadId) {
   return fetchRemoteEnvironmentDescriptor({ httpBaseUrl: url }).pipe(map7((descriptor2) => threadWebUrl(url, descriptor2.environmentId, threadId)), provide4(layer2));
 }
 
+// src/client/shell-cache.ts
+import { mkdirSync as mkdirSync2, readFileSync, renameSync as renameSync2, writeFileSync } from "fs";
+import { dirname as dirname6 } from "path";
+var codec = toCodecJson2(OrchestrationV2ShellSnapshot);
+function shellCache(path, readOnly2 = false) {
+  return {
+    read() {
+      try {
+        return decodeUnknownSync2(codec)(JSON.parse(readFileSync(path, "utf8")));
+      } catch {
+        return null;
+      }
+    },
+    write(snapshot2) {
+      if (readOnly2)
+        return;
+      try {
+        mkdirSync2(dirname6(path), { recursive: true, mode: 448 });
+        const temporary = `${path}.${process.pid}.tmp`;
+        writeFileSync(temporary, JSON.stringify(encodeSync2(codec)(snapshot2)), { mode: 384 });
+        renameSync2(temporary, path);
+      } catch {}
+    }
+  };
+}
+
 // src/client/platform.ts
 async function readOptional(path) {
   try {
@@ -145951,6 +145977,7 @@ function platform(config, sshHost, env = process.env) {
   const boundary = {
     threadTools: (token, id2) => listThreadTools(config.url, token, id2),
     marks: threadMarks(draftPath + ".sqlite"),
+    shellCache: shellCache(`${config.tokenFile}.shell-${Bun.hash(config.url).toString(16)}.json`, config.readOnly),
     localHost: isLoopback(new URL(config.url).hostname),
     git: git3,
     workspaceRefs: (token, cwd) => workspaceRefs(config.url, token, cwd),
@@ -145985,7 +146012,7 @@ function platform(config, sshHost, env = process.env) {
         }
       },
       async write(keys3) {
-        await mkdir5(dirname6(dismissalPath), { recursive: true, mode: 448 });
+        await mkdir5(dirname7(dismissalPath), { recursive: true, mode: 448 });
         const temporary = `${dismissalPath}.${process.pid}.tmp`;
         await writeFile4(temporary, JSON.stringify(keys3.slice(-50)), { mode: 384 });
         await rename2(temporary, dismissalPath);
@@ -146011,7 +146038,7 @@ function platform(config, sshHost, env = process.env) {
         return Object.fromEntries(Object.entries(parsed).filter((entry) => typeof entry[1] === "string"));
       },
       async write(drafts) {
-        await mkdir5(dirname6(draftPath), { recursive: true, mode: 448 });
+        await mkdir5(dirname7(draftPath), { recursive: true, mode: 448 });
         const temporary = `${draftPath}.${process.pid}.tmp`;
         await writeFile4(temporary, JSON.stringify(drafts), { mode: 384 });
         await rename2(temporary, draftPath);
@@ -146071,7 +146098,7 @@ function platform(config, sshHost, env = process.env) {
       if (exit3 !== 0 || !token.trim())
         throw new Error(`Token issuance failed (${t3.path}); check that t3 runs and --base-dir`);
       const credential = issuedToken(token);
-      await mkdir5(dirname6(config.tokenFile), { recursive: true, mode: 448 });
+      await mkdir5(dirname7(config.tokenFile), { recursive: true, mode: 448 });
       const temporary = `${config.tokenFile}.${process.pid}.tmp`;
       await writeFile4(temporary, credential, { mode: 384 });
       await chmod(temporary, 384);
@@ -149271,14 +149298,27 @@ function createClient(boundary, managedToken, now2 = Date.now) {
   let token;
   let refreshed = false;
   let started = false;
+  let stale = false;
+  let caching = false;
+  let saveTimer;
+  const save = () => {
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    const value4 = registry.get(snapshot2);
+    if (value4)
+      boundary.shellCache?.write(value4);
+  };
   const receive = (item) => {
-    const previous = registry.get(snapshot2);
+    const previous = stale ? null : registry.get(snapshot2);
     if (item.kind === "snapshot")
       registry.set(snapshot2, mergeShellSnapshotProjects(previous, item.snapshot, item.resolvedRepositoryIdentityRoots === undefined ? undefined : { resolvedRepositoryIdentityRoots: item.resolvedRepositoryIdentityRoots }));
     else if (previous && item.kind !== "synchronized" && item.kind !== "snapshot-required")
       registry.set(snapshot2, applyShellStreamEvent(previous, item));
     else
       return;
+    stale = false;
+    if (caching)
+      saveTimer ??= setTimeout(save, 2000);
     refreshed = false;
     registry.set(message, "");
     registry.set(status2, "live");
@@ -149548,6 +149588,14 @@ function createClient(boundary, managedToken, now2 = Date.now) {
       registry.set(selectedThreadId, id2);
       registry.set(visitedThreads, new Map(registry.get(visitedThreads)).set(id2, now2()));
     },
+    restore() {
+      caching = true;
+      const cached3 = boundary.shellCache?.read();
+      if (!cached3 || registry.get(snapshot2))
+        return;
+      stale = true;
+      registry.set(snapshot2, cached3);
+    },
     start() {
       if (started)
         return;
@@ -149574,6 +149622,8 @@ function createClient(boundary, managedToken, now2 = Date.now) {
       for (const pageFiber of pageFibers.values())
         await runPromise2(interrupt5(pageFiber));
       pageFibers.clear();
+      if (saveTimer)
+        save();
       for (const finalizer of finalizers)
         await finalizer();
       finalizers.clear();
@@ -166167,8 +166217,8 @@ ${found.rows.slice(0, 8).map((row) => `  ${row.shortId}  ${row.title}`).join(`
 }
 
 // src/upgrade.ts
-import { chmodSync as chmodSync2, existsSync as existsSync2, renameSync as renameSync2, rmSync, writeFileSync } from "fs";
-import { dirname as dirname7, join as join11 } from "path";
+import { chmodSync as chmodSync2, existsSync as existsSync2, renameSync as renameSync3, rmSync, writeFileSync as writeFileSync2 } from "fs";
+import { dirname as dirname8, join as join11 } from "path";
 var REPO = "Steven-ODell/tercet";
 function assetName(platform2 = process.platform, arch = process.arch) {
   const os = { linux: "linux", darwin: "darwin", win32: "windows" }[platform2];
@@ -166249,16 +166299,16 @@ async function runUpgrade(args2, fetcher = fetch, self2 = process.execPath) {
     const bytes2 = new Uint8Array(await download.arrayBuffer());
     if (sha2563(bytes2) !== expected)
       throw new Error("the download does not match SHA256SUMS; nothing was changed");
-    const next2 = join11(dirname7(self2), `.${wanted}.new`);
-    writeFileSync(next2, bytes2);
+    const next2 = join11(dirname8(self2), `.${wanted}.new`);
+    writeFileSync2(next2, bytes2);
     if (process.platform !== "win32")
       chmodSync2(next2, 493);
     const old = `${self2}.old`;
     if (process.platform === "win32") {
       rmSync(old, { force: true });
-      renameSync2(self2, old);
+      renameSync3(self2, old);
     }
-    renameSync2(next2, self2);
+    renameSync3(next2, self2);
     if (existsSync2(old))
       rmSync(old, { force: true });
     console.log(`Updated ${self2} to ${release2.tag_name}.`);
@@ -166835,6 +166885,8 @@ ${lines.join(`
     effects.embeddedEditor = embedded.open;
     if (config.readOnly)
       blockWrites(effects);
+    if (!attachTo)
+      client?.restore();
     createRoot2(renderer).render(client && firstCheck ? /* @__PURE__ */ import_jsx_runtime.jsx(ServerGate, {
       url: config.url,
       initial: firstCheck,

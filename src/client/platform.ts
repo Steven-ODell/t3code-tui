@@ -43,6 +43,7 @@ import {
   dispatchCommand,
   completeComposer,
 } from "./connection";
+import { shellCache } from "./shell-cache";
 import * as Effect from "effect/Effect";
 
 export async function readOptional(path: string) {
@@ -105,6 +106,10 @@ export function platform(
   const boundary = {
     threadTools: (token: string, id: ThreadId) => listThreadTools(config.url, token, id),
     marks: threadMarks(draftPath + ".sqlite"),
+    shellCache: shellCache(
+      `${config.tokenFile}.shell-${Bun.hash(config.url).toString(16)}.json`,
+      config.readOnly,
+    ),
     localHost: isLoopback(new URL(config.url).hostname),
     git,
     workspaceRefs: (token: string, cwd: string) => workspaceRefs(config.url, token, cwd),

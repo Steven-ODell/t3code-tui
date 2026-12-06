@@ -27,6 +27,8 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 import { Atom, AtomRegistry } from "effect/reactivity";
 
 export interface Boundary {
+  /** The thread list saved from the last run; see client/shell-cache.ts. */
+  shellCache?: ReturnType<typeof import("./shell-cache").shellCache>;
   threadTools?: (token: string, id: ThreadId) => ReturnType<typeof import("./connection").listThreadTools>;
   marks?: ReturnType<typeof import("./thread-marks").threadMarks>;
   localHost?: boolean;
@@ -262,8 +264,19 @@ export function createClient(
   let token: string | undefined;
   let refreshed = false;
   let started = false;
+  // `stale`: the list on screen came from the cache and the server has not replaced it yet.
+  let stale = false;
+  let caching = false;
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  const save = () => {
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    const value = registry.get(snapshot);
+    if (value) boundary.shellCache?.write(value);
+  };
   const receive = (item: OrchestrationV2ShellStreamItem) => {
-    const previous = registry.get(snapshot);
+    // Nothing from the server builds on the cached list.
+    const previous = stale ? null : registry.get(snapshot);
     if (item.kind === "snapshot")
       registry.set(
         snapshot,
@@ -278,6 +291,8 @@ export function createClient(
     else if (previous && item.kind !== "synchronized" && item.kind !== "snapshot-required")
       registry.set(snapshot, applyShellStreamEvent(previous, item));
     else return;
+    stale = false;
+    if (caching) saveTimer ??= setTimeout(save, 2000);
     refreshed = false;
     registry.set(message, "");
     registry.set(status, "live");
@@ -576,6 +591,14 @@ export function createClient(
       registry.set(selectedThreadId, id);
       registry.set(visitedThreads, new Map(registry.get(visitedThreads)).set(id, now()));
     },
+    /** Shows the last run's thread list now and keeps it saved. Only the full app asks. */
+    restore() {
+      caching = true;
+      const cached = boundary.shellCache?.read();
+      if (!cached || registry.get(snapshot)) return;
+      stale = true;
+      registry.set(snapshot, cached);
+    },
     start() {
       if (started) return;
       started = true;
@@ -597,6 +620,7 @@ export function createClient(
       for (const pageFiber of pageFibers.values())
         await Effect.runPromise(Fiber.interrupt(pageFiber));
       pageFibers.clear();
+      if (saveTimer) save();
       for (const finalizer of finalizers) await finalizer();
       finalizers.clear();
       await runtime.dispose();

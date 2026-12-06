@@ -360,6 +360,7 @@ try {
       };
     effects.embeddedEditor = embedded.open;
     if (config.readOnly) blockWrites(effects);
+    if (!attachTo) client?.restore();
     createRoot(renderer).render(
       client && firstCheck ? (
         <ServerGate

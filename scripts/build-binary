@@ -38,6 +38,9 @@ const build = Bun.spawnSync(
     process.execPath,
     "build",
     "--compile",
+    // Precompiled bytecode: Bun skips parsing the bundle at launch.
+    "--bytecode",
+    "--format=esm",
     "--no-compile-autoload-dotenv",
     "--no-compile-autoload-bunfig",
     "--define",
