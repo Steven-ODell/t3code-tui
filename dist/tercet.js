@@ -133818,7 +133818,7 @@ import { dirname as dirname7 } from "path";
 
 // src/client/favorites-file.ts
 import { randomUUID } from "crypto";
-import { mkdir as mkdir4, readFile as readFile4, rename, rm as rm3, writeFile as writeFile3 } from "fs/promises";
+import { mkdir as mkdir4, readFile as readFile4, realpath, rename, rm as rm3, writeFile as writeFile3 } from "fs/promises";
 import { basename as basename2, dirname as dirname5, join as join9 } from "path";
 var isObject4 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 function readSettings(text4) {
@@ -133992,7 +133992,8 @@ function patchFavorites(text4, entry, on2) {
   const keyIndent = lineIndent(text4, favorites.keyTok.start);
   return text4.slice(0, arrStart) + formatList(next, keyIndent, eol) + text4.slice(arrEnd);
 }
-async function writeFavorite(path, entry, on2) {
+async function writeFavorite(settingsPath, entry, on2) {
+  const path = await realpath(settingsPath).catch(() => settingsPath);
   const text4 = await readFile4(path, "utf8").catch((err) => {
     if (err.code === "ENOENT")
       return "";

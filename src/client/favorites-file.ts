@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { parseJsonc } from "./settings";
 
@@ -221,10 +221,13 @@ export function patchFavorites(text: string, entry: FavoriteEntry, on: boolean):
  * in the same directory, then rename). Returns the resulting favorites list.
  */
 export async function writeFavorite(
-  path: string,
+  settingsPath: string,
   entry: FavoriteEntry,
   on: boolean,
 ): Promise<FavoriteEntry[]> {
+  // A symlinked settings file is edited where it points; renaming over the link would replace it
+  // with a plain file and leave the real one behind.
+  const path = await realpath(settingsPath).catch(() => settingsPath);
   const text = await readFile(path, "utf8").catch((err: NodeJS.ErrnoException) => {
     if (err.code === "ENOENT") return "";
     throw err;

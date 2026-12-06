@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { lstat, mkdtemp, readFile, readdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { patchFavorites, writeFavorite, type FavoriteEntry } from "./favorites-file";
@@ -139,6 +139,22 @@ test("writeFavorite creates the file, updates it, and leaves no temp files", asy
     expect(await writeFavorite(path, opus, true)).toEqual([codex, opus]);
     expect(await writeFavorite(path, codex, false)).toEqual([opus]);
     expect(await readdir(join(dir, "nested"))).toEqual(["settings.json"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("writeFavorite edits the target of a symlinked settings file and keeps the link", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "tercet-fav-"));
+  try {
+    const real = join(dir, "real.jsonc");
+    const link = join(dir, "settings.json");
+    await Bun.write(real, file);
+    await symlink(real, link);
+    await writeFavorite(link, codex, true);
+    expect((await lstat(link)).isSymbolicLink()).toBe(true);
+    expect(await readFile(real, "utf8")).toContain("gpt-5.5");
+    expect(await readdir(dir)).toEqual(["real.jsonc", "settings.json"]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
