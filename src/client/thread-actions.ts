@@ -118,7 +118,6 @@ export function createThreadActions(client: Client) {
             p.status !== "disabled" &&
             p.status !== "error" &&
             p.availability !== "unavailable" &&
-            p.supportsTextGeneration !== false &&
             p.models.length,
         );
         const seed =

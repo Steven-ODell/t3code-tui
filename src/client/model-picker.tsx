@@ -271,8 +271,7 @@ export function selectable(provider: ServerProvider) {
     provider.enabled &&
     provider.status !== "disabled" &&
     provider.status !== "error" &&
-    provider.availability !== "unavailable" &&
-    provider.supportsTextGeneration !== false
+    provider.availability !== "unavailable"
   );
 }
 
