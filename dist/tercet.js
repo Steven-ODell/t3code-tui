@@ -82438,7 +82438,7 @@ var driverIcons = {
   opencode: icon("\uEA85", "cyan", ["\u203A", ">"]),
   cursor: icon("\uEC5C", "bright", ["\u25B2", "^"]),
   grok: icon("\uDB82\uDF1F", "bright", ["\u2715", "x"]),
-  antigravity: icon("\uDB81\uDC63", "blue", ["\u2197", "^"]),
+  antigravity: icon("\uDB80\uDEAD", "blue", ["G", "G"]),
   pi: icon("\uDB80\uDFFF", "yellow", ["\u03C0", "p"])
 };
 var localModelSlug = /^(?:ollama|lm-?studio|llama[-.]?cpp|local[^/]*)\//i;

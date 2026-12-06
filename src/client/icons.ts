@@ -49,7 +49,7 @@ const driverIcons: Readonly<Record<string, () => Icon>> = {
   opencode: icon("\u{ea85}", "cyan", ["\u203a", ">"]), // cod-terminal
   cursor: icon("\u{ec5c}", "bright", ["\u25b2", "^"]), // cod-cursor
   grok: icon("\u{f0b1f}", "bright", ["\u2715", "x"]), // md-alpha_x_box
-  antigravity: icon("\u{f0463}", "blue", ["\u2197", "^"]), // md-rocket
+  antigravity: icon("\u{f02ad}", "blue", ["G", "G"]), // md-google
   pi: icon("\u{f03ff}", "yellow", ["\u03c0", "p"]), // md-pi
 };
 

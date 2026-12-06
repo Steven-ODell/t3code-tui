@@ -13,8 +13,10 @@ test("a model's logo follows its driver, and any local model is the chip", () =>
   const claude = modelIcon("claudeAgent", "claude-opus-5-5");
   const openai = modelIcon("codex", "gpt-6.1-sol");
   const opencode = modelIcon("opencode", "opencode/beam-free");
+  const antigravity = modelIcon("antigravity", "gemini-4-neon-high");
   const local = modelIcon("opencode", "ollama/qwen3.5:9b");
-  expect(new Set([claude, openai, opencode, local].map((i) => i.glyph)).size).toBe(4);
+  expect(antigravity.glyph).toBe("\u{f02ad}");
+  expect(new Set([claude, openai, opencode, antigravity, local].map((i) => i.glyph)).size).toBe(5);
   expect(modelIcon("opencode", "lmstudio/x")).toBe(local);
   expect(modelIcon("someAcpAgent", "x")).toBe(modelIcon(undefined, "x"));
 });
