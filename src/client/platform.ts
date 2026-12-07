@@ -208,6 +208,7 @@ export function platform(
       return messageTagFor(tag, host);
     },
     sidebarWorkingShelf: async () => config.settings.defaults.sidebarWorkingShelf,
+    sidebarRecentFirst: async () => config.settings.defaults.sidebarRecentFirst,
     needsYou: config.settings.extras.needsYou,
     ...(config.settings.extras.routeBadges
       ? { modelRoutes: createModelRouteReader({ baseDir: config.baseDir }) }

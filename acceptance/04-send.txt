@@ -1,6 +1,6 @@
 t3t · live · threads=1 · Supervised                                                                Context unknown ▾ [!]
 › opencode/flint-40b-free · effort high
-↱ branch unknown · /tmp/t3t-sandbox.XXXXXX/work/demo-app
+↱ main · /tmp/t3t-sandbox.XXXXXX/work/demo-app
 ╭─≡ Threads──────────────────╮╭─¶ Transcript───────────────────────────────────────────────────────────────────────────╮
 │[h] All threads             ││No messages yet                                                                         │
 │                            ││                                                                                        │

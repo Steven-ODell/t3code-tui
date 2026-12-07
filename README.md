@@ -89,7 +89,7 @@ One [settings file](docs/settings.md) holds keys, 15 theme presets, icons and yo
 
 You need a [T3 Code](https://github.com/pingdotgg/t3code) server on the same machine, with at
 least one project (add it in the web app or with `t3 project add <folder>`) and one provider
-(Codex, Claude and so on) set up. t3t is built and tested against T3 0.1.9; other versions
+(Codex, Claude and so on) set up. t3t is built and tested against T3 0.1.14; other versions
 start under a warning banner.
 
 ```bash
@@ -198,7 +198,7 @@ terminals are welcome.
 - **A terminal that claims more than it can do.** Some terminals answer the image queries and
   then draw nothing, or draw garbage. Set `"media": { "protocol": "blocks" }`, or `"none"` for
   placeholders.
-- **"Built for T3 0.1.9, you're on ..." banner.** Your T3 server is a version t3t was not
+- **"Built for T3 0.1.14, you're on ..." banner.** Your T3 server is a version t3t was not
   tested on. It still works, but screens or actions T3 added since may be missing or broken.
   `Alt+x` or a click hides the banner for the session; `"hideWarning": true` under `server` in
   the settings file never draws it. Update t3t when a release for your T3 version is out.

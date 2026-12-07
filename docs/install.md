@@ -21,12 +21,12 @@ t3t doctor      # server, token, settings, terminal, images and host commands
 
 ```
 t3t 0.1.0
-T3 server: >=0.1.9 <0.2.0, tested on 0.1.9
+T3 server: >=0.1.9 <0.2.0, tested on 0.1.14
 ```
 
 The two numbers are separate: t3t's own releases count 0.1.0, 0.1.1, ... while the second
 line is the T3 Code server release it talks to. `t3t upgrade` compares only t3t versions,
-so a server at 0.1.9 never makes a t3t 0.1.7 look old or new.
+so a server at 0.1.14 never makes a t3t 0.1.7 look old or new.
 
 ## 1. Prebuilt binary (no Bun)
 

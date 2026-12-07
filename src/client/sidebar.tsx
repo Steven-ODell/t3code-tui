@@ -103,6 +103,7 @@ export interface SidebarOptions {
   expanded?: ReadonlySet<SidebarShelf>;
   settledVisible?: number;
   workingShelf?: boolean;
+  recentFirst?: boolean;
   inboxReturns?: ReturnType<typeof createInboxReturnTracker>;
   selected?: string | null | undefined;
   now?: string;
@@ -152,6 +153,7 @@ export function sidebarEntries(
     expanded = new Set<SidebarShelf>(),
     settledVisible = SETTLED_TAIL_INITIAL_COUNT,
     workingShelf = false,
+    recentFirst = false,
     inboxReturns,
     selected = null,
     now = new Date().toISOString(),
@@ -242,7 +244,7 @@ export function sidebarEntries(
 
   const entries = [
     ...sortPinnedThreadsByOrderKey(pinned).map(row),
-    ...(workingShelf
+    ...(workingShelf || recentFirst
       ? sortInboxThreadsByReturn(active, inboxReturns?.returnedAt)
       : sortActiveThreadsByOrderKey(active)
     ).map(row),
@@ -519,6 +521,7 @@ export function ThreadSidebar({
   const [expanded, setExpanded] = useState<ReadonlySet<SidebarShelf>>(new Set());
   const [settledVisible, setSettledVisible] = useState(SETTLED_TAIL_INITIAL_COUNT);
   const [workingShelf, setWorkingShelf] = useState(false);
+  const [recentFirst, setRecentFirst] = useState(false);
   const [wakeTick, setWakeTick] = useState(0);
   const [limitsOpen, setLimitsOpen] = useState(true);
   const [cursor, setCursor] = useState<string>();
@@ -534,6 +537,10 @@ export function ThreadSidebar({
     void client.boundary
       .sidebarWorkingShelf?.()
       .then(setWorkingShelf)
+      .catch(() => {});
+    void client.boundary
+      .sidebarRecentFirst?.()
+      .then(setRecentFirst)
       .catch(() => {});
   }, [client]);
   // Re-classify exactly at the next wake so a woken thread leaves the Snoozed shelf.
@@ -554,6 +561,7 @@ export function ThreadSidebar({
       expanded,
       settledVisible,
       workingShelf,
+      recentFirst,
       inboxReturns,
       selected,
       now: new Date(client.now()).toISOString(),
@@ -568,6 +576,7 @@ export function ThreadSidebar({
     expanded,
     settledVisible,
     workingShelf,
+    recentFirst,
     selected,
     visited,
     waiting,

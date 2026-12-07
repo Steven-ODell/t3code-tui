@@ -10,7 +10,7 @@
 # T3T_SANDBOX_JOB names the bgrun job (default t3t-sandbox). acceptance.sh sources this file.
 set -euo pipefail
 
-T3_VERSION=0.1.9
+T3_VERSION=0.1.14
 SANDBOX_PORT=${T3T_SANDBOX_PORT:-3775}
 case "$SANDBOX_PORT" in
   3775|3776) ;;

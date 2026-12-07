@@ -121,6 +121,7 @@ export interface Boundary {
   /** The `messageTag` for whoever is typing right now, looked up per send; none when it is off. */
   messageTag?: () => Promise<string | undefined>;
   sidebarWorkingShelf?: () => Promise<boolean>;
+  sidebarRecentFirst?: () => Promise<boolean>;
   /** The `extras.needsYou` setting. */
   needsYou?: boolean;
   /** Per-thread routing badges (client/model-route.ts); absent unless `extras.routeBadges`. */

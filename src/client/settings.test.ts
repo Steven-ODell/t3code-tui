@@ -52,6 +52,7 @@ test("a missing settings file gives the defaults", async () => {
     favorites: [],
     autoFavorites: [],
     sidebarWorkingShelf: false,
+    sidebarRecentFirst: false,
     hints: true,
   });
   expect(loaded.settings.media.protocol).toBe("auto");
@@ -114,6 +115,7 @@ test("JSONC with comments and trailing commas fills every section", () => {
     favorites: [{ provider: "codex", model: "gpt-5.5" }],
     autoFavorites: [],
     sidebarWorkingShelf: true,
+    sidebarRecentFirst: false,
     hints: false,
   });
   expect(settings.launchers.player).toEqual(["mpv", "--no-terminal"]);

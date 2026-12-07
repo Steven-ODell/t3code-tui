@@ -1,6 +1,6 @@
 t3t · live · threads=1 · Supervised Context 2% ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱ <live> / 262k ▾ [!]
 › opencode/flint-40b-free · effort high
-↱ branch unknown · /tmp/t3t-sandbox.XXXXXX/work/demo-app
+↱ main · /tmp/t3t-sandbox.XXXXXX/work/demo-app
 ╭─¶ Transcript───────────────────────────────────────────────────╮╭─● ± Diff───────────────────────────────────────────╮
 │                                                                ││[a All][t Turn][v Reviewed][V Show reviewed]        │
 │────────────────────────────────────────────────────────────────││[Esc Back][r Retry]                                 │

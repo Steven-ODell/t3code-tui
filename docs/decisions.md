@@ -34,12 +34,13 @@ clone friction for no gain under 400 files. Details: `docs/compat-report.md`.
 
 ## Pins
 
-- Upstream T3 Code `v0.1.9` (`24e77473ecf`), the latest non-prerelease tag on 2026-11-15 (moved
-  from `v0.1.8`, `bf469bb1966`, the pin from 2026-11-10).
+- Upstream T3 Code `v0.1.14` (`c0eed7328db`), pinned 2026-12-06 (moved from `v0.1.9`,
+  `24e77473ecf`).
 - `typescript` 7.0.2: upstream's catalog has none (it moved to `@effect/tsgo`); this is what the
   fork resolved.
-- `effect` 4.1.2 and `@noble/hashes` 1.8.0: upstream's catalog versions at v0.1.8 and v0.1.9.
-  `@noble/hashes` is new as a direct dependency only because vendored `shared` imports it.
+- `effect` 4.2.0 and `@noble/hashes` 1.8.0 follow upstream's catalog. `@noble/hashes`,
+  `gt-i18n`, `unified` and the `remark-*` packages are direct dependencies only because vendored
+  code imports them; all are bundled, so they are dev dependencies.
 
 ## Fork-only surface (P1)
 
@@ -66,7 +67,7 @@ sandboxes use port 3775 and up.
 
 ## Acceptance rig on the vanilla server (P2, 2026-11-10)
 
-- Server: npm `t3@0.1.9` (`T3_VERSION` in `scripts/sandbox.sh`; 0.1.8 until 2026-11-15). That
+- Server: npm `t3@0.1.14` (`T3_VERSION` in `scripts/sandbox.sh`; 0.1.9 until 2026-12-06). That
   package is only a launcher; it downloads the release binary and checks it against the
   release's `SHA256SUMS`. `scripts/sandbox.sh` installs it once into
   `~/.cache/tercet/server` (`T3CODE_HOME` pointed there, never `~/.t3`) and runs the binary
@@ -108,7 +109,7 @@ sandboxes use port 3775 and up.
 - `tercet doctor` takes injected probes (env, PATH lookup, commands, file reads, the descriptor
   fetch), so its tests run on a made-up machine. It reports what the current code can do; the
   action list moves to settings with P4. "Supported" means the protocol matches and the server is
-  the pinned `0.1.9`; a matching protocol on another version is "untested".
+  the pinned `0.1.14`; a matching protocol on another version is "untested".
 
 ## Portable actions and command templates (P4, 2026-11-10)
 
@@ -362,7 +363,7 @@ sandboxes use port 3775 and up.
 - Only `unreachable` and `protocol` stop startup, plus `no-version`, because client-runtime's
   descriptor decode requires `serverVersion` and would sit on the retry screen anyway.
   `--ignore-version` passes `protocol` and `no-version`, never `unreachable`.
-- `out-of-range` opens the app with a one-line banner above the header, "Built for T3 0.1.9,
+- `out-of-range` opens the app with a one-line banner above the header, "Built for T3 0.1.14,
   you're on Y: some things may not work." `ServerGate` passes it to the frame through the
   `ServerNotice` context; `Alt+x` (`dismissNotice` in `COMMANDS`, `needs: "notice"`) or a click
   hides it for the session. The key exists, and `?` lists it, only while the banner shows. An

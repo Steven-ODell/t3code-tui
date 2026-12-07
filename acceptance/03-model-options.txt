@@ -1,6 +1,6 @@
 t3t · live · threads=1 · Supervised                                                                Context unknown ▾ [!]
 › opencode/flint-40b-f┌──────────────────────────────────────────────────────────────────────────┐
-↱ branch unknown · /tm│Effort and options · › opencode/flint-40b-free                            │
+↱ main · /tmp/t3t-sand│Effort and options · › opencode/flint-40b-free                            │
 ╭─● ≡ Threads─────────│› Reasoning: high                                                         │─────────────────────╮
 │[h] All threads      │  Runtime: approval-required                                              │                     │
 │                     │  [ Choose another model ]                                                │                     │

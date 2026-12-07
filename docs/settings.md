@@ -48,6 +48,8 @@ Command-line flags (`--url`, `--base-dir`, `--token-file`) win over the file. Se
       { "provider": "claudeAgent", "model": "claude-opus-5-5", "options": { "effort": "medium" } },
     ],
     "sidebarWorkingShelf": false,
+    // true: a thread you prompt, or one that finishes, moves to the top of the list.
+    "sidebarRecentFirst": false,
     // The key hint rows at the bottom; Alt+i (the hints key) toggles them.
     "hints": true,
   },
@@ -94,6 +96,7 @@ Command-line flags (`--url`, `--base-dir`, `--token-file`) win over the file. Se
 | `defaults.favorites`                                  | list of `{ provider, model, options? }`                         | `[]`                                       | now       |
 | `defaults.autoFavorites`                               | list of `{ provider, model }` (`*` wildcard in `model`)         | `[]`                                       | now       |
 | `defaults.sidebarWorkingShelf`                        | boolean                                                         | `false`                                    | now       |
+| `defaults.sidebarRecentFirst`                         | boolean                                                         | `false`                                    | now       |
 | `defaults.hints`                                      | boolean                                                         | `true`                                     | now       |
 | `extras.needsYou`                                     | boolean                                                         | `true`                                     | restart   |
 | `extras.laptopSave`                                   | boolean                                                         | `false`                                    | restart   |
@@ -498,8 +501,8 @@ paths are read on this machine.
 t3t checks the server before it opens. Only two things stop it: a server it cannot reach (it
 checks again every 2 s) and a server on another orchestration protocol, which client-runtime would
 refuse anyway. A server that reports no version also stops, because client-runtime cannot read
-its descriptor. A version outside the tested range (now `>=0.1.9 <0.2.0`, tested on 0.1.9) starts
-normally under a one-line banner, "Built for T3 0.1.9, you're on 0.2.0: some things may not
+its descriptor. A version outside the tested range (now `>=0.1.9 <0.2.0`, tested on 0.1.14) starts
+normally under a one-line banner, "Built for T3 0.1.14, you're on 0.2.0: some things may not
 work." `Alt+x` (the `dismissNotice` key) or a click hides it for the session. `--ignore-version`,
 or `"ignoreVersion": true` under `server`, gets past a protocol mismatch or a missing version at
 your own risk. `"hideWarning": true` under `server` never draws the banner; a server t3t

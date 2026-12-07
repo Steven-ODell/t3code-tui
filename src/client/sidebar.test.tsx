@@ -251,6 +251,26 @@ test("Working shelf stays off by default and uses the shared inbox and working s
   expect(collapsed.find((e) => e.shelf === "working")?.text).toBe("▸ Working (2)");
 });
 
+test("recentFirst orders the list by the last prompt without a Working section", () => {
+  const snapshot = flatFixture();
+  const threads = snapshot.threads.map((thread) =>
+    thread.id === "active-a-old"
+      ? {
+          ...thread,
+          latestRunId: "run-again" as never,
+          latestRunRequestedAt: DateTime.makeUnsafe(fixtureNow),
+        }
+      : thread,
+  );
+  const again = { ...snapshot, threads };
+  const keys = (recentFirst: boolean) =>
+    sidebarEntries(again, { now: fixtureNow, recentFirst }).map((e) => e.key);
+  // The first two rows are pinned.
+  expect(keys(true)[2]).toBe("active-a-old");
+  expect(keys(false)[2]).not.toBe("active-a-old");
+  expect(keys(true)).not.toContain("shelf:working");
+});
+
 test("compact ages match web, including future times and minute/hour/day boundaries", () => {
   const now = Date.parse(fixtureNow);
   for (const [age, label] of [

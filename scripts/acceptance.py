@@ -207,7 +207,7 @@ try:
     wait_for(lambda: "No agent checklist" in capture(), "checklist panel missing")
     key("M-c")
     palette("MCP servers")
-    wait_for(lambda: "Server inventory unavailable" in capture(), "legacy server fallback missing")
+    wait_for(lambda: "No MCP servers or recorded calls" in capture(), "empty MCP inventory missing")
     key("Escape")
     # Click the assistant reply, then bookmark and jump back to that exact message.
     lines = capture().splitlines()

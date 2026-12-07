@@ -112,6 +112,8 @@ export interface Settings {
      */
     autoFavorites: { provider: string; model: string }[];
     sidebarWorkingShelf: boolean;
+    /** Order unpinned threads by the last prompt or finished run, not by creation. */
+    sidebarRecentFirst: boolean;
     /** The two rows of key hints at the bottom; the `hints` key toggles them. */
     hints: boolean;
   };
@@ -178,7 +180,7 @@ export const defaultSettings = (): Settings => ({
   keys: {},
   icons: "unicode",
   layout: "auto",
-  defaults: { sendShortcut: "enter", favorites: [], autoFavorites: [], sidebarWorkingShelf: false, hints: true },
+  defaults: { sendShortcut: "enter", favorites: [], autoFavorites: [], sidebarWorkingShelf: false, sidebarRecentFirst: false, hints: true },
   launchers: {},
   media: { protocol: "auto", video: "player", pageShots: true },
   commands: {},
@@ -585,6 +587,7 @@ const schema = struct({
     ),
     autoFavorites: list(struct({ provider: text, model: text })),
     sidebarWorkingShelf: bool,
+    sidebarRecentFirst: bool,
     hints: bool,
   }),
   launchers: struct({

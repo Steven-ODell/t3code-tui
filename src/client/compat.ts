@@ -1,7 +1,7 @@
 import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";
 
 /** The T3 server release t3t is built and tested against (`vendor/t3/UPSTREAM`; a test checks). */
-export const PINNED_SERVER_VERSION = "0.1.9";
+export const PINNED_SERVER_VERSION = "0.1.14";
 /**
  * Server versions t3t treats as tested (Bun.semver syntax): patch releases of the pinned minor
  * keep the wire format. A version outside it still starts, under a warning banner; only another

@@ -1,7 +1,7 @@
 // Pure presentation helpers copied from the web sidebar; keep fixture parity.
 import type { ServerProvider, ServerProviderUsageWindow } from "@t3tools/contracts";
 import { elapsedShare } from "@t3tools/shared/usageLimits";
-import { providersWithLimits } from "../ext/usage-limits";
+import { providersWithLimits } from "@t3tools/shared/usageLimits";
 
 export interface SidebarLimitWindow {
   readonly id: string;

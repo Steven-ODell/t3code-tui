@@ -1,6 +1,6 @@
 t3t · live · threads=1 · Supervised                                                                Context unknown ▾ [!]
 › opencode/flint-40b-f┌──────────────────────────────────────────────────────────────────────────┐
-↱ branch unknown · /tm│Model · Favorites first                                                   │
+↱ main · /tmp/t3t-sand│Model · Favorites first                                                   │
 ╭─● ≡ Threads─────────│Press / or type to filter all providers…                                  │─────────────────────╮
 │[h] All threads      │High where supported · Fast off · Claude/Codex full access                │                     │
 │                     │OpenCode asks · change permissions afterward with Alt+e                   │                     │
