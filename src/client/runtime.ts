@@ -210,6 +210,10 @@ export function createClient(
     Atom.keepAlive,
   );
   const providers = Atom.make<readonly ServerProvider[]>([]).pipe(Atom.keepAlive);
+  /** The server's descriptor (version and capabilities), for features older servers lack. */
+  const environment = Atom.make<import("@t3tools/contracts").ExecutionEnvironmentDescriptor | null>(
+    null,
+  ).pipe(Atom.keepAlive);
   const message = Atom.make("").pipe(Atom.keepAlive);
   const threadCount = Atom.make((get) => get(snapshot)?.threads.length ?? 0);
   const selectedThreadId = Atom.make<ThreadId | null>(null).pipe(Atom.keepAlive);
@@ -301,6 +305,7 @@ export function createClient(
   const receiveConfig = (event: ServerConfigStreamEvent) => {
     if (event.type === "snapshot") {
       registry.set(providers, event.config.providers);
+      registry.set(environment, event.config.environment ?? null);
       registry.set(modelPreferences, event.config.settings);
     }
     if (event.type === "settingsUpdated") registry.set(modelPreferences, event.payload.settings);
@@ -528,6 +533,7 @@ export function createClient(
     status,
     snapshot,
     providers,
+    environment,
     now,
     message,
     threadCount,

@@ -6,13 +6,16 @@ import { testRender } from "@opentui/react/test-utils";
 import {
   CommandId,
   OrchestrationV2ThreadShell,
+  type ExecutionEnvironmentDescriptor,
   type OrchestrationV2Command,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import { createClient, waitForLive, type Client } from "./runtime";
-import { allThreads, createThreadActions, fuzzyScore } from "./thread-actions";
+import { allThreads, createThreadActions, fuzzyScore, INDEFINITE_SNOOZE_UNTIL } from "./thread-actions";
+import { isIndefiniteSnooze } from "@t3tools/client-runtime/state/thread-settled";
+import { ThreadPalette } from "./thread-palette";
 import { platform } from "./platform";
 import { connectionConfig } from "./config";
 import { sandboxUrl, tokenPath } from "../sandbox";
@@ -376,4 +379,55 @@ test("MCP menu enables one disabled server while preserving the other thread ove
     expect(commands[0]).toMatchObject({type:"thread.tool-overrides.set",threadId:shell.id,
       toolOverrides:{mcpServers:{other:false,blender:true},skills:{demo:false}}});
   } finally { await view.dispose(); await client.dispose(); }
+});
+
+test("Snooze indefinitely stays snoozed until woken, and undo wakes it", async () => {
+  const commands: OrchestrationV2Command[] = [];
+  const client = createClient(
+    {
+      readToken: () => Effect.succeed("fake"),
+      issueToken: () => Effect.die("no"),
+      wake: () => Effect.void,
+      pause: () => Effect.never,
+      follow: () => Effect.never,
+      dispatch: (_, command) => Effect.sync(() => { commands.push(command); }),
+    },
+    false,
+  );
+  client.start();
+  await new Promise<void>((resolve) => queueMicrotask(resolve));
+  const actions = createThreadActions(client);
+  await actions.run("snooze", shell);
+  expect(commands[0]).toMatchObject({ type: "thread.snooze", snoozedUntil: INDEFINITE_SNOOZE_UNTIL });
+  expect(isIndefiniteSnooze(INDEFINITE_SNOOZE_UNTIL)).toBe(true);
+  await actions.undo();
+  expect(commands[1]).toMatchObject({ type: "thread.unsnooze", reason: "user" });
+
+  // The menu offers it only where the server says it can snooze.
+  const menu = async (threadSnooze: boolean) => {
+    client.registry.set(client.environment, {
+      capabilities: threadSnooze ? { threadSnooze } : {},
+    } as unknown as ExecutionEnvironmentDescriptor);
+    const view = await testRender(
+      <ThreadPalette
+        client={client}
+        mode="menu"
+        target={shell}
+        actions={actions}
+        close={() => {}}
+        width={100}
+        height={40}
+      />,
+      { width: 100, height: 40 },
+    );
+    await view.renderOnce();
+    const frame = view.captureCharFrame();
+    act(() => view.renderer.destroy());
+    return frame;
+  };
+  expect(await menu(false)).not.toContain("Snooze");
+  const frame = await menu(true);
+  expect(frame).toContain("Snooze indefinitely");
+  expect(frame).toContain("Unsnooze");
+  await client.dispose();
 });

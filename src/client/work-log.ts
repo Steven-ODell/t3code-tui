@@ -1,3 +1,4 @@
+import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import type { OrchestrationV2ThreadProjection, OrchestrationV2TurnItem } from "@t3tools/contracts";
 import {
@@ -338,7 +339,10 @@ export function workMessages(rows: readonly WorkRow[], expanded: ReadonlySet<str
         kind: item.type === "user_message" ? "user" : "assistant",
         timestamp: epochMs(time) ?? undefined,
         text: [
-          item.text,
+          // A reply's context chip reads as what it answers, not as a link.
+          replaceComposerContextReferences(item.text, (ref) =>
+            ref.kind === "response" ? `↪ ${ref.label}` : ref.source,
+          ),
           // Screenshots and other images, video and audio, and plain files, as web shows them.
           ...(item.attachments ?? []).map(
             (a) =>

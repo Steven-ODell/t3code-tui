@@ -57456,8 +57456,8 @@ var require_react_reconciler_production = __commonJS(function(exports, module) {
         try {
           throw Error();
         } catch (x) {
-          var match6 = x.stack.trim().match(/\n( *(at )?)/);
-          prefix = match6 && match6[1] || "";
+          var match7 = x.stack.trim().match(/\n( *(at )?)/);
+          prefix = match7 && match7[1] || "";
           suffix = -1 < x.stack.indexOf(`
     at`) ? " (<anonymous>)" : -1 < x.stack.indexOf("@") ? "@unknown:0:0" : "";
         }
@@ -57920,7 +57920,7 @@ Error generating stack: ` + x.message + `
       mightHavePendingSyncWork = didScheduleMicrotask = false;
       var syncTransitionLanes = 0;
       currentEventTransitionLane !== 0 && shouldAttemptEagerTransition() && (syncTransitionLanes = currentEventTransitionLane);
-      for (var currentTime = now(), prev = null, root = firstScheduledRoot;root !== null; ) {
+      for (var currentTime = now2(), prev = null, root = firstScheduledRoot;root !== null; ) {
         var next = root.next, nextLanes = scheduleTaskForRootDuringMicrotask(root, currentTime);
         if (nextLanes === 0)
           root.next = null, prev === null ? firstScheduledRoot = next : prev.next = next, next === null && (lastScheduledRoot = prev);
@@ -57988,7 +57988,7 @@ Error generating stack: ` + x.message + `
       if (workInProgressRootRenderLanes$jscomp$0 === 0)
         return null;
       performWorkOnRoot(root, workInProgressRootRenderLanes$jscomp$0, didTimeout);
-      scheduleTaskForRootDuringMicrotask(root, now());
+      scheduleTaskForRootDuringMicrotask(root, now2());
       return root.callbackNode != null && root.callbackNode === originalCallbackNode ? performWorkOnRootViaSchedulerTask.bind(null, root) : null;
     }
     function performSyncWorkOnRoot(root, lanes) {
@@ -60778,7 +60778,7 @@ Error generating stack: ` + x.message + `
                   }
                   current2 = current2.sibling;
                 }
-              newProps.tail !== null && now() > workInProgressRootRenderTargetTime && (workInProgress2.flags |= 128, type = true, cutOffTailIfNeeded(newProps, false), workInProgress2.lanes = 4194304);
+              newProps.tail !== null && now2() > workInProgressRootRenderTargetTime && (workInProgress2.flags |= 128, type = true, cutOffTailIfNeeded(newProps, false), workInProgress2.lanes = 4194304);
             }
           else {
             if (!type)
@@ -60786,11 +60786,11 @@ Error generating stack: ` + x.message + `
                 if (workInProgress2.flags |= 128, type = true, current2 = current2.updateQueue, workInProgress2.updateQueue = current2, scheduleRetryEffect(workInProgress2, current2), cutOffTailIfNeeded(newProps, true), newProps.tail === null && newProps.tailMode === "hidden" && !nextResource.alternate && !isHydrating)
                   return bubbleProperties(workInProgress2), null;
               } else
-                2 * now() - newProps.renderingStartTime > workInProgressRootRenderTargetTime && renderLanes2 !== 536870912 && (workInProgress2.flags |= 128, type = true, cutOffTailIfNeeded(newProps, false), workInProgress2.lanes = 4194304);
+                2 * now2() - newProps.renderingStartTime > workInProgressRootRenderTargetTime && renderLanes2 !== 536870912 && (workInProgress2.flags |= 128, type = true, cutOffTailIfNeeded(newProps, false), workInProgress2.lanes = 4194304);
             newProps.isBackwards ? (nextResource.sibling = workInProgress2.child, workInProgress2.child = nextResource) : (current2 = newProps.last, current2 !== null ? current2.sibling = nextResource : workInProgress2.child = nextResource, newProps.last = nextResource);
           }
           if (newProps.tail !== null)
-            return current2 = newProps.tail, newProps.rendering = current2, newProps.tail = current2.sibling, newProps.renderingStartTime = now(), current2.sibling = null, renderLanes2 = suspenseStackCursor.current, push2(suspenseStackCursor, type ? renderLanes2 & 1 | 2 : renderLanes2 & 1), isHydrating && pushTreeFork(workInProgress2, newProps.treeForkCount), current2;
+            return current2 = newProps.tail, newProps.rendering = current2, newProps.tail = current2.sibling, newProps.renderingStartTime = now2(), current2.sibling = null, renderLanes2 = suspenseStackCursor.current, push2(suspenseStackCursor, type ? renderLanes2 & 1 | 2 : renderLanes2 & 1), isHydrating && pushTreeFork(workInProgress2, newProps.treeForkCount), current2;
           bubbleProperties(workInProgress2);
           return null;
         case 22:
@@ -61524,7 +61524,7 @@ Error generating stack: ` + x.message + `
         case 13:
           recursivelyTraverseMutationEffects(root, finishedWork);
           commitReconciliationEffects(finishedWork);
-          finishedWork.child.flags & 8192 && finishedWork.memoizedState !== null !== (current2 !== null && current2.memoizedState !== null) && (globalMostRecentFallbackTime = now());
+          finishedWork.child.flags & 8192 && finishedWork.memoizedState !== null !== (current2 !== null && current2.memoizedState !== null) && (globalMostRecentFallbackTime = now2());
           flags & 4 && (flags = finishedWork.updateQueue, flags !== null && (finishedWork.updateQueue = null, attachSuspenseRetryListeners(finishedWork, flags)));
           break;
         case 22:
@@ -62236,7 +62236,7 @@ Error generating stack: ` + x.message + `
               default:
                 throw Error(formatProdErrorMessage(329));
             }
-            if ((lanes & 62914560) === lanes && (exitStatus = globalMostRecentFallbackTime + 300 - now(), 10 < exitStatus)) {
+            if ((lanes & 62914560) === lanes && (exitStatus = globalMostRecentFallbackTime + 300 - now2(), 10 < exitStatus)) {
               markRootSuspended(shouldTimeSlice, lanes, workInProgressDeferredLane, !workInProgressRootDidSkipSuspendedSiblings);
               if (getNextLanes(shouldTimeSlice, 0, true) !== 0)
                 break a;
@@ -62257,7 +62257,7 @@ Error generating stack: ` + x.message + `
       if (suspendedCommitReason & 8192 || (suspendedCommitReason & 16785408) === 16785408) {
         suspendedCommitReason = startSuspendingCommit();
         accumulateSuspenseyCommitOnFiber(finishedWork, lanes, suspendedCommitReason);
-        var timeoutOffset = (lanes & 62914560) === lanes ? globalMostRecentFallbackTime - now() : (lanes & 4194048) === lanes ? globalMostRecentTransitionTime - now() : 0;
+        var timeoutOffset = (lanes & 62914560) === lanes ? globalMostRecentFallbackTime - now2() : (lanes & 4194048) === lanes ? globalMostRecentTransitionTime - now2() : 0;
         timeoutOffset = waitForCommitToBeReady(suspendedCommitReason, timeoutOffset);
         if (timeoutOffset !== null) {
           pendingEffectsLanes = lanes;
@@ -62442,7 +62442,7 @@ Error generating stack: ` + x.message + `
       var prevExecutionContext = executionContext;
       executionContext |= 2;
       var prevDispatcher = pushDispatcher(), prevAsyncDispatcher = pushAsyncDispatcher();
-      workInProgressRoot !== root || workInProgressRootRenderLanes !== lanes ? (workInProgressTransitions = null, workInProgressRootRenderTargetTime = now() + 500, prepareFreshStack(root, lanes)) : workInProgressRootIsPrerendering = checkIfRootIsPrerendering(root, lanes);
+      workInProgressRoot !== root || workInProgressRootRenderLanes !== lanes ? (workInProgressTransitions = null, workInProgressRootRenderTargetTime = now2() + 500, prepareFreshStack(root, lanes)) : workInProgressRootIsPrerendering = checkIfRootIsPrerendering(root, lanes);
       a:
         do
           try {
@@ -62843,7 +62843,7 @@ Error generating stack: ` + x.message + `
       pingCache !== null && pingCache.delete(wakeable);
       root.pingedLanes |= root.suspendedLanes & pingedLanes;
       root.warmLanes &= ~pingedLanes;
-      workInProgressRoot === root && (workInProgressRootRenderLanes & pingedLanes) === pingedLanes && (workInProgressRootExitStatus === 4 || workInProgressRootExitStatus === 3 && (workInProgressRootRenderLanes & 62914560) === workInProgressRootRenderLanes && 300 > now() - globalMostRecentFallbackTime ? (executionContext & 2) === 0 && prepareFreshStack(root, 0) : workInProgressRootPingedLanes |= pingedLanes, workInProgressSuspendedRetryLanes === workInProgressRootRenderLanes && (workInProgressSuspendedRetryLanes = 0));
+      workInProgressRoot === root && (workInProgressRootRenderLanes & pingedLanes) === pingedLanes && (workInProgressRootExitStatus === 4 || workInProgressRootExitStatus === 3 && (workInProgressRootRenderLanes & 62914560) === workInProgressRootRenderLanes && 300 > now2() - globalMostRecentFallbackTime ? (executionContext & 2) === 0 && prepareFreshStack(root, 0) : workInProgressRootPingedLanes |= pingedLanes, workInProgressSuspendedRetryLanes === workInProgressRootRenderLanes && (workInProgressSuspendedRetryLanes = 0));
       ensureRootIsScheduled(root);
     }
     function retryTimedOutBoundary(boundaryFiber, retryLane) {
@@ -63143,7 +63143,7 @@ Error generating stack: ` + x.message + `
     $$$config.diffHydratedPropsForDevWarnings;
     $$$config.diffHydratedTextForDevWarnings;
     $$$config.describeHydratableInstanceForDevWarnings;
-    var { validateHydratableInstance, validateHydratableTextInstance, supportsResources, isHostHoistableType, getHoistableRoot, getResource, acquireResource, releaseResource, hydrateHoistable, mountHoistable, unmountHoistable, createHoistableInstance, prepareToCommitHoistables, mayResourceSuspendCommit, preloadResource, suspendResource, supportsSingletons, resolveSingletonInstance, acquireSingletonInstance, releaseSingletonInstance, isHostSingletonType, isSingletonScope } = $$$config, valueStack = [], index$jscomp$0 = -1, emptyContextObject = {}, clz32 = Math.clz32 ? Math.clz32 : clz32Fallback, log$1 = Math.log, LN2 = Math.LN2, nextTransitionUpdateLane = 256, nextTransitionDeferredLane = 262144, nextRetryLane = 4194304, scheduleCallback$3 = Scheduler2.unstable_scheduleCallback, cancelCallback$1 = Scheduler2.unstable_cancelCallback, shouldYield = Scheduler2.unstable_shouldYield, requestPaint = Scheduler2.unstable_requestPaint, now = Scheduler2.unstable_now, ImmediatePriority = Scheduler2.unstable_ImmediatePriority, UserBlockingPriority = Scheduler2.unstable_UserBlockingPriority, NormalPriority$1 = Scheduler2.unstable_NormalPriority, IdlePriority = Scheduler2.unstable_IdlePriority, log2 = Scheduler2.log, unstable_setDisableYieldValue2 = Scheduler2.unstable_setDisableYieldValue, rendererID = null, injectedHook = null, objectIs = typeof Object.is === "function" ? Object.is : is, reportGlobalError2 = typeof reportError === "function" ? reportError : function(error) {
+    var { validateHydratableInstance, validateHydratableTextInstance, supportsResources, isHostHoistableType, getHoistableRoot, getResource, acquireResource, releaseResource, hydrateHoistable, mountHoistable, unmountHoistable, createHoistableInstance, prepareToCommitHoistables, mayResourceSuspendCommit, preloadResource, suspendResource, supportsSingletons, resolveSingletonInstance, acquireSingletonInstance, releaseSingletonInstance, isHostSingletonType, isSingletonScope } = $$$config, valueStack = [], index$jscomp$0 = -1, emptyContextObject = {}, clz32 = Math.clz32 ? Math.clz32 : clz32Fallback, log$1 = Math.log, LN2 = Math.LN2, nextTransitionUpdateLane = 256, nextTransitionDeferredLane = 262144, nextRetryLane = 4194304, scheduleCallback$3 = Scheduler2.unstable_scheduleCallback, cancelCallback$1 = Scheduler2.unstable_cancelCallback, shouldYield = Scheduler2.unstable_shouldYield, requestPaint = Scheduler2.unstable_requestPaint, now2 = Scheduler2.unstable_now, ImmediatePriority = Scheduler2.unstable_ImmediatePriority, UserBlockingPriority = Scheduler2.unstable_UserBlockingPriority, NormalPriority$1 = Scheduler2.unstable_NormalPriority, IdlePriority = Scheduler2.unstable_IdlePriority, log2 = Scheduler2.log, unstable_setDisableYieldValue2 = Scheduler2.unstable_setDisableYieldValue, rendererID = null, injectedHook = null, objectIs = typeof Object.is === "function" ? Object.is : is, reportGlobalError2 = typeof reportError === "function" ? reportError : function(error) {
       if (typeof window === "object" && typeof window.ErrorEvent === "function") {
         var event = new window.ErrorEvent("error", {
           bubbles: true,
@@ -63180,7 +63180,7 @@ Error generating stack: ` + x.message + `
       _threadCount: 0
     }, firstScheduledRoot = null, lastScheduledRoot = null, didScheduleMicrotask = false, mightHavePendingSyncWork = false, isFlushingWork = false, currentEventTransitionLane = 0, currentEntangledListeners = null, currentEntangledPendingCount = 0, currentEntangledLane = 0, currentEntangledActionThenable = null, prevOnStartTransitionFinish = ReactSharedInternals2.S;
     ReactSharedInternals2.S = function(transition, returnValue) {
-      globalMostRecentTransitionTime = now();
+      globalMostRecentTransitionTime = now2();
       typeof returnValue === "object" && returnValue !== null && typeof returnValue.then === "function" && entangleAsyncAction(transition, returnValue);
       prevOnStartTransitionFinish !== null && prevOnStartTransitionFinish(transition, returnValue);
     };
@@ -63525,7 +63525,7 @@ Error generating stack: ` + x.message + `
                 lanes &= ~lane;
               }
               ensureRootIsScheduled(fiber2);
-              (executionContext & 6) === 0 && (workInProgressRootRenderTargetTime = now() + 500, flushSyncWorkAcrossRoots_impl(0, false));
+              (executionContext & 6) === 0 && (workInProgressRootRenderTargetTime = now2() + 500, flushSyncWorkAcrossRoots_impl(0, false));
             }
           }
           break;
@@ -63602,7 +63602,7 @@ Error generating stack: ` + x.message + `
       try {
         return setCurrentUpdatePriority(2), ReactSharedInternals2.T = null, fn3(a, b, c2, d);
       } finally {
-        setCurrentUpdatePriority(previousPriority), ReactSharedInternals2.T = prevTransition, executionContext === 0 && (workInProgressRootRenderTargetTime = now() + 500);
+        setCurrentUpdatePriority(previousPriority), ReactSharedInternals2.T = prevTransition, executionContext === 0 && (workInProgressRootRenderTargetTime = now2() + 500);
       }
     };
     exports2.findAllNodes = findAllNodes;
@@ -64611,8 +64611,8 @@ var require_backend = __commonJS(function(exports, module) {
               "=": "=0",
               ":": "=2"
             };
-            return "$" + key.replace(/[=:]/g, function(match6) {
-              return escaperLookup[match6];
+            return "$" + key.replace(/[=:]/g, function(match7) {
+              return escaperLookup[match7];
             });
           }
           var userProvidedKeyEscapeRegex2 = /\/+/g;
@@ -65088,11 +65088,11 @@ var require_backend = __commonJS(function(exports, module) {
 `);
                 var result3 = [];
                 for (var i = 2, len = lines.length;i < len; i += 2) {
-                  var match6 = lineRE.exec(lines[i]);
-                  if (match6) {
+                  var match7 = lineRE.exec(lines[i]);
+                  if (match7) {
                     result3.push(new StackFrame({
-                      fileName: match6[2],
-                      lineNumber: match6[1],
+                      fileName: match7[2],
+                      lineNumber: match7[1],
                       source: lines[i]
                     }));
                   }
@@ -65105,12 +65105,12 @@ var require_backend = __commonJS(function(exports, module) {
 `);
                 var result3 = [];
                 for (var i = 0, len = lines.length;i < len; i += 2) {
-                  var match6 = lineRE.exec(lines[i]);
-                  if (match6) {
+                  var match7 = lineRE.exec(lines[i]);
+                  if (match7) {
                     result3.push(new StackFrame({
-                      functionName: match6[3] || undefined,
-                      fileName: match6[2],
-                      lineNumber: match6[1],
+                      functionName: match7[3] || undefined,
+                      fileName: match7[2],
+                      lineNumber: match7[1],
                       source: lines[i]
                     }));
                   }
@@ -65218,7 +65218,7 @@ var require_backend = __commonJS(function(exports, module) {
                 options = {};
               if (options.max && (typeof options.max !== "number" || options.max < 0))
                 throw new TypeError("max must be a non-negative number");
-              var max3 = this[MAX] = options.max || Infinity;
+              var max4 = this[MAX] = options.max || Infinity;
               var lc = options.length || naiveLength;
               this[LENGTH_CALCULATOR] = typeof lc !== "function" ? naiveLength : lc;
               this[ALLOW_STALE] = options.stale || false;
@@ -65361,7 +65361,7 @@ var require_backend = __commonJS(function(exports, module) {
                 maxAge = maxAge || this[MAX_AGE];
                 if (maxAge && typeof maxAge !== "number")
                   throw new TypeError("maxAge must be a number");
-                var now = maxAge ? Date.now() : 0;
+                var now2 = maxAge ? Date.now() : 0;
                 var len = this[LENGTH_CALCULATOR](value, key);
                 if (this[CACHE].has(key)) {
                   if (len > this[MAX]) {
@@ -65374,7 +65374,7 @@ var require_backend = __commonJS(function(exports, module) {
                     if (!this[NO_DISPOSE_ON_SET])
                       this[DISPOSE](key, item.value);
                   }
-                  item.now = now;
+                  item.now = now2;
                   item.maxAge = maxAge;
                   item.value = value;
                   this[LENGTH] += len - item.length;
@@ -65383,7 +65383,7 @@ var require_backend = __commonJS(function(exports, module) {
                   trim2(this);
                   return true;
                 }
-                var hit = new Entry(key, value, len, now, maxAge);
+                var hit = new Entry(key, value, len, now2, maxAge);
                 if (hit.length > this[MAX]) {
                   if (this[DISPOSE])
                     this[DISPOSE](key, value);
@@ -65431,14 +65431,14 @@ var require_backend = __commonJS(function(exports, module) {
               key: "load",
               value: function load(arr) {
                 this.reset();
-                var now = Date.now();
+                var now2 = Date.now();
                 for (var l = arr.length - 1;l >= 0; l--) {
                   var hit = arr[l];
                   var expiresAt = hit.e || 0;
                   if (expiresAt === 0)
                     this.set(hit.k, hit.v);
                   else {
-                    var maxAge = expiresAt - now;
+                    var maxAge = expiresAt - now2;
                     if (maxAge > 0) {
                       this.set(hit.k, hit.v, maxAge);
                     }
@@ -65498,12 +65498,12 @@ var require_backend = __commonJS(function(exports, module) {
               self2[LRU_LIST].removeNode(node);
             }
           };
-          var Entry = /* @__PURE__ */ _createClass(function Entry2(key, value, length, now, maxAge) {
+          var Entry = /* @__PURE__ */ _createClass(function Entry2(key, value, length, now2, maxAge) {
             _classCallCheck(this, Entry2);
             this.key = key;
             this.value = value;
             this.length = length;
-            this.now = now;
+            this.now = now2;
             this.maxAge = maxAge || 0;
           });
           var forEachStep = function forEachStep2(self2, fn3, node, thisp) {
@@ -66798,12 +66798,12 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           if (typeof version !== "string") {
             throw new TypeError("Invalid argument expected string");
           }
-          var match6 = version.match(semver);
-          if (!match6) {
+          var match7 = version.match(semver);
+          if (!match7) {
             throw new Error("Invalid argument not valid semver ('".concat(version, "' received)"));
           }
-          match6.shift();
-          return match6;
+          match7.shift();
+          return match7;
         };
         var isWildcard = function isWildcard2(s) {
           return s === "*" || s === "x" || s === "X";
@@ -68636,7 +68636,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           if (typeof maybeMessage === "string") {
             if (args2.length) {
               var REGEXP = /(%?)(%([jds]))/g;
-              formatted = formatted.replace(REGEXP, function(match6, escaped, ptn, flag) {
+              formatted = formatted.replace(REGEXP, function(match7, escaped, ptn, flag) {
                 var arg = args2.shift();
                 switch (flag) {
                   case "s":
@@ -68654,7 +68654,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                   return arg;
                 }
                 args2.unshift(arg);
-                return match6;
+                return match7;
               });
             }
           }
@@ -68829,10 +68829,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           var hocRegex = /([A-Z][a-zA-Z0-9]*?)\((.*)\)/g;
           var hocNames = [];
           var baseComponentName = displayName;
-          var match6;
-          while ((match6 = hocRegex.exec(baseComponentName)) != null) {
-            if (Array.isArray(match6)) {
-              var _match = match6, _match2 = utils_slicedToArray(_match, 3), hocName = _match2[1], inner = _match2[2];
+          var match7;
+          while ((match7 = hocRegex.exec(baseComponentName)) != null) {
+            if (Array.isArray(match7)) {
+              var _match = match7, _match2 = utils_slicedToArray(_match, 3), hocName = _match2[1], inner = _match2[2];
               hocNames.push(hocName);
               baseComponentName = inner;
             }
@@ -69395,19 +69395,19 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               } catch (error) {}
             }
             if (inspectOnlySuspenseNodes) {
-              var match6 = agent2.getIDForHostInstance(target2, inspectOnlySuspenseNodes);
-              if (match6 !== null) {
-                var renderer = agent2.rendererInterfaces[match6.rendererID];
+              var match7 = agent2.getIDForHostInstance(target2, inspectOnlySuspenseNodes);
+              if (match7 !== null) {
+                var renderer = agent2.rendererInterfaces[match7.rendererID];
                 if (renderer == null) {
-                  console.warn('Invalid renderer id "'.concat(match6.rendererID, '" for element "').concat(match6.id, '"'));
+                  console.warn('Invalid renderer id "'.concat(match7.rendererID, '" for element "').concat(match7.id, '"'));
                   return;
                 }
                 highlightHostInstance({
-                  displayName: renderer.getDisplayNameForElementID(match6.id),
+                  displayName: renderer.getDisplayNameForElementID(match7.id),
                   hideAfterTimeout: false,
-                  id: match6.id,
+                  id: match7.id,
                   openBuiltinElementsPanel: false,
-                  rendererID: match6.rendererID,
+                  rendererID: match7.rendererID,
                   scrollIntoView: false
                 });
               }
@@ -69420,9 +69420,9 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             event.stopPropagation();
           }
           var selectElementForNode = function selectElementForNode2(node) {
-            var match6 = agent2.getIDForHostInstance(node, inspectOnlySuspenseNodes);
-            if (match6 !== null) {
-              bridge.send("selectElement", match6.id);
+            var match7 = agent2.getIDForHostInstance(node, inspectOnlySuspenseNodes);
+            if (match7 !== null) {
+              bridge.send("selectElement", match7.id);
             }
           };
           function getEventTarget(event) {
@@ -69674,11 +69674,11 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             return;
           nodes.forEach(function(node) {
             var data = nodeToData.get(node);
-            var now = getCurrentTime();
+            var now2 = getCurrentTime();
             var lastMeasuredAt = data != null ? data.lastMeasuredAt : 0;
             var rect = data != null ? data.rect : null;
-            if (rect === null || lastMeasuredAt + REMEASUREMENT_AFTER_DURATION < now) {
-              lastMeasuredAt = now;
+            if (rect === null || lastMeasuredAt + REMEASUREMENT_AFTER_DURATION < now2) {
+              lastMeasuredAt = now2;
               rect = measureNode(node);
             }
             var displayName = agent.getComponentNameForHostInstance(node);
@@ -69692,7 +69692,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             }
             nodeToData.set(node, {
               count: data != null ? data.count + 1 : 1,
-              expirationTime: data != null ? Math.min(now + MAX_DISPLAY_DURATION, data.expirationTime + DISPLAY_DURATION) : now + DISPLAY_DURATION,
+              expirationTime: data != null ? Math.min(now2 + MAX_DISPLAY_DURATION, data.expirationTime + DISPLAY_DURATION) : now2 + DISPLAY_DURATION,
               lastMeasuredAt,
               rect,
               displayName
@@ -69709,10 +69709,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         function prepareToDraw() {
           drawAnimationFrameID = null;
           redrawTimeoutID = null;
-          var now = getCurrentTime();
+          var now2 = getCurrentTime();
           var earliestExpiration = Number.MAX_VALUE;
           nodeToData.forEach(function(data, node) {
-            if (data.expirationTime < now) {
+            if (data.expirationTime < now2) {
               nodeToData.delete(node);
             } else {
               earliestExpiration = Math.min(earliestExpiration, data.expirationTime);
@@ -69720,7 +69720,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           });
           draw(nodeToData, agent);
           if (earliestExpiration !== Number.MAX_VALUE) {
-            redrawTimeoutID = setTimeout(prepareToDraw, earliestExpiration - now);
+            redrawTimeoutID = setTimeout(prepareToDraw, earliestExpiration - now2);
           }
         }
         function measureNode(node) {
@@ -70817,19 +70817,19 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           }, {
             key: "getComponentNameForHostInstance",
             value: function getComponentNameForHostInstance(target2) {
-              var match6 = this.getIDForHostInstance(target2);
-              if (match6 !== null) {
-                var renderer = this._rendererInterfaces[match6.rendererID];
-                return renderer.getDisplayNameForElementID(match6.id);
+              var match7 = this.getIDForHostInstance(target2);
+              if (match7 !== null) {
+                var renderer = this._rendererInterfaces[match7.rendererID];
+                return renderer.getDisplayNameForElementID(match7.id);
               }
               return null;
             }
           }, {
             key: "selectNode",
             value: function selectNode(target2) {
-              var match6 = this.getIDForHostInstance(target2);
-              if (match6 !== null) {
-                this._bridge.send("selectElement", match6.id);
+              var match7 = this.getIDForHostInstance(target2);
+              if (match7 !== null) {
+                this._bridge.send("selectElement", match7.id);
               }
             }
           }, {
@@ -71055,8 +71055,8 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             try {
               throw Error();
             } catch (x) {
-              var match6 = x.stack.trim().match(/\n( *(at )?)/);
-              prefix = match6 && match6[1] || "";
+              var match7 = x.stack.trim().match(/\n( *(at )?)/);
+              prefix = match7 && match7[1] || "";
             }
           }
           var suffix = "";
@@ -71332,13 +71332,13 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               return;
             }
             if (args2.length > 3 && typeof args2[0] === "string" && args2[0].startsWith("%c%s%c ") && typeof args2[1] === "string" && typeof args2[2] === "string" && typeof args2[3] === "string") {
-              var format3 = args2[0].slice(7);
+              var format4 = args2[0].slice(7);
               var env = args2[2].trim();
               args2 = args2.slice(4);
               if (env !== componentInfo.env) {
-                args2.unshift("[" + env + "] " + format3);
+                args2.unshift("[" + env + "] " + format4);
               } else {
-                args2.unshift(format3);
+                args2.unshift(format4);
               }
             }
             var message = formatConsoleArgumentsToSingleString.apply(undefined, renderer_toConsumableArray(args2));
@@ -72010,9 +72010,9 @@ Error generating stack: ` + x.message + `
               var { cssText, selectorText, style } = rule;
               if (selectorText != null) {
                 if (selectorText.startsWith(".".concat(styleName))) {
-                  var match6 = cssText.match(/{ *([a-z\-]+):/);
-                  if (match6 !== null) {
-                    var property = match6[1];
+                  var match7 = cssText.match(/{ *([a-z\-]+):/);
+                  if (match7 !== null) {
+                    var property = match7[1];
                     var value = style.getPropertyValue(property);
                     cachedStyleNameToValueMap.set(styleName, value);
                     return value;
@@ -76967,14 +76967,14 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           }
           var FALLBACK_THROTTLE_MS = 300;
           function getSuspendedByRange(suspenseNode) {
-            var min4 = Infinity;
-            var max3 = -Infinity;
+            var min5 = Infinity;
+            var max4 = -Infinity;
             suspenseNode.suspendedBy.forEach(function(_, ioInfo) {
-              if (ioInfo.end > max3) {
-                max3 = ioInfo.end;
+              if (ioInfo.end > max4) {
+                max4 = ioInfo.end;
               }
-              if (ioInfo.start < min4) {
-                min4 = ioInfo.start;
+              if (ioInfo.start < min5) {
+                min5 = ioInfo.start;
               }
             });
             var parentSuspenseNode = suspenseNode.parent;
@@ -76986,19 +76986,19 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 }
               });
               var throttleTime = parentMax + FALLBACK_THROTTLE_MS;
-              if (throttleTime > max3) {
-                max3 = throttleTime;
+              if (throttleTime > max4) {
+                max4 = throttleTime;
               }
-              var startTime2 = max3 - FALLBACK_THROTTLE_MS;
+              var startTime2 = max4 - FALLBACK_THROTTLE_MS;
               if (parentMax > startTime2) {
                 startTime2 = parentMax;
               }
-              if (startTime2 < min4) {
-                min4 = startTime2;
+              if (startTime2 < min5) {
+                min5 = startTime2;
               }
             }
-            if (min4 < Infinity && max3 > -Infinity) {
-              return [min4, max3];
+            if (min5 < Infinity && max4 > -Infinity) {
+              return [min5, max4];
             }
             return null;
           }
@@ -79903,9 +79903,9 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                     try {
                       if (settings.appendComponentStack && getComponentStack != null) {
                         var topFrame = Error("react-stack-top-frame");
-                        var match6 = getComponentStack(topFrame);
-                        if (match6 !== null) {
-                          var { enableOwnerStacks, componentStack } = match6;
+                        var match7 = getComponentStack(topFrame);
+                        if (match7 !== null) {
+                          var { enableOwnerStacks, componentStack } = match7;
                           if (componentStack !== "") {
                             var fakeError = new Error("");
                             if (false) {} else {
@@ -82016,9 +82016,9 @@ function aexists2(instance, checkFinished = true) {
 }
 function aoutput2(out, instance) {
   abytes2(out, undefined, "output");
-  const min6 = instance.outputLen;
-  if (!(out.length >= min6)) {
-    throw new RangeError('"output" expected length >= ' + min6);
+  const min7 = instance.outputLen;
+  if (!(out.length >= min7)) {
+    throw new RangeError('"output" expected length >= ' + min7);
   }
 }
 function clean2(...arrays) {
@@ -88860,6 +88860,8 @@ var isLessThanOrEqualTo = (O) => dual(2, (self2, that) => O(self2, that) !== 1);
 var isGreaterThanOrEqualTo = (O) => dual(2, (self2, that) => O(self2, that) !== -1);
 var min = (O) => dual(2, (self2, that) => self2 === that || O(self2, that) < 1 ? self2 : that);
 var max = (O) => dual(2, (self2, that) => self2 === that || O(self2, that) > -1 ? self2 : that);
+var clamp = (O) => dual(2, (self2, options) => min(O)(max(O)(self2, options.minimum), options.maximum));
+var isBetween = (O) => dual(2, (self2, options) => !isLessThan(O)(self2, options.minimum) && !isGreaterThan(O)(self2, options.maximum));
 
 // node_modules/effect/dist/Option.js
 var none2 = () => none;
@@ -93120,6 +93122,13 @@ var succeed6 = function() {
 };
 var succeedContext = (context2) => fromBuildUnsafe(constant(succeed3(context2)));
 var empty4 = /* @__PURE__ */ succeedContext(/* @__PURE__ */ empty());
+var sync2 = function() {
+  if (arguments.length === 1) {
+    return (evaluate2) => syncContext(() => make3(arguments[0], evaluate2()));
+  }
+  return syncContext(() => make3(arguments[0], arguments[1]()));
+};
+var syncContext = (evaluate2) => fromBuildMemo(constant(sync(evaluate2)));
 var effect = function() {
   if (arguments.length === 1) {
     return (effect2) => effectImpl(arguments[0], effect2);
@@ -93307,6 +93316,7 @@ var makeZonedProto = (epochMillis, zone, partsUtc) => {
   return self2;
 };
 var isDateTime = (u) => hasProperty2(u, TypeId7);
+var isDateTimeArgs = (args2) => isDateTime(args2[0]);
 var isTimeZone = (u) => hasProperty2(u, TimeZoneTypeId);
 var isTimeZoneOffset = (u) => isTimeZone(u) && u._tag === "Offset";
 var isTimeZoneNamed = (u) => isTimeZone(u) && u._tag === "Named";
@@ -93314,6 +93324,7 @@ var isUtc = (self2) => self2._tag === "Utc";
 var isZoned = (self2) => self2._tag === "Zoned";
 var Equivalence2 = /* @__PURE__ */ make((a, b) => a.epochMilliseconds === b.epochMilliseconds);
 var Order2 = /* @__PURE__ */ make2((self2, that) => self2.epochMilliseconds < that.epochMilliseconds ? -1 : self2.epochMilliseconds > that.epochMilliseconds ? 1 : 0);
+var clamp2 = /* @__PURE__ */ clamp(Order2);
 var makeUtc = (epochMillis) => {
   const self2 = Object.create(ProtoUtc);
   self2.epochMilliseconds = epochMillis;
@@ -93429,7 +93440,12 @@ var makeZonedFromString = (input) => {
     timeZone
   });
 };
+var now = /* @__PURE__ */ map5(currentTimeMillis2, makeUtc);
+var nowAsDate = /* @__PURE__ */ map5(currentTimeMillis2, (millis2) => new Date(millis2));
+var nowUnsafe = () => makeUtc(Date.now());
 var toUtc = (self2) => makeUtc(self2.epochMilliseconds);
+var setZone = /* @__PURE__ */ dual(isDateTimeArgs, (self2, zone, options) => options?.adjustForTimeZone === true ? makeZonedFromAdjusted(self2.epochMilliseconds, zone, options?.disambiguation ?? "compatible") : makeZonedProto(self2.epochMilliseconds, zone, self2.partsUtc));
+var setZoneOffset = /* @__PURE__ */ dual(isDateTimeArgs, (self2, offset, options) => setZone(self2, zoneMakeOffset(offset), options));
 var validZoneCache = /* @__PURE__ */ new Map;
 var formatOptions = {
   day: "numeric",
@@ -93485,6 +93501,14 @@ var zoneMakeNamed = (zoneId) => {
     return none2();
   }
 };
+var zoneMakeNamedEffect = (zoneId) => try_2({
+  try: () => zoneMakeNamedUnsafe(zoneId),
+  catch: (e) => e
+});
+var zoneMakeLocal = () => {
+  const format3 = new Intl.DateTimeFormat("en-US", formatOptions);
+  return zoneMakeIntl(format3, format3.resolvedOptions().timeZone);
+};
 var offsetZoneRegExp = /^(?:GMT)?[+-]/;
 var zoneFromString = (zone) => {
   if (offsetZoneRegExp.test(zone)) {
@@ -93499,7 +93523,20 @@ var zoneToString = (self2) => {
   }
   return self2.id;
 };
+var setZoneNamed = /* @__PURE__ */ dual(isDateTimeArgs, (self2, zoneId, options) => map(zoneMakeNamed(zoneId), (zone) => setZone(self2, zone, options)));
+var setZoneNamedUnsafe = /* @__PURE__ */ dual(isDateTimeArgs, (self2, zoneId, options) => setZone(self2, zoneMakeNamedUnsafe(zoneId), options));
+var distance = /* @__PURE__ */ dual(2, (self2, other) => millis(toEpochMillis(other) - toEpochMillis(self2)));
+var min3 = /* @__PURE__ */ min(Order2);
+var max3 = /* @__PURE__ */ max(Order2);
+var isGreaterThan2 = /* @__PURE__ */ isGreaterThan(Order2);
+var isGreaterThanOrEqualTo2 = /* @__PURE__ */ isGreaterThanOrEqualTo(Order2);
 var isLessThan2 = /* @__PURE__ */ isLessThan(Order2);
+var isLessThanOrEqualTo3 = /* @__PURE__ */ isLessThanOrEqualTo(Order2);
+var between = /* @__PURE__ */ isBetween(Order2);
+var isFuture = (self2) => map5(now, isLessThan2(self2));
+var isFutureUnsafe = (self2) => isLessThan2(nowUnsafe(), self2);
+var isPast = (self2) => map5(now, isGreaterThan2(self2));
+var isPastUnsafe = (self2) => isGreaterThan2(nowUnsafe(), self2);
 var toDateUtc = (self2) => new Date(self2.epochMilliseconds);
 var toDate = (self2) => {
   if (self2._tag === "Utc") {
@@ -93540,6 +93577,42 @@ var offsetToString = (offset) => {
 };
 var zonedOffsetIso = (self2) => offsetToString(zonedOffset(self2));
 var toEpochMillis = (self2) => self2.epochMilliseconds;
+var toEpochSeconds = (self2) => Math.floor(self2.epochMilliseconds / 1000);
+var fromEpochSeconds = (seconds2) => makeUtc(seconds2 * 1000);
+var removeTime = (self2) => withDate(self2, (date) => {
+  date.setUTCHours(0, 0, 0, 0);
+  return makeUtc(date.getTime());
+});
+var dateToParts = (date) => ({
+  millisecond: date.getUTCMilliseconds(),
+  second: date.getUTCSeconds(),
+  minute: date.getUTCMinutes(),
+  hour: date.getUTCHours(),
+  day: date.getUTCDate(),
+  weekDay: date.getUTCDay(),
+  month: date.getUTCMonth() + 1,
+  year: date.getUTCFullYear()
+});
+var toParts = (self2) => {
+  if (self2._tag === "Utc") {
+    return toPartsUtc(self2);
+  } else if (self2.partsAdjusted !== undefined) {
+    return self2.partsAdjusted;
+  }
+  const parts2 = withDate(self2, dateToParts);
+  self2.partsAdjusted = parts2;
+  return parts2;
+};
+var toPartsUtc = (self2) => {
+  if (self2.partsUtc !== undefined) {
+    return self2.partsUtc;
+  }
+  const parts2 = withDateUtc(self2, dateToParts);
+  self2.partsUtc = parts2;
+  return parts2;
+};
+var getPartUtc = /* @__PURE__ */ dual(2, (self2, part) => toPartsUtc(self2)[part]);
+var getPart = /* @__PURE__ */ dual(2, (self2, part) => toParts(self2)[part]);
 var setPartsDate = (date, parts2) => {
   if (parts2.year !== undefined || parts2.month !== undefined || parts2.day !== undefined) {
     date.setUTCFullYear(parts2.year ?? date.getUTCFullYear(), parts2.month !== undefined ? parts2.month - 1 : date.getUTCMonth(), parts2.day ?? date.getUTCDate());
@@ -93561,6 +93634,8 @@ var setPartsDate = (date, parts2) => {
     date.setUTCMilliseconds(parts2.millisecond);
   }
 };
+var setParts = /* @__PURE__ */ dual(2, (self2, parts2) => mutateWithOffset(self2, (date) => setPartsDate(date, parts2)));
+var setPartsUtc = /* @__PURE__ */ dual(2, (self2, parts2) => mutateUtc(self2, (date) => setPartsDate(date, parts2)));
 var constDayMillis = 24 * 60 * 60 * 1000;
 var makeZonedFromAdjusted = (adjustedMillis, zone, disambiguation) => {
   if (zone._tag === "Offset") {
@@ -93631,7 +93706,220 @@ var calculateNamedOffset = (utcMillis, adjustedMillis, zone) => {
   }
   return result2;
 };
+var mutate = /* @__PURE__ */ dual(isDateTimeArgs, (self2, f, options) => {
+  if (self2._tag === "Utc") {
+    const date = toDateUtc(self2);
+    f(date);
+    return makeUtc(date.getTime());
+  }
+  const adjustedDate = toDate(self2);
+  const newAdjustedDate = new Date(adjustedDate.getTime());
+  f(newAdjustedDate);
+  return makeZonedFromAdjusted(newAdjustedDate.getTime(), self2.zone, options?.disambiguation ?? "compatible");
+});
+var mutateWithOffset = (self2, f, disambiguation = "compatible") => {
+  if (self2._tag === "Utc" || self2.zone._tag === "Offset") {
+    return mutate(self2, f, {
+      disambiguation
+    });
+  }
+  const date = toDate(self2);
+  const offset = date.getTime() - Math.trunc(self2.epochMilliseconds);
+  f(date);
+  const adjustedMillis = date.getTime();
+  const result2 = makeZonedProto(adjustedMillis - offset, self2.zone);
+  return zonedOffset(result2) === offset ? result2 : makeZonedFromAdjusted(adjustedMillis, self2.zone, disambiguation);
+};
+var mutateUtc = /* @__PURE__ */ dual(2, (self2, f) => mapEpochMillis(self2, (millis2) => {
+  const date = new Date(millis2);
+  f(date);
+  return date.getTime();
+}));
+var mapEpochMillis = /* @__PURE__ */ dual(2, (self2, f) => {
+  const millis2 = f(toEpochMillis(self2));
+  return self2._tag === "Utc" ? makeUtc(millis2) : makeZonedProto(millis2, self2.zone);
+});
+var withDate = /* @__PURE__ */ dual(2, (self2, f) => f(toDate(self2)));
+var withDateUtc = /* @__PURE__ */ dual(2, (self2, f) => f(toDateUtc(self2)));
+var match5 = /* @__PURE__ */ dual(2, (self2, options) => self2._tag === "Utc" ? options.onUtc(self2) : options.onZoned(self2));
+var addDuration = /* @__PURE__ */ dual(2, (self2, duration) => mapEpochMillis(self2, (millis2) => millis2 + toMillis(fromInputUnsafe(duration))));
+var subtractDuration = /* @__PURE__ */ dual(2, (self2, duration) => mapEpochMillis(self2, (millis2) => millis2 - toMillis(fromInputUnsafe(duration))));
+var add2 = /* @__PURE__ */ dual(2, (self2, parts2) => {
+  const shifted = mutateUtc(self2, (date) => {
+    if (parts2.milliseconds) {
+      date.setTime(date.getTime() + parts2.milliseconds);
+    }
+    if (parts2.seconds) {
+      date.setTime(date.getTime() + parts2.seconds * 1000);
+    }
+    if (parts2.minutes) {
+      date.setTime(date.getTime() + parts2.minutes * 60 * 1000);
+    }
+    if (parts2.hours) {
+      date.setTime(date.getTime() + parts2.hours * 60 * 60 * 1000);
+    }
+  });
+  if (!parts2.days && !parts2.weeks && !parts2.months && !parts2.years) {
+    return shifted;
+  }
+  return mutate(shifted, (date) => {
+    if (parts2.days) {
+      date.setUTCDate(date.getUTCDate() + parts2.days);
+    }
+    if (parts2.weeks) {
+      date.setUTCDate(date.getUTCDate() + parts2.weeks * 7);
+    }
+    if (parts2.months) {
+      const day = date.getUTCDate();
+      date.setUTCMonth(date.getUTCMonth() + parts2.months + 1, 0);
+      if (day < date.getUTCDate()) {
+        date.setUTCDate(day);
+      }
+    }
+    if (parts2.years) {
+      const day = date.getUTCDate();
+      const month = date.getUTCMonth();
+      date.setUTCFullYear(date.getUTCFullYear() + parts2.years, month + 1, 0);
+      if (day < date.getUTCDate()) {
+        date.setUTCDate(day);
+      }
+    }
+  });
+});
+var subtract = /* @__PURE__ */ dual(2, (self2, parts2) => {
+  const newParts = {};
+  for (const key in parts2) {
+    newParts[key] = -1 * parts2[key];
+  }
+  return add2(self2, newParts);
+});
+var mutateRounding = (self2, part, f, disambiguation) => part === "day" || part === "week" || part === "month" || part === "year" ? mutate(self2, f, {
+  disambiguation
+}) : mutateWithOffset(self2, f, disambiguation);
+var startOfDate = (date, part, options) => {
+  switch (part) {
+    case "second": {
+      date.setUTCMilliseconds(0);
+      break;
+    }
+    case "minute": {
+      date.setUTCSeconds(0, 0);
+      break;
+    }
+    case "hour": {
+      date.setUTCMinutes(0, 0, 0);
+      break;
+    }
+    case "day": {
+      date.setUTCHours(0, 0, 0, 0);
+      break;
+    }
+    case "week": {
+      const weekStartsOn = options?.weekStartsOn ?? 0;
+      const day = date.getUTCDay();
+      const diff = (day - weekStartsOn + 7) % 7;
+      date.setUTCDate(date.getUTCDate() - diff);
+      date.setUTCHours(0, 0, 0, 0);
+      break;
+    }
+    case "month": {
+      date.setUTCDate(1);
+      date.setUTCHours(0, 0, 0, 0);
+      break;
+    }
+    case "year": {
+      date.setUTCMonth(0, 1);
+      date.setUTCHours(0, 0, 0, 0);
+      break;
+    }
+  }
+};
+var startOf = /* @__PURE__ */ dual(isDateTimeArgs, (self2, part, options) => mutateRounding(self2, part, (date) => startOfDate(date, part, options)));
+var endOfDate = (date, part, options) => {
+  switch (part) {
+    case "second": {
+      date.setUTCMilliseconds(999);
+      break;
+    }
+    case "minute": {
+      date.setUTCSeconds(59, 999);
+      break;
+    }
+    case "hour": {
+      date.setUTCMinutes(59, 59, 999);
+      break;
+    }
+    case "day": {
+      date.setUTCHours(23, 59, 59, 999);
+      break;
+    }
+    case "week": {
+      const weekStartsOn = options?.weekStartsOn ?? 0;
+      const day = date.getUTCDay();
+      const diff = (day - weekStartsOn + 7) % 7;
+      date.setUTCDate(date.getUTCDate() - diff + 6);
+      date.setUTCHours(23, 59, 59, 999);
+      break;
+    }
+    case "month": {
+      date.setUTCMonth(date.getUTCMonth() + 1, 0);
+      date.setUTCHours(23, 59, 59, 999);
+      break;
+    }
+    case "year": {
+      date.setUTCMonth(11, 31);
+      date.setUTCHours(23, 59, 59, 999);
+      break;
+    }
+  }
+};
+var endOf = /* @__PURE__ */ dual(isDateTimeArgs, (self2, part, options) => mutateRounding(self2, part, (date) => endOfDate(date, part, options), "later"));
+var nearest = /* @__PURE__ */ dual(isDateTimeArgs, (self2, part, options) => mutateRounding(self2, part, (date) => {
+  if (part === "millisecond")
+    return;
+  const millis2 = date.getTime();
+  const start = new Date(millis2);
+  startOfDate(start, part, options);
+  const startMillis = start.getTime();
+  const end = new Date(millis2);
+  endOfDate(end, part, options);
+  const endMillis = end.getTime() + 1;
+  const diffStart = millis2 - startMillis;
+  const diffEnd = endMillis - millis2;
+  if (diffStart < diffEnd) {
+    date.setTime(startMillis);
+  } else {
+    date.setTime(endMillis);
+  }
+}));
+var intlTimeZone = (self2) => {
+  if (self2._tag === "Named") {
+    return self2.id;
+  }
+  return offsetToString(self2.offset);
+};
+var format3 = /* @__PURE__ */ dual(isDateTimeArgs, (self2, options) => {
+  try {
+    return new Intl.DateTimeFormat(options?.locale, {
+      timeZone: self2._tag === "Utc" ? "UTC" : intlTimeZone(self2.zone),
+      ...options
+    }).format(self2.epochMilliseconds);
+  } catch {
+    return new Intl.DateTimeFormat(options?.locale, {
+      timeZone: "UTC",
+      ...options
+    }).format(toDate(self2));
+  }
+});
+var formatLocal = /* @__PURE__ */ dual(isDateTimeArgs, (self2, options) => new Intl.DateTimeFormat(options?.locale, options).format(self2.epochMilliseconds));
+var formatUtc = /* @__PURE__ */ dual(isDateTimeArgs, (self2, options) => new Intl.DateTimeFormat(options?.locale, {
+  ...options,
+  timeZone: "UTC"
+}).format(self2.epochMilliseconds));
+var formatIntl = /* @__PURE__ */ dual(2, (self2, format4) => format4.format(self2.epochMilliseconds));
 var formatIso2 = (self2) => toDateUtc(self2).toISOString();
+var formatIsoDate = (self2) => toDate(self2).toISOString().split("T")[0];
+var formatIsoDateUtc = (self2) => toDateUtc(self2).toISOString().split("T")[0];
 var formatIsoOffset = (self2) => {
   const date = toDate(self2);
   return self2._tag === "Utc" ? date.toISOString() : `${date.toISOString().slice(0, -1)}${zonedOffsetIso(self2)}`;
@@ -93816,17 +94104,17 @@ var metadataFn = () => {
   let n = 0;
   let previous;
   let start;
-  return (now, input) => {
+  return (now2, input) => {
     if (start === undefined)
-      start = now;
-    const elapsed = now - start;
-    const elapsedSincePrevious = previous === undefined ? 0 : now - previous;
-    previous = now;
+      start = now2;
+    const elapsed = now2 - start;
+    const elapsedSincePrevious = previous === undefined ? 0 : now2 - previous;
+    previous = now2;
     return {
       input,
       attempt: ++n,
       start,
-      now,
+      now: now2,
       elapsed,
       elapsedSincePrevious
     };
@@ -93834,22 +94122,22 @@ var metadataFn = () => {
 };
 var fromStepWithMetadata = (step) => fromStep(map5(step, (f) => {
   const meta = metadataFn();
-  return (now, input) => f(meta(now, input));
+  return (now2, input) => f(meta(now2, input));
 }));
 var toStep = (schedule) => catchCause(schedule.step, (cause) => succeed3(() => failCause(cause)));
 var toStepWithMetadata = (schedule) => clockWith((clock) => map5(toStep(schedule), (step) => {
   const metaFn = metadataFn();
   return (input) => suspend(() => {
-    const now = clock.currentTimeMillisUnsafe();
-    return flatMap3(step(now, input), ([output, duration]) => {
-      const meta = metaFn(now, input);
+    const now2 = clock.currentTimeMillisUnsafe();
+    return flatMap3(step(now2, input), ([output, duration]) => {
+      const meta = metaFn(now2, input);
       meta.output = output;
       meta.duration = duration;
       return as(sleep(duration), meta);
     });
   });
 }));
-var min3 = (schedules) => fromStep(map5(all(schedules.map(toStep)), (steps) => (now, input) => flatMap3(forEach(steps, (step) => matchEffect2(step(now, input), {
+var min4 = (schedules) => fromStep(map5(all(schedules.map(toStep)), (steps) => (now2, input) => flatMap3(forEach(steps, (step) => matchEffect2(step(now2, input), {
   onSuccess: (result2) => succeed3(result2[1]),
   onDone: () => undefined_,
   onFailure: failCause
@@ -93861,14 +94149,14 @@ var min3 = (schedules) => fromStep(map5(all(schedules.map(toStep)), (steps) => (
   return succeed3([duration, duration]);
 })));
 var minDuration = (results2) => {
-  let min4 = undefined;
+  let min5 = undefined;
   for (let i = 0;i < results2.length; i++) {
     const duration = results2[i];
     if (duration !== undefined) {
-      min4 = min4 === undefined ? duration : min2(min4, duration);
+      min5 = min5 === undefined ? duration : min2(min5, duration);
     }
   }
-  return min4;
+  return min5;
 };
 var exponential = (base, factor = 2) => {
   const baseMillis = toMillis(fromInputUnsafe(base));
@@ -93877,7 +94165,7 @@ var exponential = (base, factor = 2) => {
     return succeed3([duration, duration]);
   }));
 };
-var passthrough = (self2) => fromStep(map5(toStep(self2), (step) => (now, input) => matchEffect2(step(now, input), {
+var passthrough = (self2) => fromStep(map5(toStep(self2), (step) => (now2, input) => matchEffect2(step(now2, input), {
   onSuccess: (result2) => succeed3([input, result2[1]]),
   onFailure: failCause,
   onDone: () => done3(input)
@@ -93891,10 +94179,10 @@ var spaced = (duration) => {
 };
 var while_ = /* @__PURE__ */ dual(2, (self2, predicate) => fromStep(map5(toStep(self2), (step) => {
   const meta = metadataFn();
-  return (now, input) => flatMap3(step(now, input), (result2) => {
+  return (now2, input) => flatMap3(step(now2, input), (result2) => {
     const [output, duration] = result2;
     const eff = predicate({
-      ...meta(now, input),
+      ...meta(now2, input),
       output,
       duration
     });
@@ -94081,7 +94369,7 @@ var succeed7 = succeed3;
 var succeedNone2 = succeedNone;
 var succeedSome2 = succeedSome;
 var suspend2 = suspend;
-var sync2 = sync;
+var sync3 = sync;
 var void_3 = void_;
 var undefined_2 = undefined_;
 var callback2 = callback;
@@ -94137,7 +94425,7 @@ var raceFirst2 = raceFirst;
 var filterOrElse2 = filterOrElse;
 var filterOrFail2 = filterOrFail;
 var when2 = when;
-var match5 = match4;
+var match6 = match4;
 var matchCauseEffect2 = matchCauseEffect;
 var matchEffect3 = matchEffect;
 var context2 = context;
@@ -95829,11 +96117,11 @@ __export(exports_Schema, {
   isEndingWith: () => isEndingWith,
   isFinite: () => isFinite4,
   isGUID: () => isGUID,
-  isGreaterThan: () => isGreaterThan4,
+  isGreaterThan: () => isGreaterThan5,
   isGreaterThanBigDecimal: () => isGreaterThanBigDecimal,
   isGreaterThanBigInt: () => isGreaterThanBigInt,
   isGreaterThanDate: () => isGreaterThanDate,
-  isGreaterThanOrEqualTo: () => isGreaterThanOrEqualTo4,
+  isGreaterThanOrEqualTo: () => isGreaterThanOrEqualTo5,
   isGreaterThanOrEqualToBigDecimal: () => isGreaterThanOrEqualToBigDecimal,
   isGreaterThanOrEqualToBigInt: () => isGreaterThanOrEqualToBigInt,
   isGreaterThanOrEqualToDate: () => isGreaterThanOrEqualToDate,
@@ -95844,7 +96132,7 @@ __export(exports_Schema, {
   isLessThanBigDecimal: () => isLessThanBigDecimal,
   isLessThanBigInt: () => isLessThanBigInt,
   isLessThanDate: () => isLessThanDate,
-  isLessThanOrEqualTo: () => isLessThanOrEqualTo5,
+  isLessThanOrEqualTo: () => isLessThanOrEqualTo6,
   isLessThanOrEqualToBigDecimal: () => isLessThanOrEqualToBigDecimal,
   isLessThanOrEqualToBigInt: () => isLessThanOrEqualToBigInt,
   isLessThanOrEqualToDate: () => isLessThanOrEqualToDate,
@@ -95949,7 +96237,7 @@ var BigDecimalProto = {
     return isBigDecimal(that) && compare2(this, that) === 0;
   },
   toString() {
-    return `BigDecimal(${format3(this)})`;
+    return `BigDecimal(${format4(this)})`;
   },
   toJSON() {
     return {
@@ -96077,7 +96365,7 @@ var fromString = (s) => {
   }
   return some2(make9(value, scale));
 };
-var format3 = (n) => {
+var format4 = (n) => {
   const normalized = normalize2(n);
   if (Math.abs(normalized.scale) >= 16) {
     return toExponential(normalized);
@@ -96219,25 +96507,25 @@ var fromNumber = (input) => {
 };
 var maxSafeInteger = /* @__PURE__ */ BigInt(Number.MAX_SAFE_INTEGER);
 var scaleDecimal = (quantity, factor) => {
-  const match6 = /^(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(quantity);
-  if (match6 === null)
+  const match7 = /^(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(quantity);
+  if (match7 === null)
     return;
-  const fraction = match6[2] ?? "";
-  const numerator = BigInt(match6[1] + fraction) * factor;
-  const shift = Number(match6[3] ?? 0) - fraction.length;
+  const fraction = match7[2] ?? "";
+  const numerator = BigInt(match7[1] + fraction) * factor;
+  const shift = Number(match7[3] ?? 0) - fraction.length;
   if (shift >= 0)
     return numerator * BigInt(10) ** BigInt(shift);
   const scale = BigInt(10) ** BigInt(-shift);
   return numerator % scale === bigint05 ? numerator / scale : undefined;
 };
 var fromStringUnsafe = (input) => {
-  const match6 = /^\s*(\d+(?:\.\d+)?)\s*([A-Za-z]+)\s*$/.exec(input);
-  if (match6 === null)
+  const match7 = /^\s*(\d+(?:\.\d+)?)\s*([A-Za-z]+)\s*$/.exec(input);
+  if (match7 === null)
     return invalid2(`unsupported syntax ${JSON.stringify(input)}`);
-  const unit = unitsByName.get(match6[2]);
+  const unit = unitsByName.get(match7[2]);
   if (unit === undefined)
-    return invalid2(`unsupported unit ${JSON.stringify(match6[2])}`);
-  const value = scaleDecimal(match6[1], unit.factor);
+    return invalid2(`unsupported unit ${JSON.stringify(match7[2])}`);
+  const value = scaleDecimal(match7[1], unit.factor);
   if (value === undefined)
     return invalid2(`${JSON.stringify(input)} does not represent an integral number of bytes`);
   return make10(value);
@@ -96542,9 +96830,9 @@ function aexists(instance, checkFinished = true) {
 }
 function aoutput(out, instance) {
   abytes(out, undefined, "output");
-  const min5 = instance.outputLen;
-  if (!(out.length >= min5)) {
-    throw new RangeError('"output" expected length >= ' + min5);
+  const min6 = instance.outputLen;
+  if (!(out.length >= min6)) {
+    throw new RangeError('"output" expected length >= ' + min6);
   }
 }
 function u32(arr) {
@@ -97436,7 +97724,7 @@ var runImplementation = (method, implementation, key, data, options) => {
   }
   const aad = options.aad ?? new Uint8Array(0);
   if (method === "encrypt") {
-    return sync2(() => implementation.encrypt(stored.bytes, options.nonce, data, aad));
+    return sync3(() => implementation.encrypt(stored.bytes, options.nonce, data, aad));
   }
   return suspend2(() => {
     const plaintext = implementation.decrypt(stored.bytes, options.nonce, data, aad);
@@ -98131,11 +98419,11 @@ var layerWebCryptoWith2 = (options) => effect(Mac, gen2(function* () {
     generateKey: (algorithm) => map7(random3.randomBytes(blockSizes[algorithm.hash.name]), (bytes2) => makeBytes(KeyProto3, algorithm, bytes2)),
     sign: (key3, data) => {
       const tagOf = hmacTag(key3);
-      return tagOf !== undefined ? sync2(() => tagOf(data)) : run("Mac", "sign", key3.algorithm.name, crypto2, async (subtle) => new Uint8Array(await subtle.sign("HMAC", await cryptoKeyFor(subtle, key3), data)));
+      return tagOf !== undefined ? sync3(() => tagOf(data)) : run("Mac", "sign", key3.algorithm.name, crypto2, async (subtle) => new Uint8Array(await subtle.sign("HMAC", await cryptoKeyFor(subtle, key3), data)));
     },
     verify: (key3, tag, data) => {
       const tagOf = hmacTag(key3);
-      return tagOf !== undefined ? sync2(() => timingSafeEqual(tagOf(data), tag)) : run("Mac", "verify", key3.algorithm.name, crypto2, async (subtle) => subtle.verify("HMAC", await cryptoKeyFor(subtle, key3), tag, data));
+      return tagOf !== undefined ? sync3(() => timingSafeEqual(tagOf(data), tag)) : run("Mac", "verify", key3.algorithm.name, crypto2, async (subtle) => subtle.verify("HMAC", await cryptoKeyFor(subtle, key3), tag, data));
     }
   });
 }));
@@ -98348,8 +98636,8 @@ var jwk = {
   _tag: "jwk",
   pem: false
 };
-var pem = (format4) => ({
-  _tag: format4._tag,
+var pem = (format5) => ({
+  _tag: format5._tag,
   pem: true
 });
 var invalidKey2 = (method, description) => invalidKey("KeyFormat", method, description);
@@ -98383,11 +98671,11 @@ var labels = {
 };
 var pemPattern = /^-----BEGIN ([A-Z0-9 ]+)-----\r?\n([A-Za-z0-9+/=\r\n]+)-----END ([A-Z0-9 ]+)-----$/;
 var fromPem = (label, text3) => {
-  const match6 = pemPattern.exec(text3.trim());
-  if (match6 === null || match6[1] !== label || match6[3] !== label) {
+  const match7 = pemPattern.exec(text3.trim());
+  if (match7 === null || match7[1] !== label || match7[3] !== label) {
     return `Expected exactly one PEM block labelled ${label}`;
   }
-  const der = decode4(match6[2].replace(/\r?\n/g, ""));
+  const der = decode4(match7[2].replace(/\r?\n/g, ""));
   return isSuccess2(der) ? der.success : `The ${label} PEM block is not valid base64`;
 };
 var toPem = (label, der) => {
@@ -98628,13 +98916,13 @@ var checkJwk = (data, algorithm, role) => {
       };
   }
 };
-var decodeAsymmetric = (method, role, format4, algorithm, data) => suspend2(() => {
+var decodeAsymmetric = (method, role, format5, algorithm, data) => suspend2(() => {
   const family4 = familyOf(algorithm);
   if (family4 === undefined)
     return invalidKey2(method, "Expected an asymmetric algorithm");
   const spec = family4.specOf(algorithm);
   let input;
-  if (format4._tag === "jwk") {
+  if (format5._tag === "jwk") {
     if (algorithm._tag === "MlDsa")
       return unsupported(method, mlDsaJwk);
     const checked = checkJwk(data, algorithm, role);
@@ -98646,10 +98934,10 @@ var decodeAsymmetric = (method, role, format4, algorithm, data) => suspend2(() =
     };
   } else {
     let der;
-    if (format4.pem) {
+    if (format5.pem) {
       if (typeof data !== "string")
         return invalidKey2(method, "Expected PEM text");
-      const decoded = fromPem(labels[format4._tag], data);
+      const decoded = fromPem(labels[format5._tag], data);
       if (typeof decoded === "string")
         return invalidKey2(method, decoded);
       der = decoded;
@@ -98659,26 +98947,26 @@ var decodeAsymmetric = (method, role, format4, algorithm, data) => suspend2(() =
       der = copyBytes2(data);
     }
     let converted = der;
-    if (format4._tag === "pkcs1") {
+    if (format5._tag === "pkcs1") {
       converted = algorithm._tag === "RsaPss" || algorithm._tag === "RsaPkcs1v15" || algorithm._tag === "RsaOaep" ? pkcs1ToPkcs8(der) : {
         reason: "InvalidKey",
         description: "PKCS#1 holds RSA private keys only"
       };
-    } else if (format4._tag === "sec1") {
+    } else if (format5._tag === "sec1") {
       converted = algorithm._tag === "Ecdsa" || algorithm._tag === "Ecdh" ? sec1ToPkcs8(der, algorithm.namedCurve) : {
         reason: "InvalidKey",
         description: "SEC1 holds EC private keys only"
       };
-    } else if (format4._tag === "pkcs8" && (algorithm._tag === "Ecdsa" || algorithm._tag === "Ecdh")) {
+    } else if (format5._tag === "pkcs8" && (algorithm._tag === "Ecdsa" || algorithm._tag === "Ecdh")) {
       converted = checkEcPkcs8(der, algorithm.namedCurve) ?? der;
-    } else if (format4._tag === "pkcs8" && algorithm._tag === "MlDsa") {
+    } else if (format5._tag === "pkcs8" && algorithm._tag === "MlDsa") {
       converted = mlDsaPkcs8(der, algorithm, spec);
     }
     if (!(converted instanceof Uint8Array)) {
       return converted.reason === "Unsupported" ? unsupported(method, converted.description) : invalidKey2(method, converted.description);
     }
     input = {
-      format: format4._tag === "spki" ? "spki" : "pkcs8",
+      format: format5._tag === "spki" ? "spki" : "pkcs8",
       data: converted
     };
   }
@@ -98688,10 +98976,10 @@ var decodeAsymmetric = (method, role, format4, algorithm, data) => suspend2(() =
     return makeBytes(role === "private" ? family4.privateKeyProto : family4.publicKeyProto, importedAlgorithm(algorithm, cryptoKey), await exportKey(subtle, cryptoKey, spec, role));
   });
 });
-var decodePublic = (format4, algorithm, data) => decodeAsymmetric("decodePublic", "public", format4, algorithm, data);
-var decodePrivate = (format4, algorithm, data) => decodeAsymmetric("decodePrivate", "private", format4, algorithm, data);
-var decodeSecret = (format4, algorithm, data) => suspend2(() => {
-  if (format4._tag !== "jwk")
+var decodePublic = (format5, algorithm, data) => decodeAsymmetric("decodePublic", "public", format5, algorithm, data);
+var decodePrivate = (format5, algorithm, data) => decodeAsymmetric("decodePrivate", "private", format5, algorithm, data);
+var decodeSecret = (format5, algorithm, data) => suspend2(() => {
+  if (format5._tag !== "jwk")
     return invalidKey2("decodeSecret", "Secret keys are only read from JWK");
   const checked = checkJwk(data, algorithm, "secret");
   if (typeof checked === "string")
@@ -98701,14 +98989,14 @@ var decodeSecret = (format4, algorithm, data) => suspend2(() => {
     return invalidKey2("decodeSecret", "The JWK k member is not valid base64url");
   return secretFamily(algorithm).key(algorithm, bytes2.success).pipe(catch_2(rehome("KeyFormat", "decodeSecret")));
 });
-var encodeAsymmetric = (format4, key5, family4) => suspend2(() => {
+var encodeAsymmetric = (format5, key5, family4) => suspend2(() => {
   const spec = family4.specOf(key5.algorithm);
   const role = family4.isPrivateKey(key5) ? "private" : "public";
   const stored = material(key5);
   if (stored._tag === "CryptoKey" && !stored.cryptoKey.extractable) {
     return notExtractable("KeyFormat", "encode");
   }
-  const target2 = format4._tag === "jwk" ? "jwk" : format4._tag === "spki" ? "spki" : "pkcs8";
+  const target2 = format5._tag === "jwk" ? "jwk" : format5._tag === "spki" ? "spki" : "pkcs8";
   if (target2 === "jwk" && key5.algorithm._tag === "MlDsa")
     return unsupported("encode", mlDsaJwk);
   if (stored._tag === "Bytes") {
@@ -98727,8 +99015,8 @@ var encodeAsymmetric = (format4, key5, family4) => suspend2(() => {
     return new Uint8Array(await subtle.exportKey(target2, cryptoKey));
   });
 });
-var encode5 = (format4, key5) => {
-  const generic = format4;
+var encode5 = (format5, key5) => {
+  const generic = format5;
   const family4 = familyOf(key5.algorithm);
   const encoded = family4 !== undefined ? encodeAsymmetric(generic, key5, family4) : generic._tag !== "jwk" ? invalidKey2("encode", "Secret keys are only written as JWK") : secretFamily(key5.algorithm).toBytes(key5).pipe(catch_2(rehome("KeyFormat", "encode")), map7((bytes2) => ({
     kty: "oct",
@@ -98738,6 +99026,98 @@ var encode5 = (format4, key5) => {
 };
 
 // node_modules/effect/dist/DateTime.js
+var exports_DateTime = {};
+__export(exports_DateTime, {
+  CurrentTimeZone: () => CurrentTimeZone,
+  Equivalence: () => Equivalence4,
+  Order: () => Order5,
+  add: () => add3,
+  addDuration: () => addDuration2,
+  between: () => between3,
+  clamp: () => clamp4,
+  distance: () => distance2,
+  endOf: () => endOf2,
+  format: () => format5,
+  formatIntl: () => formatIntl2,
+  formatIso: () => formatIso3,
+  formatIsoDate: () => formatIsoDate2,
+  formatIsoDateUtc: () => formatIsoDateUtc2,
+  formatIsoOffset: () => formatIsoOffset2,
+  formatIsoZoned: () => formatIsoZoned2,
+  formatLocal: () => formatLocal2,
+  formatUtc: () => formatUtc2,
+  fromDateUnsafe: () => fromDateUnsafe2,
+  fromEpochSeconds: () => fromEpochSeconds2,
+  getPart: () => getPart2,
+  getPartUtc: () => getPartUtc2,
+  isDateTime: () => isDateTime2,
+  isFuture: () => isFuture2,
+  isFutureUnsafe: () => isFutureUnsafe2,
+  isGreaterThan: () => isGreaterThan4,
+  isGreaterThanOrEqualTo: () => isGreaterThanOrEqualTo4,
+  isLessThan: () => isLessThan4,
+  isLessThanOrEqualTo: () => isLessThanOrEqualTo5,
+  isPast: () => isPast2,
+  isPastUnsafe: () => isPastUnsafe2,
+  isTimeZone: () => isTimeZone2,
+  isTimeZoneNamed: () => isTimeZoneNamed2,
+  isTimeZoneOffset: () => isTimeZoneOffset2,
+  isUtc: () => isUtc2,
+  isZoned: () => isZoned2,
+  layerCurrentZone: () => layerCurrentZone,
+  layerCurrentZoneLocal: () => layerCurrentZoneLocal,
+  layerCurrentZoneNamed: () => layerCurrentZoneNamed,
+  layerCurrentZoneOffset: () => layerCurrentZoneOffset,
+  make: () => make12,
+  makeUnsafe: () => makeUnsafe5,
+  makeZoned: () => makeZoned2,
+  makeZonedFromString: () => makeZonedFromString2,
+  makeZonedUnsafe: () => makeZonedUnsafe2,
+  mapEpochMillis: () => mapEpochMillis2,
+  match: () => match7,
+  max: () => max5,
+  min: () => min6,
+  mutate: () => mutate2,
+  mutateUtc: () => mutateUtc2,
+  nearest: () => nearest2,
+  now: () => now2,
+  nowAsDate: () => nowAsDate2,
+  nowInCurrentZone: () => nowInCurrentZone,
+  nowUnsafe: () => nowUnsafe2,
+  removeTime: () => removeTime2,
+  setParts: () => setParts2,
+  setPartsUtc: () => setPartsUtc2,
+  setZone: () => setZone2,
+  setZoneCurrent: () => setZoneCurrent,
+  setZoneNamed: () => setZoneNamed2,
+  setZoneNamedUnsafe: () => setZoneNamedUnsafe2,
+  setZoneOffset: () => setZoneOffset2,
+  startOf: () => startOf2,
+  subtract: () => subtract2,
+  subtractDuration: () => subtractDuration2,
+  toDate: () => toDate2,
+  toDateUtc: () => toDateUtc2,
+  toEpochMillis: () => toEpochMillis2,
+  toEpochSeconds: () => toEpochSeconds2,
+  toParts: () => toParts2,
+  toPartsUtc: () => toPartsUtc2,
+  toUtc: () => toUtc2,
+  withCurrentZone: () => withCurrentZone,
+  withCurrentZoneLocal: () => withCurrentZoneLocal,
+  withCurrentZoneNamed: () => withCurrentZoneNamed,
+  withCurrentZoneOffset: () => withCurrentZoneOffset,
+  withDate: () => withDate2,
+  withDateUtc: () => withDateUtc2,
+  zoneFromString: () => zoneFromString2,
+  zoneMakeLocal: () => zoneMakeLocal2,
+  zoneMakeNamed: () => zoneMakeNamed2,
+  zoneMakeNamedEffect: () => zoneMakeNamedEffect2,
+  zoneMakeNamedUnsafe: () => zoneMakeNamedUnsafe2,
+  zoneMakeOffset: () => zoneMakeOffset2,
+  zoneToString: () => zoneToString2,
+  zonedOffset: () => zonedOffset2,
+  zonedOffsetIso: () => zonedOffsetIso2
+});
 var isDateTime2 = isDateTime;
 var isTimeZone2 = isTimeZone;
 var isTimeZoneOffset2 = isTimeZoneOffset;
@@ -98745,21 +99125,90 @@ var isTimeZoneNamed2 = isTimeZoneNamed;
 var isUtc2 = isUtc;
 var isZoned2 = isZoned;
 var Equivalence4 = Equivalence2;
+var Order5 = Order2;
+var clamp4 = clamp2;
+var fromDateUnsafe2 = fromDateUnsafe;
 var makeUnsafe5 = makeUnsafe4;
+var fromEpochSeconds2 = fromEpochSeconds;
 var makeZonedUnsafe2 = makeZonedUnsafe;
+var makeZoned2 = makeZoned;
 var make12 = make8;
 var makeZonedFromString2 = makeZonedFromString;
+var now2 = now;
+var nowAsDate2 = nowAsDate;
+var nowUnsafe2 = nowUnsafe;
 var toUtc2 = toUtc;
+var setZone2 = setZone;
+var setZoneOffset2 = setZoneOffset;
 var zoneMakeNamedUnsafe2 = zoneMakeNamedUnsafe;
 var zoneMakeOffset2 = zoneMakeOffset;
 var zoneMakeNamed2 = zoneMakeNamed;
+var zoneMakeNamedEffect2 = zoneMakeNamedEffect;
+var zoneMakeLocal2 = zoneMakeLocal;
 var zoneFromString2 = zoneFromString;
 var zoneToString2 = zoneToString;
+var setZoneNamed2 = setZoneNamed;
+var setZoneNamedUnsafe2 = setZoneNamedUnsafe;
+var distance2 = distance;
+var min6 = min3;
+var max5 = max3;
+var isGreaterThan4 = isGreaterThan2;
+var isGreaterThanOrEqualTo4 = isGreaterThanOrEqualTo2;
 var isLessThan4 = isLessThan2;
+var isLessThanOrEqualTo5 = isLessThanOrEqualTo3;
+var between3 = between;
+var isFuture2 = isFuture;
+var isFutureUnsafe2 = isFutureUnsafe;
+var isPast2 = isPast;
+var isPastUnsafe2 = isPastUnsafe;
 var toDateUtc2 = toDateUtc;
+var toDate2 = toDate;
+var zonedOffset2 = zonedOffset;
+var zonedOffsetIso2 = zonedOffsetIso;
 var toEpochMillis2 = toEpochMillis;
+var toEpochSeconds2 = toEpochSeconds;
+var removeTime2 = removeTime;
+var toParts2 = toParts;
+var toPartsUtc2 = toPartsUtc;
+var getPartUtc2 = getPartUtc;
+var getPart2 = getPart;
+var setParts2 = setParts;
+var setPartsUtc2 = setPartsUtc;
+
+class CurrentTimeZone extends (/* @__PURE__ */ Service()("effect/DateTime/CurrentTimeZone")) {
+}
+var setZoneCurrent = (self2) => map7(CurrentTimeZone, (zone) => setZone2(self2, zone));
+var withCurrentZone = /* @__PURE__ */ provideService(CurrentTimeZone);
+var withCurrentZoneLocal = (effect2) => provideServiceEffect2(effect2, CurrentTimeZone, sync3(zoneMakeLocal2));
+var withCurrentZoneOffset = /* @__PURE__ */ dual(2, (effect2, offset) => provideService2(effect2, CurrentTimeZone, zoneMakeOffset2(offset)));
+var withCurrentZoneNamed = /* @__PURE__ */ dual(2, (effect2, zone) => provideServiceEffect2(effect2, CurrentTimeZone, zoneMakeNamedEffect2(zone)));
+var nowInCurrentZone = /* @__PURE__ */ flatMap4(now2, setZoneCurrent);
+var mutate2 = mutate;
+var mutateUtc2 = mutateUtc;
+var mapEpochMillis2 = mapEpochMillis;
+var withDate2 = withDate;
+var withDateUtc2 = withDateUtc;
+var match7 = match5;
+var addDuration2 = addDuration;
+var subtractDuration2 = subtractDuration;
+var add3 = add2;
+var subtract2 = subtract;
+var startOf2 = startOf;
+var endOf2 = endOf;
+var nearest2 = nearest;
+var format5 = format3;
+var formatLocal2 = formatLocal;
+var formatUtc2 = formatUtc;
+var formatIntl2 = formatIntl;
 var formatIso3 = formatIso2;
+var formatIsoDate2 = formatIsoDate;
+var formatIsoDateUtc2 = formatIsoDateUtc;
+var formatIsoOffset2 = formatIsoOffset;
 var formatIsoZoned2 = formatIsoZoned;
+var layerCurrentZone = /* @__PURE__ */ succeed6(CurrentTimeZone);
+var layerCurrentZoneOffset = (offset) => succeed6(CurrentTimeZone)(zoneMakeOffset(offset));
+var layerCurrentZoneNamed = /* @__PURE__ */ flow(zoneMakeNamedEffect, /* @__PURE__ */ effect(CurrentTimeZone));
+var layerCurrentZoneLocal = /* @__PURE__ */ sync2(CurrentTimeZone)(zoneMakeLocal2);
 
 // node_modules/effect/dist/internal/hashMap.js
 var HashMapTypeId = "~effect/HashMap";
@@ -99798,21 +100247,21 @@ var toRecord = (self2) => {
   return record2;
 };
 var toSetCookieHeaders = (self2) => self2.cookies.map(serializeCookie);
-var mergeIntoArray = /* @__PURE__ */ dual(4, (self2, url, cookies, now2) => {
+var mergeIntoArray = /* @__PURE__ */ dual(4, (self2, url, cookies, now3) => {
   const parsed = parseUrl(url);
   if (parsed === undefined) {
     return self2;
   }
   const stored = self2.slice();
   for (const cookie of cookies.cookies) {
-    const scoped3 = scopeCookie(parsed, cookie, now2);
+    const scoped3 = scopeCookie(parsed, cookie, now3);
     if (scoped3 === undefined) {
       continue;
     }
     const domain = cookieDomain(scoped3);
     const path = cookiePath(scoped3);
     const index3 = stored.findIndex((existing) => existing.name === scoped3.name && cookieDomain(existing) === domain && cookiePath(existing) === path);
-    if (scoped3.options.expires !== undefined && scoped3.options.expires.getTime() <= now2) {
+    if (scoped3.options.expires !== undefined && scoped3.options.expires.getTime() <= now3) {
       if (index3 !== -1)
         stored.splice(index3, 1);
     } else if (index3 === -1) {
@@ -99823,7 +100272,7 @@ var mergeIntoArray = /* @__PURE__ */ dual(4, (self2, url, cookies, now2) => {
   }
   return stored;
 });
-var toRequestCookieHeader = /* @__PURE__ */ dual(3, (self2, url, now2) => {
+var toRequestCookieHeader = /* @__PURE__ */ dual(3, (self2, url, now3) => {
   const parsed = parseUrl(url);
   if (parsed === undefined) {
     return;
@@ -99832,7 +100281,7 @@ var toRequestCookieHeader = /* @__PURE__ */ dual(3, (self2, url, now2) => {
   const secure = parsed.protocol === "https:";
   const matching = self2.filter((cookie) => {
     const domain = cookieDomain(cookie);
-    return domain !== undefined && (cookie.options?.hostOnly ? host === domain : domainMatches(host, domain)) && pathMatches(parsed.pathname, cookiePath(cookie)) && (cookie.options?.expires === undefined || cookie.options.expires.getTime() > now2) && (secure || !cookie.options?.secure);
+    return domain !== undefined && (cookie.options?.hostOnly ? host === domain : domainMatches(host, domain)) && pathMatches(parsed.pathname, cookiePath(cookie)) && (cookie.options?.expires === undefined || cookie.options.expires.getTime() > now3) && (secure || !cookie.options?.secure);
   });
   return matching.length === 0 ? undefined : matching.sort((a, b) => cookiePath(b).length - cookiePath(a).length).map((cookie) => `${cookie.name}=${cookie.valueEncoded}`).join("; ");
 });
@@ -99851,7 +100300,7 @@ var defaultPath = (pathname) => {
   const index3 = pathname.lastIndexOf("/");
   return index3 <= 0 ? "/" : pathname.slice(0, index3);
 };
-var scopeCookie = (url, cookie, now2) => {
+var scopeCookie = (url, cookie, now3) => {
   const host = url.hostname;
   let domain = host;
   let hostOnly = true;
@@ -99880,7 +100329,7 @@ var scopeCookie = (url, cookie, now2) => {
       domain,
       hostOnly: hostOnly || undefined,
       path: options.path?.startsWith("/") ? options.path : defaultPath(url.pathname),
-      expires: maxAge !== undefined ? new Date(now2 + toMillis(maxAge)) : options.expires
+      expires: maxAge !== undefined ? new Date(now3 + toMillis(maxAge)) : options.expires
     }
   });
 };
@@ -99943,15 +100392,15 @@ var defaultContentType = {
 var extValueRE = /^(utf-8|iso-8859-1)'[a-z0-9-]*'((?:%[0-9a-f]{2}|[!#$&+.^_`|~\w-])*)$/i;
 var pctEncodedRE = /%([0-9a-f]{2})/gi;
 function decodeExtValue(value3) {
-  const match7 = extValueRE.exec(value3);
-  if (match7 === null) {
+  const match8 = extValueRE.exec(value3);
+  if (match8 === null) {
     return;
   }
-  if (match7[1].toLowerCase() === "iso-8859-1") {
-    return match7[2].replace(pctEncodedRE, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  if (match8[1].toLowerCase() === "iso-8859-1") {
+    return match8[2].replace(pctEncodedRE, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
   }
   try {
-    return decodeURIComponent(match7[2]);
+    return decodeURIComponent(match8[2]);
   } catch {
     return;
   }
@@ -100126,8 +100575,8 @@ var httpDateFormats = [
   /^(?:mon|tue|wed|thu|fri|sat|sun) (?<month>[a-z]{3}) (?<day> \d|\d{2}) (?<hour>\d{2}):(?<minute>\d{2}):(?<second>\d{2}) (?<year>\d{4})$/i
 ];
 var httpDateToMillis = (input) => {
-  for (const format5 of httpDateFormats) {
-    const groups = format5.exec(input)?.groups;
+  for (const format6 of httpDateFormats) {
+    const groups = format6.exec(input)?.groups;
     if (groups === undefined)
       continue;
     const month = monthNames.indexOf(groups.month.toLowerCase());
@@ -100176,7 +100625,7 @@ var parseRetryAfter = (input) => {
   return millis2 === undefined ? fail2(HeaderParseError.fromReason("InvalidRetryAfter", input)) : succeed2(retryAfterDateTime(makeUnsafe5(millis2)));
 };
 var formatRetryAfter = (self2) => self2._tag === "Duration" ? String((toNanosUnsafe(self2.duration) + nanosPerSecond - BigInt(1)) / nanosPerSecond) : formatHttpDate(self2.dateTime);
-var retryAfterDelay = (self2, now2) => self2._tag === "Duration" ? self2.duration : millis(Math.max(0, toEpochMillis2(self2.dateTime) - now2));
+var retryAfterDelay = (self2, now3) => self2._tag === "Duration" ? self2.duration : millis(Math.max(0, toEpochMillis2(self2.dateTime) - now3));
 var isLinkWhitespace = (char) => char === " " || char === "\t";
 var parseLink = (input) => {
   const links = [];
@@ -101192,7 +101641,7 @@ function bracketPathToTokens(bracketPath) {
   if (bracketPath === "") {
     return [""];
   }
-  const replaced = bracketPath.replace(/\[([^\]\r\n\u2028\u2029]*)(\])?/g, (match7, content, closing) => closing ? `.${content}` : match7);
+  const replaced = bracketPath.replace(/\[([^\]\r\n\u2028\u2029]*)(\])?/g, (match8, content, closing) => closing ? `.${content}` : match8);
   const parts2 = replaced.split(".");
   const start = replaced.startsWith(".") ? 1 : 0;
   return parts2.slice(start).map((part) => isCanonicalArrayIndex(part) ? globalThis.Number(part) : part);
@@ -102767,10 +103216,10 @@ function getCandidateIndex(types) {
         const hasKey = hasPropertySignature(input, key5);
         const value3 = hasKey ? input[key5] : undefined;
         if (hasKey && (!isConstructor || value3 !== undefined)) {
-          const match7 = byValue.get(value3);
-          if (!match7)
+          const match8 = byValue.get(value3);
+          if (!match8)
             return getFallback(runtimeType);
-          for (const i of match7)
+          for (const i of match8)
             selected.add(i);
           directKey = key5;
         }
@@ -102780,9 +103229,9 @@ function getCandidateIndex(types) {
           const hasKey = hasPropertySignature(input, key5);
           const value3 = hasKey ? input[key5] : undefined;
           if (hasKey && (!isConstructor || value3 !== undefined)) {
-            const match7 = byValue.get(value3);
-            if (match7) {
-              for (const i of match7)
+            const match8 = byValue.get(value3);
+            if (match8) {
+              for (const i of match8)
                 selected.add(i);
             }
           } else if (isConstructor) {
@@ -102797,9 +103246,9 @@ function getCandidateIndex(types) {
         const hasKey = hasPropertySignature(input, key5);
         const value3 = hasKey ? input[key5] : undefined;
         if (hasKey && (!isConstructor || value3 !== undefined)) {
-          const match7 = byValue.get(value3);
+          const match8 = byValue.get(value3);
           for (const i of selected) {
-            if (all3.has(i) && !match7?.has(i))
+            if (all3.has(i) && !match8?.has(i))
               selected.delete(i);
           }
         }
@@ -105321,14 +105770,14 @@ function compileJsonSchema(representations, rootPaths, references, options) {
       continue;
     const schema2 = compiledDefinitions.get(key5).schema;
     const candidates = fallbackDefinitions.get(fallback);
-    const match7 = candidates?.find((candidate) => equals(compiledDefinitions.get(candidate).schema, schema2));
-    if (match7 === undefined) {
+    const match8 = candidates?.find((candidate) => equals(compiledDefinitions.get(candidate).schema, schema2));
+    if (match8 === undefined) {
       if (candidates === undefined)
         fallbackDefinitions.set(fallback, [key5]);
       else
         candidates.push(key5);
     } else {
-      definitionAliases.set(key5, match7);
+      definitionAliases.set(key5, match8);
     }
   }
   const schemas = map4(compiledSchemas, finalizeJsonSchema);
@@ -106214,7 +106663,7 @@ function toStandardSchemaV1(self2, options) {
   const formatter = makeFormatterStandardSchemaV1(options);
   const validate2 = (value3) => {
     const scheduler = new MixedScheduler("sync");
-    const fiber2 = runFork2(match5(decodeUnknownEffect2(value3, parseOptions), {
+    const fiber2 = runFork2(match6(decodeUnknownEffect2(value3, parseOptions), {
       onFailure: formatter,
       onSuccess: (value4) => ({
         value: value4
@@ -107553,10 +108002,10 @@ var addressError = (input, message) => fail2(new NetAddressError({
   input,
   message
 }));
-var allIntegersInRange = (values2, max5) => {
+var allIntegersInRange = (values2, max6) => {
   for (let i = 0;i < values2.length; i++) {
     const n = values2[i];
-    if (!Number.isInteger(n) || n < 0 || n > max5)
+    if (!Number.isInteger(n) || n < 0 || n > max6)
       return false;
   }
   return true;
@@ -108209,7 +108658,7 @@ var IpInterfaceProto = {
     return combine2(hash(this.address), number(this.prefixLength));
   },
   toString() {
-    return format5(this);
+    return format6(this);
   },
   toJSON() {
     return this.toString();
@@ -108220,9 +108669,9 @@ var interfaceError = (input, message) => fail2(new NetAddressError({
   message
 }));
 var make23 = (address, prefixLength) => {
-  const max5 = width(address);
-  if (!Number.isInteger(prefixLength) || prefixLength < 0 || prefixLength > max5) {
-    return interfaceError(address, `prefix length must be an integer from 0 through ${max5}`);
+  const max6 = width(address);
+  if (!Number.isInteger(prefixLength) || prefixLength < 0 || prefixLength > max6) {
+    return interfaceError(address, `prefix length must be an integer from 0 through ${max6}`);
   }
   const self2 = Object.assign(Object.create(IpInterfaceProto), {
     address,
@@ -108253,7 +108702,7 @@ var parseAddressWithPrefix = (input, options) => {
 var ipv4FromString2 = (input, options) => flatMap2(parseAddressWithPrefix(input, options), (parts2) => flatMap2(ipv4FromString(parts2.address), (address) => make23(address, parts2.prefixLength ?? width(address))));
 var ipv6FromString2 = (input, options) => flatMap2(parseAddressWithPrefix(input, options), (parts2) => flatMap2(ipv6FromString(parts2.address), (address) => make23(address, parts2.prefixLength ?? width(address))));
 var fromString3 = (input, options) => flatMap2(parseAddressWithPrefix(input, options), (parts2) => flatMap2(ipFromString(parts2.address), (address) => make23(address, parts2.prefixLength ?? width(address))));
-var format5 = (self2) => `${formatIp(self2.address)}/${self2.prefixLength}`;
+var format6 = (self2) => `${formatIp(self2.address)}/${self2.prefixLength}`;
 
 // node_modules/effect/dist/net/IpNetwork.js
 var TypeId28 = "~effect/net/IpNetwork";
@@ -108271,7 +108720,7 @@ var IpNetworkProto = {
     return combine2(hash(this.address), number(this.prefixLength));
   },
   toString() {
-    return format6(this);
+    return format7(this);
   },
   toJSON() {
     return this.toString();
@@ -108324,7 +108773,7 @@ var fromString4 = (input) => {
     prefix: "required"
   }), (value3) => make24(value3.address, value3.prefixLength));
 };
-var format6 = (self2) => `${formatIp(self2.address)}/${self2.prefixLength}`;
+var format7 = (self2) => `${formatIp(self2.address)}/${self2.prefixLength}`;
 
 // node_modules/effect/dist/Rational.js
 var TypeId29 = "~effect/Rational";
@@ -108340,7 +108789,7 @@ var RationalProto = {
     return isRational(that) && Equivalence8(this, that);
   },
   toString() {
-    return `Rational(${format7(this)})`;
+    return `Rational(${format8(this)})`;
   },
   toJSON() {
     return {
@@ -108379,14 +108828,14 @@ var makeUnsafe7 = (numerator, denominator) => {
   return reduce5(numerator, denominator);
 };
 var fromString5 = (s) => {
-  const match7 = FRACTION_REGEXP.exec(s);
-  if (match7 === null) {
+  const match8 = FRACTION_REGEXP.exec(s);
+  if (match8 === null) {
     return none2();
   }
-  return make25(BigInt(match7[1]), match7[2] === undefined ? bigint14 : BigInt(match7[2]));
+  return make25(BigInt(match8[1]), match8[2] === undefined ? bigint14 : BigInt(match8[2]));
 };
 var Equivalence8 = /* @__PURE__ */ make((self2, that) => self2.numerator === that.numerator && self2.denominator === that.denominator);
-var format7 = (n) => `${n.numerator}/${n.denominator}`;
+var format8 = (n) => `${n.numerator}/${n.denominator}`;
 
 // node_modules/effect/dist/SemVer.js
 var TypeId30 = "~effect/SemVer";
@@ -108448,15 +108897,15 @@ var SemVerProto = {
     return isSemVer(that) && Equivalence9(this, that);
   },
   [symbol]() {
-    return string(format8(this));
+    return string(format9(this));
   },
   toString() {
-    return `SemVer(${format8(this)})`;
+    return `SemVer(${format9(this)})`;
   },
   toJSON() {
     return {
       _id: "SemVer",
-      value: format8(this)
+      value: format9(this)
     };
   },
   [NodeInspectSymbol]() {
@@ -108497,7 +108946,7 @@ var parseOrThrow = (input) => {
   return unchecked(parseComponent(core[0], "major"), parseComponent(core[1], "minor"), parseComponent(core[2], "patch"), prerelease, build3);
 };
 var parse = (input) => tryParse("SemVer", input, parseOrThrow);
-var format8 = (self2) => {
+var format9 = (self2) => {
   let out = `${self2.major}.${self2.minor}.${self2.patch}`;
   if (self2.prerelease.length > 0)
     out += `-${self2.prerelease.join(".")}`;
@@ -108513,18 +108962,18 @@ var TypeId31 = "~effect/SemVerRange";
 var SemVerRangeProto = {
   [TypeId31]: TypeId31,
   [symbol2](that) {
-    return isSemVerRange(that) && format9(this) === format9(that);
+    return isSemVerRange(that) && format10(this) === format10(that);
   },
   [symbol]() {
-    return string(format9(this));
+    return string(format10(this));
   },
   toString() {
-    return `SemVerRange(${format9(this)})`;
+    return `SemVerRange(${format10(this)})`;
   },
   toJSON() {
     return {
       _id: "SemVerRange",
-      value: format9(this)
+      value: format10(this)
     };
   },
   [NodeInspectSymbol]() {
@@ -108621,7 +109070,7 @@ var formatPartial = (self2) => {
   return self2.prerelease.length === 0 ? core : `${core}-${self2.prerelease.join(".")}`;
 };
 var formatComparator = (self2) => self2._tag === "Hyphen" ? `${formatPartial(self2.from)} - ${formatPartial(self2.to)}` : `${self2.operator === "=" ? "" : self2.operator}${formatPartial(self2.version)}`;
-var format9 = (self2) => self2.sets.map((set4) => set4.map(formatComparator).join(" ")).join(" || ");
+var format10 = (self2) => self2.sets.map((set4) => set4.map(formatComparator).join(" ")).join(" || ");
 
 // node_modules/effect/dist/Schema.js
 var TypeId32 = TypeId24;
@@ -109206,7 +109655,7 @@ function toTaggedUnion(tag2) {
       discriminants,
       isAnyOf,
       guards,
-      match: match7,
+      match: match8,
       matchOrElse
     });
     function walk(schema2) {
@@ -109231,7 +109680,7 @@ function toTaggedUnion(tag2) {
       }
       throw new globalThis.Error("No literal or unique symbol found");
     }
-    function match7() {
+    function match8() {
       if (arguments.length === 1) {
         const cases3 = arguments[0];
         return function(value4) {
@@ -109278,7 +109727,7 @@ function TaggedUnion(casesByTag) {
     tag: tag2,
     guards,
     isAnyOf,
-    match: match7,
+    match: match8,
     matchOrElse
   } = toTaggedUnion("_tag")(union4);
   return make27(union4.ast, {
@@ -109286,7 +109735,7 @@ function TaggedUnion(casesByTag) {
     cases,
     isAnyOf,
     guards,
-    match: match7,
+    match: match8,
     matchOrElse
   });
 }
@@ -109712,7 +110161,7 @@ function encodeNumberPayload(number3) {
   }
   return number3;
 }
-var isGreaterThan4 = /* @__PURE__ */ makeIsGreaterThan({
+var isGreaterThan5 = /* @__PURE__ */ makeIsGreaterThan({
   order: Number2,
   annotate: (exclusiveMinimum) => ({
     representation: {
@@ -109726,7 +110175,7 @@ var isGreaterThan4 = /* @__PURE__ */ makeIsGreaterThan({
     })
   })
 });
-var isGreaterThanOrEqualTo4 = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
+var isGreaterThanOrEqualTo5 = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
   order: Number2,
   annotate: (minimum) => ({
     representation: {
@@ -109754,7 +110203,7 @@ var isLessThan5 = /* @__PURE__ */ makeIsLessThan({
     })
   })
 });
-var isLessThanOrEqualTo5 = /* @__PURE__ */ makeIsLessThanOrEqualTo({
+var isLessThanOrEqualTo6 = /* @__PURE__ */ makeIsLessThanOrEqualTo({
   order: Number2,
   annotate: (maximum) => ({
     representation: {
@@ -109833,7 +110282,7 @@ function isInt(annotations) {
   });
 }
 var Int = /* @__PURE__ */ Number6.check(/* @__PURE__ */ isInt());
-var Natural = /* @__PURE__ */ Int.check(/* @__PURE__ */ isGreaterThanOrEqualTo4(0));
+var Natural = /* @__PURE__ */ Int.check(/* @__PURE__ */ isGreaterThanOrEqualTo5(0));
 function isInt32(annotations) {
   return new FilterGroup([isInt(), isBetween2({
     minimum: -2147483648,
@@ -110739,27 +111188,27 @@ var bigDecimalFromString = /* @__PURE__ */ transformEffect2({
       expected: "a valid BigDecimal string"
     }, s, options)) : succeed7(result3.value);
   },
-  encode: (bd) => succeed7(format3(bd))
+  encode: (bd) => succeed7(format4(bd))
 });
 var isGreaterThanBigDecimal = /* @__PURE__ */ makeIsGreaterThan({
   order: Order3,
-  formatter: (bd) => format3(bd)
+  formatter: (bd) => format4(bd)
 });
 var isGreaterThanOrEqualToBigDecimal = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
   order: Order3,
-  formatter: (bd) => format3(bd)
+  formatter: (bd) => format4(bd)
 });
 var isLessThanBigDecimal = /* @__PURE__ */ makeIsLessThan({
   order: Order3,
-  formatter: (bd) => format3(bd)
+  formatter: (bd) => format4(bd)
 });
 var isLessThanOrEqualToBigDecimal = /* @__PURE__ */ makeIsLessThanOrEqualTo({
   order: Order3,
-  formatter: (bd) => format3(bd)
+  formatter: (bd) => format4(bd)
 });
 var isBetweenBigDecimal = /* @__PURE__ */ makeIsBetween({
   order: Order3,
-  formatter: (bd) => format3(bd)
+  formatter: (bd) => format4(bd)
 });
 var BigDecimalString = /* @__PURE__ */ String6.annotate({
   expected: "a string that will be decoded as a BigDecimal"
@@ -110771,7 +111220,7 @@ var BigDecimal = /* @__PURE__ */ declare(isBigDecimal, {
   },
   expected: "BigDecimal",
   toCodecJson: () => link()(BigDecimalString, bigDecimalFromString),
-  toFormatter: () => (bd) => format3(bd)
+  toFormatter: () => (bd) => format4(bd)
 });
 var BigDecimalFromString = /* @__PURE__ */ BigDecimalString.pipe(/* @__PURE__ */ decodeTo2(BigDecimal, bigDecimalFromString));
 var rationalFromString = /* @__PURE__ */ transformEffect2({
@@ -110781,7 +111230,7 @@ var rationalFromString = /* @__PURE__ */ transformEffect2({
       expected: "a valid Rational string"
     }, s, options)) : succeed7(result3.value);
   },
-  encode: (rational) => succeed7(format7(rational))
+  encode: (rational) => succeed7(format8(rational))
 });
 var RationalString = /* @__PURE__ */ String6.annotate({
   expected: "a string that will be decoded as a Rational"
@@ -110800,7 +111249,7 @@ var Rational = /* @__PURE__ */ declare(isRational, {
     numerator
   }) => makeUnsafe7(numerator, denominator))),
   toCodecJson: () => link()(RationalString, rationalFromString),
-  toFormatter: () => format7
+  toFormatter: () => format8
 });
 var RationalFromString = /* @__PURE__ */ RationalString.pipe(/* @__PURE__ */ decodeTo2(Rational, rationalFromString));
 var ByteSize = /* @__PURE__ */ declare(isByteSize, {
@@ -111200,27 +111649,27 @@ var MacUniversallyAdministeredAddressFromString = /* @__PURE__ */ netAddressRefi
 var Ipv4Interface = /* @__PURE__ */ declare(isIpv4Interface, {
   identifier: "Ipv4Interface"
 });
-var Ipv4InterfaceFromString = /* @__PURE__ */ netAddressFromString(Ipv4Interface, ipv4FromString2, format5, "Ipv4InterfaceFromString");
+var Ipv4InterfaceFromString = /* @__PURE__ */ netAddressFromString(Ipv4Interface, ipv4FromString2, format6, "Ipv4InterfaceFromString");
 var Ipv6Interface = /* @__PURE__ */ declare(isIpv6Interface, {
   identifier: "Ipv6Interface"
 });
-var Ipv6InterfaceFromString = /* @__PURE__ */ netAddressFromString(Ipv6Interface, ipv6FromString2, format5, "Ipv6InterfaceFromString");
+var Ipv6InterfaceFromString = /* @__PURE__ */ netAddressFromString(Ipv6Interface, ipv6FromString2, format6, "Ipv6InterfaceFromString");
 var IpInterface = /* @__PURE__ */ declare(isIpInterface, {
   identifier: "IpInterface"
 });
-var IpInterfaceFromString = /* @__PURE__ */ netAddressFromString(IpInterface, fromString3, format5, "IpInterfaceFromString");
+var IpInterfaceFromString = /* @__PURE__ */ netAddressFromString(IpInterface, fromString3, format6, "IpInterfaceFromString");
 var Ipv4Network = /* @__PURE__ */ declare(isIpv4Network, {
   identifier: "Ipv4Network"
 });
-var Ipv4NetworkFromString = /* @__PURE__ */ netAddressFromString(Ipv4Network, ipv4FromString3, format6, "Ipv4NetworkFromString");
+var Ipv4NetworkFromString = /* @__PURE__ */ netAddressFromString(Ipv4Network, ipv4FromString3, format7, "Ipv4NetworkFromString");
 var Ipv6Network = /* @__PURE__ */ declare(isIpv6Network, {
   identifier: "Ipv6Network"
 });
-var Ipv6NetworkFromString = /* @__PURE__ */ netAddressFromString(Ipv6Network, ipv6FromString3, format6, "Ipv6NetworkFromString");
+var Ipv6NetworkFromString = /* @__PURE__ */ netAddressFromString(Ipv6Network, ipv6FromString3, format7, "Ipv6NetworkFromString");
 var IpNetwork = /* @__PURE__ */ declare(isIpNetwork, {
   identifier: "IpNetwork"
 });
-var IpNetworkFromString = /* @__PURE__ */ netAddressFromString(IpNetwork, fromString4, format6, "IpNetworkFromString");
+var IpNetworkFromString = /* @__PURE__ */ netAddressFromString(IpNetwork, fromString4, format7, "IpNetworkFromString");
 var InetAddressV4 = /* @__PURE__ */ declare(isInetAddressV4, {
   identifier: "InetAddressV4"
 });
@@ -111549,42 +111998,42 @@ var CryptoJsonWebKey = /* @__PURE__ */ Struct({
     t: CryptoJsonWebKeyMember
   })))
 });
-var cryptoFormatData = (format10) => format10._tag === "jwk" ? CryptoJsonWebKey : format10.pem ? String6 : Uint8Array2;
-var cryptoKeyFromFormat = (name, to, format10, decode6, canEncode) => {
-  const writable = canEncode && format10._tag !== "pkcs1" && format10._tag !== "sec1";
-  return cryptoFormatData(format10).pipe(decodeTo2(to, transformEffect2({
+var cryptoFormatData = (format11) => format11._tag === "jwk" ? CryptoJsonWebKey : format11.pem ? String6 : Uint8Array2;
+var cryptoKeyFromFormat = (name, to, format11, decode6, canEncode) => {
+  const writable = canEncode && format11._tag !== "pkcs1" && format11._tag !== "sec1";
+  return cryptoFormatData(format11).pipe(decodeTo2(to, transformEffect2({
     decode: (data, options) => flatMap4(promise2(() => Promise.resolve()), () => mapError3(decode6(data), (error) => cryptoIssue(error, data, options))),
-    encode: (key5, options) => writable ? mapError3(encode5(format10, key5), (error) => cryptoIssue(error, key5, options)) : cryptoForbiddenEncode(name, key5, options)
+    encode: (key5, options) => writable ? mapError3(encode5(format11, key5), (error) => cryptoIssue(error, key5, options)) : cryptoForbiddenEncode(name, key5, options)
   })));
 };
 var MacKey = (algorithm) => declareCryptoKey("MacKey", "Mac", "Key", isKey3, algorithm);
 var MacKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("MacKeyFromBytes", MacKey(algorithm), (bytes2) => key3(algorithm, bytes2), options?.allowEncode === true ? toBytes8 : undefined);
-var MacKeyFromFormat = (format10, algorithm, options) => cryptoKeyFromFormat("MacKeyFromFormat", MacKey(algorithm), format10, (data) => decodeSecret(format10, algorithm, data), options?.allowEncode === true);
+var MacKeyFromFormat = (format11, algorithm, options) => cryptoKeyFromFormat("MacKeyFromFormat", MacKey(algorithm), format11, (data) => decodeSecret(format11, algorithm, data), options?.allowEncode === true);
 var AeadKey = (algorithm) => declareCryptoKey("AeadKey", "Aead", "Key", isKey, algorithm);
 var AeadKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("AeadKeyFromBytes", AeadKey(algorithm), (bytes2) => key(algorithm, bytes2), options?.allowEncode === true ? toBytes3 : undefined);
-var AeadKeyFromFormat = (format10, algorithm, options) => cryptoKeyFromFormat("AeadKeyFromFormat", AeadKey(algorithm), format10, (data) => decodeSecret(format10, algorithm, data), options?.allowEncode === true);
+var AeadKeyFromFormat = (format11, algorithm, options) => cryptoKeyFromFormat("AeadKeyFromFormat", AeadKey(algorithm), format11, (data) => decodeSecret(format11, algorithm, data), options?.allowEncode === true);
 var CipherKey = (algorithm) => declareCryptoKey("CipherKey", "Cipher", "Key", isKey2, algorithm);
 var CipherKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("CipherKeyFromBytes", CipherKey(algorithm), (bytes2) => key2(algorithm, bytes2), options?.allowEncode === true ? toBytes4 : undefined);
-var CipherKeyFromFormat = (format10, algorithm, options) => cryptoKeyFromFormat("CipherKeyFromFormat", CipherKey(algorithm), format10, (data) => decodeSecret(format10, algorithm, data), options?.allowEncode === true);
+var CipherKeyFromFormat = (format11, algorithm, options) => cryptoKeyFromFormat("CipherKeyFromFormat", CipherKey(algorithm), format11, (data) => decodeSecret(format11, algorithm, data), options?.allowEncode === true);
 var SignaturePublicKey = (algorithm) => declareCryptoKey("SignaturePublicKey", "Signature", "PublicKey", isPublicKey3, algorithm);
 var SignaturePublicKeyFromBytes = (algorithm) => cryptoKeyFromBytes("SignaturePublicKeyFromBytes", SignaturePublicKey(algorithm), (bytes2) => publicKey2(algorithm, bytes2), toBytes10);
-var SignaturePublicKeyFromFormat = (format10, algorithm) => cryptoKeyFromFormat("SignaturePublicKeyFromFormat", SignaturePublicKey(algorithm), format10, (data) => decodePublic(format10, algorithm, data), true);
+var SignaturePublicKeyFromFormat = (format11, algorithm) => cryptoKeyFromFormat("SignaturePublicKeyFromFormat", SignaturePublicKey(algorithm), format11, (data) => decodePublic(format11, algorithm, data), true);
 var SignaturePrivateKey = (algorithm) => declareCryptoKey("SignaturePrivateKey", "Signature", "PrivateKey", isPrivateKey3, algorithm);
 var SignaturePrivateKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("SignaturePrivateKeyFromBytes", SignaturePrivateKey(algorithm), (bytes2) => privateKey2(algorithm, bytes2), options?.allowEncode === true ? toBytes10 : undefined);
-var SignaturePrivateKeyFromFormat = (format10, algorithm, options) => cryptoKeyFromFormat("SignaturePrivateKeyFromFormat", SignaturePrivateKey(algorithm), format10, (data) => decodePrivate(format10, algorithm, data), options?.allowEncode === true);
+var SignaturePrivateKeyFromFormat = (format11, algorithm, options) => cryptoKeyFromFormat("SignaturePrivateKeyFromFormat", SignaturePrivateKey(algorithm), format11, (data) => decodePrivate(format11, algorithm, data), options?.allowEncode === true);
 var KeyAgreementPublicKey = (algorithm) => declareCryptoKey("KeyAgreementPublicKey", "KeyAgreement", "PublicKey", isPublicKey, algorithm);
 var KeyAgreementPublicKeyFromBytes = (algorithm) => cryptoKeyFromBytes("KeyAgreementPublicKeyFromBytes", KeyAgreementPublicKey(algorithm), (bytes2) => publicKey(algorithm, bytes2), toBytes6);
-var KeyAgreementPublicKeyFromFormat = (format10, algorithm) => cryptoKeyFromFormat("KeyAgreementPublicKeyFromFormat", KeyAgreementPublicKey(algorithm), format10, (data) => decodePublic(format10, algorithm, data), true);
+var KeyAgreementPublicKeyFromFormat = (format11, algorithm) => cryptoKeyFromFormat("KeyAgreementPublicKeyFromFormat", KeyAgreementPublicKey(algorithm), format11, (data) => decodePublic(format11, algorithm, data), true);
 var KeyAgreementPrivateKey = (algorithm) => declareCryptoKey("KeyAgreementPrivateKey", "KeyAgreement", "PrivateKey", isPrivateKey, algorithm);
 var KeyAgreementPrivateKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("KeyAgreementPrivateKeyFromBytes", KeyAgreementPrivateKey(algorithm), (bytes2) => privateKey(algorithm, bytes2), options?.allowEncode === true ? toBytes6 : undefined);
-var KeyAgreementPrivateKeyFromFormat = (format10, algorithm, options) => cryptoKeyFromFormat("KeyAgreementPrivateKeyFromFormat", KeyAgreementPrivateKey(algorithm), format10, (data) => decodePrivate(format10, algorithm, data), options?.allowEncode === true);
+var KeyAgreementPrivateKeyFromFormat = (format11, algorithm, options) => cryptoKeyFromFormat("KeyAgreementPrivateKeyFromFormat", KeyAgreementPrivateKey(algorithm), format11, (data) => decodePrivate(format11, algorithm, data), options?.allowEncode === true);
 var KeyWrapKey = (algorithm) => declareCryptoKey("KeyWrapKey", "KeyWrap", "Key", isKey4, algorithm);
 var KeyWrapKeyFromBytes = (algorithm, options) => cryptoKeyFromBytes("KeyWrapKeyFromBytes", KeyWrapKey(algorithm), (bytes2) => key4(algorithm, bytes2), options?.allowEncode === true ? toBytes9 : undefined);
-var KeyWrapKeyFromFormat = (format10, algorithm, options) => cryptoKeyFromFormat("KeyWrapKeyFromFormat", KeyWrapKey(algorithm), format10, (data) => decodeSecret(format10, algorithm, data), options?.allowEncode === true);
+var KeyWrapKeyFromFormat = (format11, algorithm, options) => cryptoKeyFromFormat("KeyWrapKeyFromFormat", KeyWrapKey(algorithm), format11, (data) => decodeSecret(format11, algorithm, data), options?.allowEncode === true);
 var KeyWrapPublicKey = (algorithm) => declareCryptoKey("KeyWrapPublicKey", "KeyWrap", "PublicKey", isPublicKey2, algorithm);
-var KeyWrapPublicKeyFromFormat = (format10, algorithm) => cryptoKeyFromFormat("KeyWrapPublicKeyFromFormat", KeyWrapPublicKey(algorithm), format10, (data) => decodePublic(format10, algorithm, data), true);
+var KeyWrapPublicKeyFromFormat = (format11, algorithm) => cryptoKeyFromFormat("KeyWrapPublicKeyFromFormat", KeyWrapPublicKey(algorithm), format11, (data) => decodePublic(format11, algorithm, data), true);
 var KeyWrapPrivateKey = (algorithm) => declareCryptoKey("KeyWrapPrivateKey", "KeyWrap", "PrivateKey", isPrivateKey2, algorithm);
-var KeyWrapPrivateKeyFromFormat = (format10, algorithm, options) => cryptoKeyFromFormat("KeyWrapPrivateKeyFromFormat", KeyWrapPrivateKey(algorithm), format10, (data) => decodePrivate(format10, algorithm, data), options?.allowEncode === true);
+var KeyWrapPrivateKeyFromFormat = (format11, algorithm, options) => cryptoKeyFromFormat("KeyWrapPrivateKeyFromFormat", KeyWrapPrivateKey(algorithm), format11, (data) => decodePrivate(format11, algorithm, data), options?.allowEncode === true);
 function Exit(value3, error, defect) {
   const schema2 = declareConstructor()([value3, error, defect], ([value4, error2, defect2]) => {
     const cause = Cause(error2, defect2);
@@ -112093,11 +112542,11 @@ function Result(success, failure) {
     failure
   });
 }
-var semVerStringTransformation = (parse3, format10) => transformEffect2({
+var semVerStringTransformation = (parse3, format11) => transformEffect2({
   decode: (input, options) => mapErrorEager2(fromResult2(parse3(input)), (error) => new InvalidValue({
     message: error.message
   }, input, options)),
-  encode: (value3) => succeed7(format10(value3))
+  encode: (value3) => succeed7(format11(value3))
 });
 var SemVerCoreArbitrary = /* @__PURE__ */ Struct({
   major: Natural,
@@ -112105,7 +112554,7 @@ var SemVerCoreArbitrary = /* @__PURE__ */ Struct({
   patch: Natural,
   prerelease: /* @__PURE__ */ ArraySchema(/* @__PURE__ */ Union2([Natural, /* @__PURE__ */ String6.check(/* @__PURE__ */ isPattern2(/^[0-9]*[A-Za-z-][0-9A-Za-z-]*$/))]))
 });
-var semVerFromString = /* @__PURE__ */ semVerStringTransformation(parse, format8);
+var semVerFromString = /* @__PURE__ */ semVerStringTransformation(parse, format9);
 var SemVerString = /* @__PURE__ */ String6.annotate({
   expected: "a string that will be decoded as a SemVer"
 });
@@ -112120,10 +112569,10 @@ var SemVer = /* @__PURE__ */ declare(isSemVer, {
     build: ArraySchema(String6.check(isPattern2(/^[0-9A-Za-z-]+$/)))
   }), transform2(make26)),
   toCodecJson: () => link()(SemVerString, semVerFromString),
-  toFormatter: () => format8
+  toFormatter: () => format9
 });
 var SemVerFromString = /* @__PURE__ */ SemVerString.pipe(/* @__PURE__ */ decodeTo2(SemVer, semVerFromString));
-var semVerRangeFromString = /* @__PURE__ */ semVerStringTransformation(parse2, format9);
+var semVerRangeFromString = /* @__PURE__ */ semVerStringTransformation(parse2, format10);
 var SemVerRangeString = /* @__PURE__ */ String6.annotate({
   expected: "a string that will be decoded as a SemVer range"
 });
@@ -112139,9 +112588,9 @@ var SemVerRange = /* @__PURE__ */ declare(isSemVerRange, {
   })).check(isMinLength(1))), transform2((sets) => parseUnsafe(sets.map((set4) => set4.map(({
     operator,
     version
-  }) => `${operator}${format8(make26(version))}`).join(" ")).join(" || ")))),
+  }) => `${operator}${format9(make26(version))}`).join(" ")).join(" || ")))),
   toCodecJson: () => link()(SemVerRangeString, semVerRangeFromString),
-  toFormatter: () => format9
+  toFormatter: () => format10
 });
 var SemVerRangeFromString = /* @__PURE__ */ SemVerRangeString.pipe(/* @__PURE__ */ decodeTo2(SemVerRange, semVerRangeFromString));
 var immerable = /* @__PURE__ */ globalThis.Symbol.for("immer-draftable");
@@ -112420,8 +112869,8 @@ var GitRefName = String6.pipe(decodeTo2(String6, transformEffect2({
   decode: (value3) => succeed7(trimAsciiWhitespace(value3)),
   encode: (value3) => succeed7(trimAsciiWhitespace(value3))
 }))).check(isNonBlankGitRefName);
-var NonNegativeInt = Int.check(isGreaterThanOrEqualTo4(0));
-var PositiveInt = Int.check(isGreaterThanOrEqualTo4(1));
+var NonNegativeInt = Int.check(isGreaterThanOrEqualTo5(0));
+var PositiveInt = Int.check(isGreaterThanOrEqualTo5(1));
 var PortSchema = Int.check(isBetween2({ minimum: 1, maximum: 65535 }));
 var DpopFailureReason = Literals([
   "time_window",
@@ -112567,8 +113016,8 @@ var AssistantCitation = Struct({
   messageId: MessageId.check(isMaxLength(ASSISTANT_CITATION_MAX_ID_LENGTH)),
   text: String6.check(isNonEmpty2(), isMaxLength(ASSISTANT_CITATION_MAX_TEXT_LENGTH)),
   comment: optional2(String6.check(isMaxLength(ASSISTANT_CITATION_MAX_COMMENT_LENGTH))),
-  start: NonNegativeInt.check(isLessThanOrEqualTo5(Number.MAX_SAFE_INTEGER)),
-  end: NonNegativeInt.check(isLessThanOrEqualTo5(Number.MAX_SAFE_INTEGER)),
+  start: NonNegativeInt.check(isLessThanOrEqualTo6(Number.MAX_SAFE_INTEGER)),
+  end: NonNegativeInt.check(isLessThanOrEqualTo6(Number.MAX_SAFE_INTEGER)),
   prefix: String6.check(isMaxLength(ASSISTANT_CITATION_CONTEXT_LENGTH)),
   suffix: String6.check(isMaxLength(ASSISTANT_CITATION_CONTEXT_LENGTH))
 }).check(makeFilter2((citation) => citation.end > citation.start && citation.text.trim().length > 0));
@@ -112665,7 +113114,7 @@ var ChatImageAttachment = Struct({
   id: ChatAttachmentId,
   name: TrimmedNonEmptyString.check(isMaxLength(255)),
   mimeType: TrimmedNonEmptyString.check(isMaxLength(100), isPattern2(/^image\//i)),
-  sizeBytes: NonNegativeInt.check(isLessThanOrEqualTo5(PROVIDER_SEND_TURN_MAX_IMAGE_BYTES)),
+  sizeBytes: NonNegativeInt.check(isLessThanOrEqualTo6(PROVIDER_SEND_TURN_MAX_IMAGE_BYTES)),
   source: optional2(SnapShotSource)
 });
 var PastedTextAttachmentSource = TaggedStruct("pasted-text", {});
@@ -112674,7 +113123,7 @@ var ChatFileAttachment = Struct({
   id: ChatAttachmentId,
   name: TrimmedNonEmptyString.check(isMaxLength(255)),
   mimeType: TrimmedNonEmptyString.check(isMaxLength(100)),
-  sizeBytes: NonNegativeInt.check(isGreaterThanOrEqualTo4(1), isLessThanOrEqualTo5(PROVIDER_SEND_TURN_MAX_FILE_BYTES)),
+  sizeBytes: NonNegativeInt.check(isGreaterThanOrEqualTo5(1), isLessThanOrEqualTo6(PROVIDER_SEND_TURN_MAX_FILE_BYTES)),
   source: optional2(PastedTextAttachmentSource)
 });
 var ChatUnknownAttachment = Struct({
@@ -112689,7 +113138,7 @@ var UploadChatImageAttachment = Struct({
   type: Literal2("image"),
   name: TrimmedNonEmptyString.check(isMaxLength(255)),
   mimeType: TrimmedNonEmptyString.check(isMaxLength(100), isPattern2(/^image\//i)),
-  sizeBytes: NonNegativeInt.check(isLessThanOrEqualTo5(PROVIDER_SEND_TURN_MAX_IMAGE_BYTES)),
+  sizeBytes: NonNegativeInt.check(isLessThanOrEqualTo6(PROVIDER_SEND_TURN_MAX_IMAGE_BYTES)),
   dataUrl: TrimmedNonEmptyString.check(isMaxLength(PROVIDER_SEND_TURN_MAX_IMAGE_DATA_URL_CHARS)),
   source: optional2(SnapShotSource)
 });
@@ -112824,7 +113273,7 @@ var ComposerContextReferenceId = TrimmedNonEmptyString.check(isMaxLength(CONTEXT
 var ComposerContextKind = TrimmedNonEmptyString.check(isPattern2(CONTEXT_KIND_PATTERN));
 var ContextAttachmentId = TrimmedNonEmptyString.check(isMaxLength(CONTEXT_ID_MAX_CHARS), isPattern2(CONTEXT_ID_PATTERN));
 var ContextLabel = String6.check(isMaxLength(COMPOSER_CONTEXT_LABEL_MAX_CHARS));
-var BoundedString = (max5) => String6.check(isMaxLength(max5));
+var BoundedString = (max6) => String6.check(isMaxLength(max6));
 var ShortString = BoundedString(COMPOSER_CONTEXT_SHORT_STRING_MAX_CHARS);
 var NullableShortString = NullOr(ShortString);
 var PageUrl = BoundedString(COMPOSER_CONTEXT_PAGE_URL_MAX_CHARS);
@@ -113743,7 +114192,7 @@ var remove5 = (self2, value3) => filter6(self2, (v) => v !== value3);
 // node_modules/effect/dist/PubSub.js
 var TypeId34 = "~effect/PubSub";
 var SubscriptionTypeId = "~effect/PubSub/Subscription";
-var make31 = (options) => sync2(() => makePubSubUnsafe(options.atomicPubSub(), new Map, makeUnsafe3(), makeUnsafe8(false), make29(false), options.strategy(), make29(none2())));
+var make31 = (options) => sync3(() => makePubSubUnsafe(options.atomicPubSub(), new Map, makeUnsafe3(), makeUnsafe8(false), make29(false), options.strategy(), make29(none2())));
 var sliding = (capacity) => make31({
   atomicPubSub: () => makeAtomicBounded(capacity),
   strategy: () => new SlidingStrategy
@@ -113803,7 +114252,7 @@ var unsubscribe = (self2) => uninterruptible2(withFiber2((state) => {
   return forEach2(takeAll(self2.pollers), (d) => interruptWith(d, state.id), {
     discard: true,
     concurrency: "unbounded"
-  }).pipe(tap2(() => sync2(() => {
+  }).pipe(tap2(() => sync3(() => {
     self2.subscribers.delete(self2.subscription);
     self2.subscription.unsubscribe();
     self2.replayWindow.close();
@@ -113849,7 +114298,7 @@ var pollForItem = (self2) => callbackNoSignal((resume) => {
   if (deferred.effect)
     return resume(deferred.effect);
   deferred.resumes = [resume];
-  return sync2(() => remove5(self2.pollers, deferred));
+  return sync3(() => remove5(self2.pollers, deferred));
 }, self2);
 var AbsentValue = /* @__PURE__ */ Symbol.for("effect/PubSub/AbsentValue");
 var addSubscribers = (subscribers, subscription, pollers) => {
@@ -114592,7 +115041,7 @@ class SlidingStrategy {
     return void_3;
   }
   handleSurplus(pubsub, subscribers, elements, _isShutdown, ended) {
-    return sync2(() => {
+    return sync3(() => {
       if (isSome2(ended.current))
         return false;
       this.slidingPublishUnsafe(pubsub, elements);
@@ -114931,10 +115380,10 @@ var shutdownUnsafe = (self2) => {
   return true;
 };
 var takeAll3 = (self2) => takeBetween(self2, 1, Number.POSITIVE_INFINITY);
-var takeBetween = /* @__PURE__ */ dual(3, (self2, min6, max5) => {
-  min6 = normalize(min6);
-  max5 = normalize(max5);
-  return suspendTake(() => takeBetweenUnsafe(self2, min6, max5) ?? andThen(awaitTake(self2, () => canTake(self2, min6)), takeBetween(self2, min6, max5)));
+var takeBetween = /* @__PURE__ */ dual(3, (self2, min7, max6) => {
+  min7 = normalize(min7);
+  max6 = normalize(max6);
+  return suspendTake(() => takeBetweenUnsafe(self2, min7, max6) ?? andThen(awaitTake(self2, () => canTake(self2, min7)), takeBetween(self2, min7, max6)));
 });
 var take2 = /* @__PURE__ */ makePrimitive({
   op: "QueueTake",
@@ -114998,15 +115447,15 @@ var scheduleReleaseTaker = (self2) => {
     releaseTakers(self2);
   }, 0);
 };
-var takeBetweenUnsafe = (self2, min6, max5) => {
+var takeBetweenUnsafe = (self2, min7, max6) => {
   if (self2.state._tag === "Done") {
     return self2.state.exit;
-  } else if (max5 <= 0 || min6 <= 0) {
+  } else if (max6 <= 0 || min7 <= 0) {
     return exitSucceed([]);
-  } else if (!canTake(self2, min6)) {
+  } else if (!canTake(self2, min7)) {
     return;
   }
-  const messages = self2.messages.length > 0 ? takeN(self2.messages, max5) : [takeOfferUnsafe(self2.state.offers)];
+  const messages = self2.messages.length > 0 ? takeN(self2.messages, max6) : [takeOfferUnsafe(self2.state.offers)];
   releaseCapacity(self2);
   return exitSucceed(messages);
 };
@@ -115017,7 +115466,7 @@ var suspendTake = /* @__PURE__ */ makePrimitive({
     return isExit(effect2) ? effect2[evaluate](fiber2) : effect2;
   }
 });
-var canTake = (self2, min6) => self2.messages.length >= (self2.state._tag === "Closing" ? 1 : Math.min(min6, self2.capacity || 1)) || self2.capacity <= 0 && self2.state._tag !== "Done" && self2.state.offers.size > 0;
+var canTake = (self2, min7) => self2.messages.length >= (self2.state._tag === "Closing" ? 1 : Math.min(min7, self2.capacity || 1)) || self2.capacity <= 0 && self2.state._tag !== "Done" && self2.state.offers.size > 0;
 var awaitTake = (self2, ready) => callbackNoSignal((resume) => {
   if (self2.state._tag === "Done")
     return resume(self2.state.exit);
@@ -115322,7 +115771,7 @@ var acquireUseRelease3 = (acquire, use, release) => fromTransformBracket(fnUntra
   }));
   return yield* toTransform(use(value3))(upstream, scope3);
 }));
-var fromIterator = (iterator) => fromPull(sync2(() => {
+var fromIterator = (iterator) => fromPull(sync3(() => {
   const iter = iterator();
   return suspend2(() => {
     const state = iter.next();
@@ -115331,7 +115780,7 @@ var fromIterator = (iterator) => fromPull(sync2(() => {
 }));
 var fromIteratorArray = (iterator, chunkSize = DefaultChunkSize) => {
   const size6 = normalizeNonEmpty(chunkSize);
-  return fromPull(sync2(() => {
+  return fromPull(sync3(() => {
     const iter = iterator();
     let done4 = none2();
     return suspend2(() => {
@@ -115359,7 +115808,7 @@ var empty12 = /* @__PURE__ */ fromPull(/* @__PURE__ */ succeed7(/* @__PURE__ */ 
 var fail12 = (error) => fromPull(succeed7(fail7(error)));
 var failCause6 = (cause) => fromPull(failCause4(cause));
 var die5 = (defect) => failCause6(die3(defect));
-var fromEffect = (effect2) => fromPull(sync2(() => {
+var fromEffect = (effect2) => fromPull(sync3(() => {
   let done4 = false;
   return suspend2(() => {
     if (done4)
@@ -115399,9 +115848,9 @@ var readableStreamToPullUnsafe = (options) => {
       }
     });
   });
-  return as2(addFinalizer2(options.scope, options.releaseLockOnEnd ? sync2(() => reader.releaseLock()) : promise2(() => reader.cancel().catch((error) => reader.closed.then(() => Promise.reject(error), constVoid))).pipe(ensuring2(sync2(() => reader.releaseLock())))), pull);
+  return as2(addFinalizer2(options.scope, options.releaseLockOnEnd ? sync3(() => reader.releaseLock()) : promise2(() => reader.cancel().catch((error) => reader.closed.then(() => Promise.reject(error), constVoid))).pipe(ensuring2(sync3(() => reader.releaseLock())))), pull);
 };
-var map11 = /* @__PURE__ */ dual(2, (self2, f) => transformPull(self2, (pull) => sync2(() => {
+var map11 = /* @__PURE__ */ dual(2, (self2, f) => transformPull(self2, (pull) => sync3(() => {
   let i = 0;
   return map7(pull, (o) => f(o, i++));
 })));
@@ -115690,7 +116139,7 @@ var merge3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]) && isChannel(ar
   yield* runSide("right", right, forkUnsafe2(forkedScope));
   return take2(queue);
 })));
-var decodeText = (encoding, options) => fromTransform((upstream, _scope) => sync2(() => {
+var decodeText = (encoding, options) => fromTransform((upstream, _scope) => sync3(() => {
   const decoder4 = new TextDecoder(encoding, options);
   const streamOptions = {
     stream: true
@@ -115715,7 +116164,7 @@ var interruptWhen = /* @__PURE__ */ dual(2, (self2, effect2) => merge3(self2, fr
   haltStrategy: "either"
 }));
 var onExit3 = /* @__PURE__ */ dual(2, (self2, finalizer) => fromTransformBracket((upstream, scope3, forkedScope) => addFinalizerExit(forkedScope, finalizer).pipe(andThen2(toTransform(self2)(upstream, scope3)))));
-var onFirst = /* @__PURE__ */ dual(2, (self2, onFirst2) => transformPull(self2, (pull) => sync2(() => {
+var onFirst = /* @__PURE__ */ dual(2, (self2, onFirst2) => transformPull(self2, (pull) => sync3(() => {
   let isFirst = true;
   const pullFirst = tap2(pull, (element) => {
     isFirst = false;
@@ -115820,7 +116269,7 @@ class SseError extends (/* @__PURE__ */ TaggedError2("SseError")) {
   }
 }
 var defaultMaxEventSize = 10 * 1024 * 1024;
-var decode7 = (options) => fromTransform((upstream, _scope) => sync2(() => {
+var decode7 = (options) => fromTransform((upstream, _scope) => sync3(() => {
   let buffer = [];
   let failure;
   const parser = makeParser((event) => {
@@ -116116,7 +116565,7 @@ var TypeId39 = "~effect/Stream";
 var isStream = (u) => hasProperty2(u, TypeId39);
 var fromChannel2 = fromChannel;
 var fromEffect2 = (effect2) => fromChannel2(fromEffect(map7(effect2, of)));
-var tick = (interval) => fromPull2(sync2(() => {
+var tick = (interval) => fromPull2(sync3(() => {
   let first = true;
   const effect2 = succeed7(of(undefined));
   const delayed = delay2(effect2, interval);
@@ -116197,7 +116646,7 @@ var take4 = /* @__PURE__ */ dual(2, (self2, n) => {
   const count = normalize(n);
   return count === 0 ? empty13 : takeUntil(self2, (_, i) => i === count - 1);
 });
-var takeUntil = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self2, predicate, options) => transformPull2(self2, (pull, _scope) => sync2(() => {
+var takeUntil = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self2, predicate, options) => transformPull2(self2, (pull, _scope) => sync3(() => {
   let i = 0;
   let done4 = false;
   const pump = flatMap4(suspend2(() => done4 ? done3() : pull), (chunk) => {
@@ -116215,7 +116664,7 @@ var drop = /* @__PURE__ */ dual(2, (self2, n) => {
   const count = normalize(n);
   if (count === 0)
     return self2;
-  return transformPull2(self2, (pull, _scope) => sync2(() => {
+  return transformPull2(self2, (pull, _scope) => sync3(() => {
     let dropped = 0;
     const pump = pull.pipe(flatMap4((chunk) => {
       if (dropped >= count)
@@ -116228,7 +116677,7 @@ var drop = /* @__PURE__ */ dual(2, (self2, n) => {
     return pump;
   }));
 });
-var dropWhile = /* @__PURE__ */ dual(2, (self2, predicate) => transformPull2(self2, (pull, _scope) => sync2(() => {
+var dropWhile = /* @__PURE__ */ dual(2, (self2, predicate) => transformPull2(self2, (pull, _scope) => sync3(() => {
   let dropping3 = true;
   let index3 = 0;
   const filtered = flatMap4(pull, (arr) => {
@@ -116259,7 +116708,7 @@ var mapAccum2 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self2, init
 var emptyArr = /* @__PURE__ */ empty3();
 var pipeThroughChannel = /* @__PURE__ */ dual(2, (self2, channel2) => fromChannel2(pipeTo(self2.channel, channel2)));
 var changes = (self2) => changesWith(self2, equals);
-var changesWith = /* @__PURE__ */ dual(2, (self2, f) => transformPull2(self2, (pull, _scope) => sync2(() => {
+var changesWith = /* @__PURE__ */ dual(2, (self2, f) => transformPull2(self2, (pull, _scope) => sync3(() => {
   let first = true;
   let last;
   return flatMap4(pull, function loop(arr) {
@@ -116326,7 +116775,7 @@ var toReadableStreamWith = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (
   const onAbort = () => fiber2.interruptUnsafe();
   return new ReadableStream({
     start(controller) {
-      fiber2 = runFork2(provideContext2(runForEach(transformPull(self2.channel, (pull) => succeed7(latch.whenOpen(pull))), (chunk) => sync2(() => {
+      fiber2 = runFork2(provideContext2(runForEach(transformPull(self2.channel, (pull) => succeed7(latch.whenOpen(pull))), (chunk) => sync3(() => {
         latch.closeUnsafe();
         for (let i = 0;i < chunk.length; i++) {
           controller.enqueue(chunk[i]);
@@ -117429,7 +117878,7 @@ class WebSocketConstructor extends (/* @__PURE__ */ Service()("@effect/platform/
 var makeWebSocket = (url, options) => WebSocketConstructor.use((makeWs) => fromWebSocket(acquireRelease2((typeof url === "string" ? succeed7(url) : url).pipe(map7((url2) => makeWs(url2, options?.headers === undefined ? options?.protocols : {
   protocols: options.protocols,
   headers: options.headers
-}))), (ws) => sync2(() => ws.close(1000))), options));
+}))), (ws) => sync3(() => ws.close(1000))), options));
 var isPausable = (ws) => ("pause" in ws) && typeof ws.pause === "function";
 var fromWebSocket = (acquire, options) => withFiber2((fiber2) => {
   let currentWS;
@@ -117564,7 +118013,7 @@ var fromWebSocket = (acquire, options) => withFiber2((fiber2) => {
     ws.addEventListener("close", onClose, {
       once: true
     });
-    yield* addFinalizer2(scope3, sync2(() => {
+    yield* addFinalizer2(scope3, sync3(() => {
       fail14(closeError(1006));
       ws.removeEventListener("message", onMessage);
       ws.addEventListener("error", constVoid);
@@ -117600,7 +118049,7 @@ var fromWebSocket = (acquire, options) => withFiber2((fiber2) => {
         ws.addEventListener("open", onOpen, {
           once: true
         });
-        return sync2(() => {
+        return sync3(() => {
           if (openWaiter?.resume === resume)
             openWaiter = undefined;
           cleanup();
@@ -117629,7 +118078,7 @@ var fromWebSocket = (acquire, options) => withFiber2((fiber2) => {
         if (error !== undefined)
           return resume(fail7(error));
         waiter = resume;
-        return sync2(() => {
+        return sync3(() => {
           if (waiter === resume)
             waiter = undefined;
         });
@@ -117637,7 +118086,7 @@ var fromWebSocket = (acquire, options) => withFiber2((fiber2) => {
       upgrade: SocketUpgradeError.unsupported
     };
   }).pipe(updateContext2((input) => merge(acquireContext, input)));
-  const reader = disableReconnects ? suspend2(() => terminalError !== undefined ? fail7(terminalError) : tapError2(connect, (error) => sync2(() => terminate(error)))) : connect;
+  const reader = disableReconnects ? suspend2(() => terminalError !== undefined ? fail7(terminalError) : tapError2(connect, (error) => sync3(() => terminate(error)))) : connect;
   const write = (chunk) => suspend2(() => {
     if (terminalError !== undefined)
       return fail7(terminalError);
@@ -118814,7 +119263,7 @@ var ExecutionEnvironmentCapabilities = Struct({
   attachmentUploads: optionalKey2(Boolean3),
   questionAttachments: optionalKey2(Boolean3),
   fileAttachments: optionalKey2(Struct({
-    maxUploadBytes: Int.check(isGreaterThanOrEqualTo4(1))
+    maxUploadBytes: Int.check(isGreaterThanOrEqualTo5(1))
   })),
   pullRequests: optionalKey2(Boolean3),
   pullRequestChecks: optionalKey2(Boolean3),
@@ -119112,23 +119561,23 @@ var makeUnsafe10 = (value3) => {
   self2.ref = make29(value3);
   return self2;
 };
-var make37 = (value3) => sync2(() => makeUnsafe10(value3));
-var get8 = (self2) => sync2(() => self2.ref.current);
-var set7 = /* @__PURE__ */ dual(2, (self2, value3) => sync2(() => set4(self2.ref, value3)));
-var getAndSet = /* @__PURE__ */ dual(2, (self2, value3) => sync2(() => {
+var make37 = (value3) => sync3(() => makeUnsafe10(value3));
+var get8 = (self2) => sync3(() => self2.ref.current);
+var set7 = /* @__PURE__ */ dual(2, (self2, value3) => sync3(() => set4(self2.ref, value3)));
+var getAndSet = /* @__PURE__ */ dual(2, (self2, value3) => sync3(() => {
   const current2 = self2.ref.current;
   self2.ref.current = value3;
   return current2;
 }));
-var modify3 = /* @__PURE__ */ dual(2, (self2, f) => sync2(() => {
+var modify3 = /* @__PURE__ */ dual(2, (self2, f) => sync3(() => {
   const [b, a] = f(self2.ref.current);
   self2.ref.current = a;
   return b;
 }));
-var update = /* @__PURE__ */ dual(2, (self2, f) => sync2(() => {
+var update = /* @__PURE__ */ dual(2, (self2, f) => sync3(() => {
   self2.ref.current = f(self2.ref.current);
 }));
-var updateAndGet = /* @__PURE__ */ dual(2, (self2, f) => sync2(() => self2.ref.current = f(self2.ref.current)));
+var updateAndGet = /* @__PURE__ */ dual(2, (self2, f) => sync3(() => self2.ref.current = f(self2.ref.current)));
 
 // node_modules/effect/dist/http/HttpClient.js
 var TypeId48 = "~effect/http/HttpClient";
@@ -119194,7 +119643,7 @@ var make38 = (f) => makeWith2((effect2) => flatMap4(effect2, (request) => withFi
     return failCause4(cause);
   }
   const url = urlResult.success;
-  const send = (request2) => scope3 === undefined ? f(request2, url, controller.signal, fiber2) : flatMap4(addFinalizer2(scope3, sync2(() => controller.abort())), () => f(request2, url, controller.signal, fiber2));
+  const send = (request2) => scope3 === undefined ? f(request2, url, controller.signal, fiber2) : flatMap4(addFinalizer2(scope3, sync3(() => controller.abort())), () => f(request2, url, controller.signal, fiber2));
   const exchange = (request2, onResponse) => uninterruptibleMask2((restore) => matchCauseEffect2(restore(send(request2)), {
     onSuccess: (response) => {
       response = trackResponse(response, controller, scope3 !== undefined, urlParamsRedactedNames, redactedPath);
@@ -119355,9 +119804,9 @@ var withRateLimiter = /* @__PURE__ */ dual(2, (self2, options2) => {
     const key5 = resolveKey(request);
     const tokens = Math.max(resolveTokens(request), 1);
     const budget = getBudget(key5);
-    const now2 = clock.currentTimeMillisUnsafe();
-    if (budget.resetAt > now2 && budget.remaining - (budget.sent - budget.observed) < tokens) {
-      return flatMap4(sleep2(budget.resetAt - now2), () => loop(effect2, request, retries));
+    const now3 = clock.currentTimeMillisUnsafe();
+    if (budget.resetAt > now3 && budget.remaining - (budget.sent - budget.observed) < tokens) {
+      return flatMap4(sleep2(budget.resetAt - now3), () => loop(effect2, request, retries));
     }
     const sent = budget.sent += tokens;
     const current2 = getState(key5);
@@ -119577,11 +120026,11 @@ var parseNumberHeader = (value3) => {
   if (value3 === undefined) {
     return;
   }
-  const match8 = /-?\d+(?:\.\d+)?/.exec(value3);
-  if (match8 === null) {
+  const match9 = /-?\d+(?:\.\d+)?/.exec(value3);
+  if (match9 === null) {
     return;
   }
-  const parsed = Number(match8[0]);
+  const parsed = Number(match9[0]);
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 var getHeader = (headers, ...keys3) => {
@@ -119597,14 +120046,14 @@ var tap4 = /* @__PURE__ */ dual(2, (self2, f) => transformResponse(self2, tap2(f
 var tapError4 = /* @__PURE__ */ dual(2, (self2, f) => transformResponse(self2, tapError2(f)));
 var tapRequest = /* @__PURE__ */ dual(2, (self2, f) => makeWith2(self2.postprocess, (request) => tap2(self2.preprocess(request), f)));
 var withCookiesRef = /* @__PURE__ */ dual(2, (self2, ref) => {
-  const now2 = () => getCurrent().getRef(Clock).currentTimeMillisUnsafe();
+  const now3 = () => getCurrent().getRef(Clock).currentTimeMillisUnsafe();
   const addCookies = (request) => map7(get8(ref), (cookies) => {
-    const header = toRequestCookieHeader(cookies, request.url, now2());
+    const header = toRequestCookieHeader(cookies, request.url, now3());
     if (header === undefined)
       return request;
     return setHeader(request, "cookie", header);
   });
-  return makeWith2((request) => tap2(self2.postprocess(flatMap4(request, addCookies)), (response) => update(ref, mergeIntoArray(response.url, response.cookies, now2()))), self2.preprocess);
+  return makeWith2((request) => tap2(self2.postprocess(flatMap4(request, addCookies)), (response) => update(ref, mergeIntoArray(response.url, response.cookies, now3()))), self2.preprocess);
 });
 var withScope = (self2) => transformResponse(self2, provideServiceEffect2(RequestScope, scope2));
 var withBaggage = (self2) => mapRequestEffect(self2, (request) => request.headers.baggage !== undefined ? succeed7(request) : map7(CurrentBaggage, (baggage) => {
@@ -119639,7 +120088,7 @@ var followRedirects = /* @__PURE__ */ dual((args2) => isHttpClient(args2[0]), (s
       const hash2 = url.hash === "" ? none2() : some2(url.hash.slice(1));
       url.hash = "";
       nextRequest = makeWith(nextRequest.method, url.href, empty11, hash2, url.origin === new URL(response.request.url).origin ? nextRequest.headers : removeMany2(nextRequest.headers, crossOriginHeaders), nextRequest.body);
-      return andThen2(sync2(() => responseControllers.get(response)?.abort()), updateService2(loop(succeed7(nextRequest), redirects + 1), CurrentClientPath, withoutTemplate));
+      return andThen2(sync3(() => responseControllers.get(response)?.abort()), updateService2(loop(succeed7(nextRequest), redirects + 1), CurrentClientPath, withoutTemplate));
     });
   });
   return loop(request, 0);
@@ -119718,7 +120167,7 @@ class InterruptibleResponse {
   applyInterrupt(effect2) {
     return suspend2(() => {
       responseRegistry.unregister(this.original);
-      return onInterrupt2(effect2, () => sync2(() => {
+      return onInterrupt2(effect2, () => sync3(() => {
         this.controller.abort();
       }));
     });
@@ -119768,7 +120217,7 @@ class InterruptibleResponse {
   get stream() {
     return suspend5(() => {
       responseRegistry.unregister(this.original);
-      return ensuring4(this.original.stream, sync2(() => {
+      return ensuring4(this.original.stream, sync3(() => {
         this.controller.abort();
       }));
     });
@@ -119790,22 +120239,22 @@ var retryAfterHeaderOf = (input) => {
   return response?.headers["retry-after"];
 };
 var retryAfterOf = (input, nowMillis) => parseRetryAfter2(nowMillis, retryAfterHeaderOf(input));
-var retryAfterAtMost = (max5) => {
-  const limit = fromInputUnsafe(max5);
+var retryAfterAtMost = (max6) => {
+  const limit = fromInputUnsafe(max6);
   return ({
     input,
-    now: now2
+    now: now3
   }) => {
-    const delay3 = retryAfterDelay2(now2, retryAfterHeaderOf(input));
+    const delay3 = retryAfterDelay2(now3, retryAfterHeaderOf(input));
     return delay3 === undefined || isLessThanOrEqualTo2(delay3, limit);
   };
 };
-var withRetryAfter = (schedule2) => fromStep(map7(toStep(schedule2), (step) => (now2, input) => {
-  const retryAfter = retryAfterOf(input, now2);
+var withRetryAfter = (schedule2) => fromStep(map7(toStep(schedule2), (step) => (now3, input) => {
+  const retryAfter = retryAfterOf(input, now3);
   if (retryAfter === undefined) {
-    return step(now2, input);
+    return step(now3, input);
   }
-  return map7(step(now2, input), ([output, delay3]) => [output, max2(delay3, retryAfter)]);
+  return map7(step(now3, input), ([output, delay3]) => [output, max2(delay3, retryAfter)]);
 }));
 var isTooManyRequestsHttpClientError = (error) => isHttpClientError(error) && error.reason._tag === "StatusCodeError" && error.reason.response.status === 429;
 var isTransientResponse = (response) => response.status === 408 || response.status === 429 || response.status === 500 || response.status === 502 || response.status === 503 || response.status === 504;
@@ -120527,9 +120976,9 @@ var reflect = (self2, options2) => {
 };
 var extractResponseContent = (schemas, getStatus) => {
   const map13 = new Map;
-  schemas.forEach(add4);
+  schemas.forEach(add5);
   return map13;
-  function add4(schema2) {
+  function add5(schema2) {
     const body = isWithHeaders(schema2) ? schema2.schema : schema2;
     if (isStreamSchema(body) || isUpgrade(body))
       return;
@@ -122877,7 +123326,7 @@ var ProjectEntryKind = Literals(["file", "directory"]);
 var ProjectSearchEntriesInput = Struct({
   cwd: TrimmedNonEmptyString,
   query: TrimmedString.check(isMaxLength(256)),
-  limit: PositiveInt.check(isLessThanOrEqualTo5(PROJECT_SEARCH_ENTRIES_MAX_LIMIT)),
+  limit: PositiveInt.check(isLessThanOrEqualTo6(PROJECT_SEARCH_ENTRIES_MAX_LIMIT)),
   kind: optional2(ProjectEntryKind),
   imageOnly: optional2(Boolean3)
 });
@@ -122893,7 +123342,7 @@ var ProjectSearchEntriesResult = Struct({
 var ProjectSearchContentsInput = Struct({
   cwd: TrimmedNonEmptyString,
   query: String6.check(isNonEmpty2(), isMaxLength(PROJECT_SEARCH_CONTENTS_QUERY_MAX_LENGTH)),
-  limit: PositiveInt.check(isLessThanOrEqualTo5(PROJECT_SEARCH_CONTENTS_MAX_LIMIT)),
+  limit: PositiveInt.check(isLessThanOrEqualTo6(PROJECT_SEARCH_CONTENTS_MAX_LIMIT)),
   caseSensitive: Boolean3,
   wholeWord: Boolean3,
   useRegex: Boolean3
@@ -123517,7 +123966,7 @@ var OrchestrationV2LimitRecoveryUpdate = Struct({
 var OrchestrationV2ThreadOpens = Struct({
   openedAt: Finite,
   scoredAt: optional2(Finite),
-  score: Finite.check(isGreaterThanOrEqualTo4(0)),
+  score: Finite.check(isGreaterThanOrEqualTo5(0)),
   picks: ArraySchema(Struct({ query: String6.check(isMaxLength(32)), at: Finite })).check(isMaxLength(3))
 });
 var LenientThreadOpens = NullOr(OrchestrationV2ThreadOpens).pipe(catchDecoding(() => succeedSome2(null)));
@@ -123717,6 +124166,9 @@ var OrchestrationV2RunOutputSubmitted = Struct({
   runId: RunId,
   output: OrchestrationV2RunOutput
 });
+function orchestrationV2RunWorkStartedAt(run3) {
+  return run3.workStartedAt ?? run3.startedAt ?? run3.requestedAt;
+}
 var OrchestrationV2RunAttempt = Struct({
   id: RunAttemptId,
   nativeThreadId: optional2(String6),
@@ -124077,6 +124529,19 @@ var OrchestrationV2ProviderTurn = Struct({
   model: optional2(TrimmedNonEmptyString),
   promptDropped: optional2(Literal2(true))
 });
+function isDeliveredProviderTurn(turn) {
+  return turn.promptDropped !== true;
+}
+function latestProviderTurnForAttempt(providerTurns, attemptId) {
+  let latest;
+  for (const turn of providerTurns) {
+    if (attemptId == null || turn.runAttemptId !== attemptId)
+      continue;
+    if (latest === undefined || turn.ordinal > latest.ordinal)
+      latest = turn;
+  }
+  return latest;
+}
 function isQueuedProviderThreadPlaceholder(providerThread) {
   return providerThread.status === "not_loaded" && providerThread.firstRunOrdinal === null && providerThread.nativeThreadRef === null && providerThread.providerSessionId === null;
 }
@@ -126956,8 +127421,8 @@ var RelayDeviceRegistrationRequest = Struct({
   deviceId: TrimmedNonEmptyString,
   label: TrimmedNonEmptyString,
   platform: RelayAgentAwarenessPlatform,
-  iosMajorVersion: optional2(Int.check(isGreaterThanOrEqualTo4(18))),
-  androidApiLevel: optional2(Int.check(isGreaterThanOrEqualTo4(24))),
+  iosMajorVersion: optional2(Int.check(isGreaterThanOrEqualTo5(18))),
+  androidApiLevel: optional2(Int.check(isGreaterThanOrEqualTo5(24))),
   appVersion: optional2(TrimmedNonEmptyString),
   bundleId: optional2(TrimmedNonEmptyString),
   apsEnvironment: optional2(RelayApnsEnvironment),
@@ -126969,7 +127434,7 @@ var RelayClientDeviceRecord = Struct({
   deviceId: TrimmedNonEmptyString,
   label: TrimmedNonEmptyString,
   platform: RelayAgentAwarenessPlatform,
-  iosMajorVersion: NullOr(Int.check(isGreaterThanOrEqualTo4(18))),
+  iosMajorVersion: NullOr(Int.check(isGreaterThanOrEqualTo5(18))),
   androidApiLevel: optional2(NullOr(Int)),
   appVersion: NullOr(TrimmedNonEmptyString),
   notifications: Struct({
@@ -126991,7 +127456,7 @@ var RelayListDevicesResponseV1 = Struct({
   devices: ArraySchema(Struct({
     ...RelayClientDeviceRecord.fields,
     platform: Literal2("ios"),
-    iosMajorVersion: Int.check(isGreaterThanOrEqualTo4(18))
+    iosMajorVersion: Int.check(isGreaterThanOrEqualTo5(18))
   }))
 });
 var RelayLiveActivityRegistrationRequest = Struct({
@@ -127027,7 +127492,7 @@ var RelayAgentActivityAggregateRow = Struct({
 var RelayAgentActivityAggregateState = Struct({
   title: TrimmedNonEmptyString,
   subtitle: TrimmedNonEmptyString,
-  activeCount: Int.check(isGreaterThanOrEqualTo4(0)),
+  activeCount: Int.check(isGreaterThanOrEqualTo5(0)),
   updatedAt: TrimmedNonEmptyString,
   activities: ArraySchema(RelayAgentActivityAggregateRow)
 });
@@ -127043,7 +127508,7 @@ var RelayManagedEndpoint = Struct({
 });
 var RelayManagedEndpointOrigin = Struct({
   localHttpHost: TrimmedNonEmptyString,
-  localHttpPort: Int.check(isGreaterThanOrEqualTo4(1), isLessThanOrEqualTo5(65535))
+  localHttpPort: Int.check(isGreaterThanOrEqualTo5(1), isLessThanOrEqualTo6(65535))
 });
 var RelayManagedEndpointRuntimeConfig = Struct({
   providerKind: RelayManagedEndpointProviderKind,
@@ -127469,7 +127934,7 @@ var RelayDpopAccessTokenResponse = Struct({
   access_token: TrimmedNonEmptyString,
   issued_token_type: Literal2(RelayAccessTokenType),
   token_type: Literal2("DPoP"),
-  expires_in: Int.check(isGreaterThan4(0)),
+  expires_in: Int.check(isGreaterThan5(0)),
   scope: TrimmedNonEmptyString
 });
 var RelayBearerRequestHeaders = Struct({
@@ -130067,7 +130532,7 @@ var ClientSettingsSchema = Struct({
   mathRenderingEnabled: Boolean3.pipe(withDecodingDefault(succeed7(false)))
 });
 var DEFAULT_CLIENT_SETTINGS = decodeSync2(ClientSettingsSchema)({});
-var UsageModelTokenPrice = Number6.check(isFinite4(), isGreaterThanOrEqualTo4(0));
+var UsageModelTokenPrice = Number6.check(isFinite4(), isGreaterThanOrEqualTo5(0));
 var UsageModelPriceOverride = Struct({
   inputCostPerMillionTokens: UsageModelTokenPrice,
   outputCostPerMillionTokens: UsageModelTokenPrice,
@@ -130456,7 +130921,7 @@ var DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT = 500;
 var MAX_WORKFLOW_SKIPPED_RUNS_KEPT = 1e4;
 var WorkflowSkippedRunsKept = Int.check(isBetween2({ minimum: 0, maximum: MAX_WORKFLOW_SKIPPED_RUNS_KEPT }));
 var UsageHistoryRetentionDays = Union2([
-  Int.check(isGreaterThan4(0)),
+  Int.check(isGreaterThan5(0)),
   Literal2("unlimited")
 ]);
 var CloudSpeechCredential = SettingsSecretValue.pipe(withDecodingDefault(succeed7("")));
@@ -131176,14 +131641,14 @@ var DesktopPreviewRecordingInputSchema = Union2([
     phase: Literals(["move", "down", "up", "click"]),
     x: Finite,
     y: Finite,
-    width: Finite.check(isGreaterThan4(0)),
-    height: Finite.check(isGreaterThan4(0))
+    width: Finite.check(isGreaterThan5(0)),
+    height: Finite.check(isGreaterThan5(0))
   }),
   Struct({
     type: Literal2("key"),
     label: NullOr(String6.check(isMaxLength(100))),
     held: Boolean3,
-    width: Finite.check(isGreaterThan4(0))
+    width: Finite.check(isGreaterThan5(0))
   }),
   Struct({ type: Literal2("clear") })
 ]);
@@ -131307,13 +131772,13 @@ var DesktopPreviewTabInputSchema = Struct({
 });
 var DesktopPreviewCreateTabInputSchema = Struct({
   tabId: DesktopPreviewTabIdSchema,
-  zoomFactor: optional2(Number6.check(isGreaterThan4(0))),
+  zoomFactor: optional2(Number6.check(isGreaterThan5(0))),
   colorScheme: optional2(DesktopPreviewColorSchemeSchema),
   serverTab: optional2(Struct({ threadId: TrimmedNonEmptyString, tabId: TrimmedNonEmptyString }))
 });
 var DesktopPreviewRegisterWebviewInputSchema = Struct({
   tabId: DesktopPreviewTabIdSchema,
-  webContentsId: Int.check(isGreaterThan4(0))
+  webContentsId: Int.check(isGreaterThan5(0))
 });
 var DesktopPreviewNavigateInputSchema = Struct({
   tabId: DesktopPreviewTabIdSchema,
@@ -131348,7 +131813,7 @@ var DesktopPreviewSetColorSchemeInputSchema = Struct({
 });
 var DesktopPreviewSetZoomFactorInputSchema = Struct({
   tabId: DesktopPreviewTabIdSchema,
-  zoomFactor: Number6.check(isGreaterThan4(0))
+  zoomFactor: Number6.check(isGreaterThan5(0))
 });
 var DesktopPreviewFindInPageInputSchema = Struct({
   tabId: DesktopPreviewTabIdSchema,
@@ -131380,7 +131845,7 @@ var DesktopPreviewArtifactInputSchema = Struct({
 });
 var DesktopPreviewReadArtifactInputSchema = Struct({
   artifactId: String6.check(isTrimmed()).check(isNonEmpty2()),
-  maxBytes: Int.check(isGreaterThan4(0))
+  maxBytes: Int.check(isGreaterThan5(0))
 });
 var DesktopPreviewRecordingSaveInputSchema = Struct({
   tabId: DesktopPreviewTabIdSchema,
@@ -131411,8 +131876,8 @@ var DesktopPreviewAnnotationVoiceConfigSchema = Struct({
 var DesktopPreviewAnnotationVoiceEventSchema = Struct({
   sessionId: String6.check(isMaxLength(64)),
   text: String6.check(isMaxLength(1e5)),
-  cursor: Int.check(isGreaterThanOrEqualTo4(0)),
-  selectionEnd: optional2(Int.check(isGreaterThanOrEqualTo4(0))),
+  cursor: Int.check(isGreaterThanOrEqualTo5(0)),
+  selectionEnd: optional2(Int.check(isGreaterThanOrEqualTo5(0))),
   action: Literals([
     "sync",
     "start",
@@ -131467,8 +131932,8 @@ var historyEncoder = new TextEncoder;
 var historyDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
 var SEQUENCE_OSC = 6;
 var TrimmedNonEmptyStringSchema2 = TrimmedNonEmptyString;
-var TerminalColsSchema = Int.check(isGreaterThanOrEqualTo4(1)).check(isLessThanOrEqualTo5(1000));
-var TerminalRowsSchema = Int.check(isGreaterThanOrEqualTo4(1)).check(isLessThanOrEqualTo5(500));
+var TerminalColsSchema = Int.check(isGreaterThanOrEqualTo5(1)).check(isLessThanOrEqualTo6(1000));
+var TerminalRowsSchema = Int.check(isGreaterThanOrEqualTo5(1)).check(isLessThanOrEqualTo6(500));
 var TerminalIdSchema = TrimmedNonEmptyStringSchema2.check(isMaxLength(128));
 var TerminalEnvKeySchema = String6.check(isPattern2(/^[A-Za-z_][A-Za-z0-9_]*$/)).check(isMaxLength(128));
 var TerminalEnvValueSchema = String6.check(isMaxLength(8192));
@@ -131505,7 +131970,7 @@ var TerminalAttachInput = Struct({
   stopOnSettle: optional2(Boolean3),
   restartIfNotRunning: optional2(Boolean3),
   resume: optional2(Boolean3),
-  maxHistoryBytes: optional2(Int.check(isGreaterThanOrEqualTo4(0)))
+  maxHistoryBytes: optional2(Int.check(isGreaterThanOrEqualTo5(0)))
 });
 var TERMINAL_WRITE_MAX_LENGTH = 65536;
 var TerminalWriteInput = Struct({
@@ -131515,7 +131980,7 @@ var TerminalWriteInput = Struct({
   plainWrite: optionalKey2(Literals(["start", "continue", "end", "abort"])),
   binary: optionalKey2(Boolean3),
   reply: optionalKey2(Boolean3),
-  expectedPid: optionalKey2(Int.check(isGreaterThan4(0)))
+  expectedPid: optionalKey2(Int.check(isGreaterThan5(0)))
 }).check(makeFilter2(({ data, plainWrite }) => plainWrite === "abort" === (data.length === 0)));
 var TerminalResizeInput = Struct({
   ...TerminalSessionInput.fields,
@@ -131535,7 +132000,7 @@ var TerminalSessionSnapshot = Struct({
   cwd: String6.check(isNonEmpty2()),
   worktreePath: NullOr(TrimmedNonEmptyStringSchema2),
   status: TerminalSessionStatus,
-  pid: NullOr(Int.check(isGreaterThan4(0))),
+  pid: NullOr(Int.check(isGreaterThan5(0))),
   supportsConditionalWrites: optional2(Boolean3),
   history: String6,
   historySequenceState: optional2(Int.check(isBetween2({ minimum: 1, maximum: 56319 << 3 | SEQUENCE_OSC }))),
@@ -131543,7 +132008,7 @@ var TerminalSessionSnapshot = Struct({
   exitSignal: NullOr(Int),
   label: String6.check(isMaxLength(128)),
   updatedAt: String6,
-  sequence: optional2(Int.check(isGreaterThanOrEqualTo4(0))),
+  sequence: optional2(Int.check(isGreaterThanOrEqualTo5(0))),
   cols: optional2(TerminalColsSchema),
   rows: optional2(TerminalRowsSchema),
   error: optional2(String6.check(isNonEmpty2()))
@@ -131554,7 +132019,7 @@ var TerminalSummary = Struct({
   cwd: String6.check(isNonEmpty2()),
   worktreePath: NullOr(TrimmedNonEmptyStringSchema2),
   status: TerminalSessionStatus,
-  pid: NullOr(Int.check(isGreaterThan4(0))),
+  pid: NullOr(Int.check(isGreaterThan5(0))),
   exitCode: NullOr(Int),
   exitSignal: NullOr(Int),
   hasRunningSubprocess: Boolean3,
@@ -131583,7 +132048,7 @@ var TerminalMetadataStreamEvent = Union2([
 var TerminalEventBaseSchema = Struct({
   threadId: String6.check(isNonEmpty2()),
   terminalId: String6.check(isNonEmpty2()),
-  sequence: optional2(Int.check(isGreaterThanOrEqualTo4(0)))
+  sequence: optional2(Int.check(isGreaterThanOrEqualTo5(0)))
 });
 var TerminalStartedEvent = Struct({
   ...TerminalEventBaseSchema.fields,
@@ -131798,7 +132263,7 @@ var ProviderAuthInteraction = Union2([
     type: Literal2("terminal"),
     id: SetupOperationId,
     output: String6.check(isMaxLength(16384)),
-    outputOffset: optionalKey2(Int.check(isGreaterThanOrEqualTo4(0)))
+    outputOffset: optionalKey2(Int.check(isGreaterThanOrEqualTo5(0)))
   }),
   Struct({
     type: Literal2("credentials"),
@@ -131873,7 +132338,7 @@ var ProviderAuthCancelInput = Struct({
   instanceId: ProviderInstanceId,
   flowId: SetupOperationId
 });
-var ByteCount = Int.check(isGreaterThanOrEqualTo4(0));
+var ByteCount = Int.check(isGreaterThanOrEqualTo5(0));
 var ProviderInstallState = Struct({
   driver: ProviderDriverKind,
   operationId: NullOr(SetupOperationId),
@@ -133664,8 +134129,8 @@ class ServerProviderUpdateError extends TaggedError3()("ServerProviderUpdateErro
   }
 }
 var DatabaseMigrationProgress = Struct({
-  current: Int.check(isGreaterThan4(0)),
-  total: Int.check(isGreaterThan4(0))
+  current: Int.check(isGreaterThan5(0)),
+  total: Int.check(isGreaterThan5(0))
 });
 var ServerStartupStatus = Struct({
   status: Literal2("starting"),
@@ -133837,7 +134302,7 @@ var VcsListRefsInput = Struct({
   includeMatchingRemoteRefs: optional2(Boolean3),
   refKind: optional2(Literals(["all", "local", "remote"])),
   refresh: optional2(Boolean3),
-  limit: optional2(PositiveInt.check(isLessThanOrEqualTo5(GIT_LIST_BRANCHES_MAX_LIMIT)))
+  limit: optional2(PositiveInt.check(isLessThanOrEqualTo6(GIT_LIST_BRANCHES_MAX_LIMIT)))
 });
 var VcsCreateWorktreeInput = Struct({
   cwd: NonBlankString,
@@ -134338,7 +134803,7 @@ var ApplicationProjectEvent = Union2([
 // vendor/t3/packages/contracts/src/scheduledTask.ts
 var TimeOfDay = TrimmedNonEmptyString.check(isPattern2(/^([01]?\d|2[0-3]):([0-5]\d)$/)).annotate({ description: "Local time as HH:MM, such as 09:30." });
 var MIN_SCHEDULED_TASK_INTERVAL_MS = 60000;
-var ScheduledTaskIntervalMs = Int.check(isGreaterThan4(0));
+var ScheduledTaskIntervalMs = Int.check(isGreaterThan5(0));
 var ScheduledTaskIntervalSchedule = Struct({
   type: Literal2("interval"),
   everyMs: ScheduledTaskIntervalMs
@@ -134356,11 +134821,11 @@ var ISO_WITH_OFFSET = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d
 var YEAR_0000 = Date.parse("0000-01-01T00:00:00Z");
 var YEAR_10000 = Date.parse("+010000-01-01T00:00:00Z");
 function isIsoWithOffset(value3) {
-  const match8 = ISO_WITH_OFFSET.exec(value3);
+  const match9 = ISO_WITH_OFFSET.exec(value3);
   const time = Date.parse(value3);
-  if (!match8 || !(time >= YEAR_0000 && time < YEAR_10000))
+  if (!match9 || !(time >= YEAR_0000 && time < YEAR_10000))
     return false;
-  const [year, month, day] = [Number(match8[1]), Number(match8[2]), Number(match8[3])];
+  const [year, month, day] = [Number(match9[1]), Number(match9[2]), Number(match9[3])];
   const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
   const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
   return days !== undefined && day >= 1 && day <= days;
@@ -134455,7 +134920,7 @@ var ScheduledTaskSchedule = Union2([
 var ScheduledTaskUpsertSchedule = Union2([
   Struct({
     type: Literal2("interval"),
-    everyMs: ScheduledTaskIntervalMs.check(isGreaterThanOrEqualTo4(MIN_SCHEDULED_TASK_INTERVAL_MS)).annotate({
+    everyMs: ScheduledTaskIntervalMs.check(isGreaterThanOrEqualTo5(MIN_SCHEDULED_TASK_INTERVAL_MS)).annotate({
       description: "Min 60000."
     })
   }),
@@ -134491,7 +134956,7 @@ var ScheduledTask = Struct({
   lastRunAt: NullOr(IsoDateTime),
   lastRunStatus: ScheduledTaskRunStatus,
   lastRunError: NullOr(String6),
-  runCount: Int.check(isGreaterThanOrEqualTo4(0)),
+  runCount: Int.check(isGreaterThanOrEqualTo5(0)),
   webhook: optional2(ScheduledTaskWebhookEndpoint),
   blockedByPolicy: optionalKey2(String6)
 });
@@ -134552,7 +135017,7 @@ var ScheduledTaskWebhookDeliverySummary = Struct({
   receivedAt: IsoDateTime,
   method: TrimmedNonEmptyString,
   contentType: NullOr(String6),
-  bodyBytes: Int.check(isGreaterThanOrEqualTo4(0)),
+  bodyBytes: Int.check(isGreaterThanOrEqualTo5(0)),
   outcome: Union2([ScheduledTaskWebhookDeliveryOutcome, String6]),
   signatureVerified: Boolean3,
   pendingWindow: optional2(Boolean3),
@@ -134868,7 +135333,7 @@ var OrchestratorMcpProjectTarget = optional2(ProjectId.annotate({
 var OrchestratorMcpEnvironmentTarget = optional2(EnvironmentId.annotate({
   description: "Linked environment to act in. Omit for this one. Ids are then that environment's."
 }));
-var clampedPositiveInt = (maximum) => PositiveInt.pipe(decodeTo2(PositiveInt.check(isLessThanOrEqualTo5(maximum)), transform3({
+var clampedPositiveInt = (maximum) => PositiveInt.pipe(decodeTo2(PositiveInt.check(isLessThanOrEqualTo6(maximum)), transform3({
   decode: (value3) => Math.min(value3, maximum),
   encode: (value3) => value3
 })));
@@ -134943,7 +135408,7 @@ var OrchestratorMcpThreadReadInput = Struct({
   itemId: optional2(TurnItemId),
   textOffset: optional2(NonNegativeInt),
   view: optional2(Literals(["messages", "activity"])),
-  afterPosition: optional2(Int.check(isGreaterThanOrEqualTo4(-1))),
+  afterPosition: optional2(Int.check(isGreaterThanOrEqualTo5(-1))),
   beforePosition: optional2(NonNegativeInt),
   limit: optional2(clampedPositiveInt(100)).annotate({ description: "Max 100." }),
   runLimit: optional2(clampedPositiveInt(50)).annotate({ description: "Max 50." }),
@@ -135753,8 +136218,8 @@ var AssetCreateUrlInput = Struct({
   resource: AssetResource
 });
 var AssetImageDimensions = Struct({
-  width: NonNegativeInt.check(isGreaterThanOrEqualTo4(1)),
-  height: NonNegativeInt.check(isGreaterThanOrEqualTo4(1))
+  width: NonNegativeInt.check(isGreaterThanOrEqualTo5(1)),
+  height: NonNegativeInt.check(isGreaterThanOrEqualTo5(1))
 });
 var AssetCreateUrlResult = Struct({
   relativeUrl: TrimmedNonEmptyString.check(isMaxLength(4096), isPattern2(/^\/api\/assets\/(?!\.{1,2}\/)[\w.-]+\/(?!(?:\.|%2[eE]){1,2}$)[^/\\?#\s]+$/u)),
@@ -135769,13 +136234,13 @@ var ImageAttachmentCreateUploadUrlInput = Struct({
   type: optionalKey2(Literal2("image")),
   name: TrimmedNonEmptyString.check(isMaxLength(255)),
   mimeType: Literals(PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES),
-  sizeBytes: NonNegativeInt.check(isGreaterThanOrEqualTo4(1), isLessThanOrEqualTo5(PROVIDER_SEND_TURN_MAX_IMAGE_BYTES))
+  sizeBytes: NonNegativeInt.check(isGreaterThanOrEqualTo5(1), isLessThanOrEqualTo6(PROVIDER_SEND_TURN_MAX_IMAGE_BYTES))
 });
 var FileAttachmentCreateUploadUrlInput = Struct({
   type: Literal2("file"),
   name: TrimmedNonEmptyString.check(isMaxLength(255)),
   mimeType: TrimmedNonEmptyString.check(isMaxLength(100)),
-  sizeBytes: NonNegativeInt.check(isGreaterThanOrEqualTo4(1), isLessThanOrEqualTo5(PROVIDER_SEND_TURN_MAX_FILE_BYTES))
+  sizeBytes: NonNegativeInt.check(isGreaterThanOrEqualTo5(1), isLessThanOrEqualTo6(PROVIDER_SEND_TURN_MAX_FILE_BYTES))
 });
 var AttachmentCreateUploadUrlInput = Union2([
   ImageAttachmentCreateUploadUrlInput,
@@ -141040,7 +141505,7 @@ var make44 = (value3) => map7(unbounded({
   return self2;
 });
 var changes2 = (self2) => fromPubSub(self2.pubsub);
-var get11 = (self2) => sync2(() => self2.value);
+var get11 = (self2) => sync3(() => self2.value);
 var setUnsafe2 = (self2, value3) => {
   self2.value = value3;
   publishUnsafe(self2.pubsub, value3);
@@ -141049,9 +141514,9 @@ var modifyEffect = /* @__PURE__ */ dual(2, (self2, modify4) => self2.semaphore.w
   setUnsafe2(self2, newValue);
   return b;
 }))));
-var set8 = /* @__PURE__ */ dual(2, (self2, value3) => self2.semaphore.withPermit(sync2(() => setUnsafe2(self2, value3))));
-var update2 = /* @__PURE__ */ dual(2, (self2, update3) => self2.semaphore.withPermit(sync2(() => setUnsafe2(self2, update3(self2.value)))));
-var updateSome = /* @__PURE__ */ dual(2, (self2, update3) => self2.semaphore.withPermit(sync2(() => {
+var set8 = /* @__PURE__ */ dual(2, (self2, value3) => self2.semaphore.withPermit(sync3(() => setUnsafe2(self2, value3))));
+var update2 = /* @__PURE__ */ dual(2, (self2, update3) => self2.semaphore.withPermit(sync3(() => setUnsafe2(self2, update3(self2.value)))));
+var updateSome = /* @__PURE__ */ dual(2, (self2, update3) => self2.semaphore.withPermit(sync3(() => {
   const option3 = update3(self2.value);
   if (isNone2(option3))
     return;
@@ -141231,7 +141696,7 @@ var fetch2 = /* @__PURE__ */ make38((request, url, signal, fiber2) => {
     headers = remove4(headers, "content-length");
   }
   let uploadController;
-  const stopUpload = sync2(() => uploadController?.abort());
+  const stopUpload = sync3(() => uploadController?.abort());
   const send2 = (body) => map7(tryPromise2({
     try: () => {
       const init = {
@@ -141285,7 +141750,7 @@ var fetch2 = /* @__PURE__ */ make38((request, url, signal, fiber2) => {
           uploadSignal.addEventListener("abort", onAbort, {
             once: true
           });
-          return sync2(() => uploadSignal.removeEventListener("abort", onAbort));
+          return sync3(() => uploadSignal.removeEventListener("abort", onAbort));
         });
         return flatMap4(toReadableStreamEffect(interruptWhen2(request.body.stream, stopped)), send2);
       }
@@ -141393,9 +141858,9 @@ function aexists3(instance, checkFinished = true) {
 }
 function aoutput3(out, instance) {
   abytes3(out);
-  const min6 = instance.outputLen;
-  if (out.length < min6) {
-    throw new Error("digestInto() expects output buffer of length at least " + min6);
+  const min7 = instance.outputLen;
+  if (out.length < min7) {
+    throw new Error("digestInto() expects output buffer of length at least " + min7);
   }
 }
 function clean3(...arrays) {
@@ -141846,7 +142311,7 @@ var parseLine = (line, out, ignoreEmptyLines, unterminated) => {
 var LF3 = 10;
 var CR3 = 13;
 var emptyBytes = /* @__PURE__ */ new Uint8Array(0);
-var decode9 = (options2) => fromTransform((upstream, _scope) => sync2(() => {
+var decode9 = (options2) => fromTransform((upstream, _scope) => sync3(() => {
   const ignoreEmptyLines = options2?.ignoreEmptyLines === true;
   const maxLineBytes = options2?.maxLineBytes ?? Number.POSITIVE_INFINITY;
   let decoder4 = new TextDecoder("utf-8", {
@@ -141926,7 +142391,7 @@ var decode9 = (options2) => fromTransform((upstream, _scope) => sync2(() => {
 
 // node_modules/effect/dist/UndefinedOr.js
 var map13 = /* @__PURE__ */ dual(2, (self2, f) => self2 === undefined ? undefined : f(self2));
-var match8 = /* @__PURE__ */ dual(2, (self2, {
+var match9 = /* @__PURE__ */ dual(2, (self2, {
   onDefined,
   onUndefined
 }) => self2 === undefined ? onUndefined() : onDefined(self2));
@@ -142382,7 +142847,7 @@ function makeSseDecoder(declaration, parseOptions) {
   return (options2) => options2 === undefined ? defaultDecoder : decodeSchema(Event2, options2, parseOptions);
 }
 function decodeSseStream(stream2, declaration, decoder4) {
-  const events = transformPull2(stream2.pipe(decodeText2, pipeThroughChannel(decoder4)), (pull) => sync2(() => {
+  const events = transformPull2(stream2.pipe(decodeText2, pipeThroughChannel(decoder4)), (pull) => sync3(() => {
     let pendingFailureCause = undefined;
     return suspend2(() => {
       if (pendingFailureCause !== undefined) {
@@ -142855,7 +143320,7 @@ var makeUnsafe11 = (backing, deferred) => {
   self2.deferred = deferred;
   return self2;
 };
-var make46 = () => acquireRelease2(sync2(() => makeUnsafe11(new Set, makeUnsafe2())), (set9) => suspend2(() => {
+var make46 = () => acquireRelease2(sync3(() => makeUnsafe11(new Set, makeUnsafe2())), (set9) => suspend2(() => {
   const state = set9.state;
   if (state._tag === "Closed")
     return void_3;
@@ -142904,7 +143369,7 @@ var run3 = function() {
 };
 var runImpl = (self2, effect2, options2) => withFiber2((parent) => {
   if (self2.state._tag === "Closed") {
-    return sync2(constInterruptedFiber);
+    return sync3(constInterruptedFiber);
   }
   const fiber2 = forkUnsafe(parent, effect2, options2?.startImmediately ?? true, true);
   addUnsafe2(self2, fiber2, options2);
@@ -143813,18 +144278,18 @@ var checkClaims = /* @__PURE__ */ fnUntraced2(function* (claims, header, policy)
   if (policy.typ !== undefined && (header.typ === undefined || mediaType(header.typ) !== mediaType(policy.typ))) {
     return yield* claimValidationFailed("typ", "mismatch");
   }
-  const now2 = Math.floor((yield* currentTimeMillis2) / 1000);
+  const now3 = Math.floor((yield* currentTimeMillis2) / 1000);
   const tolerance = policy.clockTolerance;
-  if (exp !== undefined && exp <= now2 - tolerance)
+  if (exp !== undefined && exp <= now3 - tolerance)
     return yield* claimValidationFailed("exp", "expired");
-  if (nbf !== undefined && nbf > now2 + tolerance)
+  if (nbf !== undefined && nbf > now3 + tolerance)
     return yield* claimValidationFailed("nbf", "notYetValid");
   if (policy.maxTokenAge !== undefined) {
     if (iat === undefined)
       return yield* claimValidationFailed("iat", "missing");
-    if (iat > now2 + tolerance)
+    if (iat > now3 + tolerance)
       return yield* claimValidationFailed("iat", "future");
-    if (now2 - iat - tolerance > policy.maxTokenAge)
+    if (now3 - iat - tolerance > policy.maxTokenAge)
       return yield* claimValidationFailed("iat", "tooOld");
   }
   return registered;
@@ -143940,9 +144405,9 @@ var makeUnsafe12 = (value3) => {
   self2.backing = makeUnsafe10(value3);
   return self2;
 };
-var make48 = (value3) => sync2(() => makeUnsafe12(value3));
+var make48 = (value3) => sync3(() => makeUnsafe12(value3));
 var getUnsafe4 = (self2) => self2.backing.ref.current;
-var get12 = (self2) => sync2(() => getUnsafe4(self2));
+var get12 = (self2) => sync3(() => getUnsafe4(self2));
 var modifyEffect2 = /* @__PURE__ */ dual(2, (self2, f) => self2.semaphore.withPermit(suspend2(() => {
   const value3 = getUnsafe4(self2);
   return map7(f(value3), ([b, a]) => {
@@ -144355,7 +144820,7 @@ var make49 = fn2("ManagedRelayClient.make")(function* (options2) {
         expiresAtMillis: nowMillis + response.expires_in * 1000
       };
     }
-    const match9 = {
+    const match10 = {
       accountId: accountId.value,
       clientId: options2.clientId,
       relayUrl,
@@ -144363,7 +144828,7 @@ var make49 = fn2("ManagedRelayClient.make")(function* (options2) {
       scopes: input.scopes,
       nowMillis
     };
-    const cached3 = (yield* get12(cachedTokens)).find((token2) => tokenMatches(token2, match9));
+    const cached3 = (yield* get12(cachedTokens)).find((token2) => tokenMatches(token2, match10));
     if (cached3) {
       yield* annotateCurrentSpan2({
         "relay.token_cache.result": "hit"
@@ -144373,7 +144838,7 @@ var make49 = fn2("ManagedRelayClient.make")(function* (options2) {
     return yield* modifyEffect2(cachedTokens, (tokens) => gen2(function* () {
       const lookupMillis = yield* currentTimeMillis2;
       const activeTokens = tokens.filter((token2) => token2.expiresAtMillis > lookupMillis + 5000);
-      const cached4 = activeTokens.find((token2) => tokenMatches(token2, { ...match9, nowMillis: lookupMillis }));
+      const cached4 = activeTokens.find((token2) => tokenMatches(token2, { ...match10, nowMillis: lookupMillis }));
       if (cached4) {
         yield* annotateCurrentSpan2({
           "relay.token_cache.result": "hit"
@@ -144750,10 +145215,10 @@ var makeWithOptions = fn2("RemoteEnvironmentAuthorization.make")(function* (opti
     })), withSpan2("environment.authorization.dpopKey.resolve"));
     const selected = yield* tokenLock.withPermits(1)(gen2(function* () {
       yield* assertSession(identity3);
-      const now2 = yield* currentTimeMillis2;
+      const now3 = yield* currentTimeMillis2;
       const cached3 = yield* tokenStore.get(input.expectedEnvironmentId).pipe(withSpan2("environment.authorization.accessToken.cache"));
       const owner = tokenOwners.get(input.expectedEnvironmentId);
-      if (isSome2(cached3) && cached3.value.environmentId === input.expectedEnvironmentId && cached3.value.accountId === identity3.accountId && cached3.value.dpopThumbprint === thumbprint && cached3.value.expiresAtEpochMs > now2 + DPOP_ACCESS_TOKEN_REFRESH_SKEW_MS && cached3.value.accessToken !== input.rejectedAccessToken && (owner?.accessToken !== cached3.value.accessToken || owner.identity === identity3)) {
+      if (isSome2(cached3) && cached3.value.environmentId === input.expectedEnvironmentId && cached3.value.accountId === identity3.accountId && cached3.value.dpopThumbprint === thumbprint && cached3.value.expiresAtEpochMs > now3 + DPOP_ACCESS_TOKEN_REFRESH_SKEW_MS && cached3.value.accessToken !== input.rejectedAccessToken && (owner?.accessToken !== cached3.value.accessToken || owner.identity === identity3)) {
         tokenOwners.set(input.expectedEnvironmentId, {
           accessToken: cached3.value.accessToken,
           identity: identity3
@@ -144794,7 +145259,7 @@ var makeWithOptions = fn2("RemoteEnvironmentAuthorization.make")(function* (opti
           reason: "timeout",
           ...translatableDetail(msg("Timed out renewing the environment credential."))
         }))
-      }), ensuring2(tokenLock.withPermits(1)(sync2(() => {
+      }), ensuring2(tokenLock.withPermits(1)(sync3(() => {
         if (pendingTokens.get(input.expectedEnvironmentId)?.id === id2) {
           pendingTokens.delete(input.expectedEnvironmentId);
         }
@@ -144818,8 +145283,8 @@ var makeWithOptions = fn2("RemoteEnvironmentAuthorization.make")(function* (opti
         return yield* credentialMissingError(connection.connectionId);
       }
       const current2 = stored.value;
-      const now2 = yield* currentTimeMillis2;
-      if (current2.accessToken !== rejectedAccessToken && current2.expiresAtEpochMs - DPOP_ACCESS_TOKEN_REFRESH_SKEW_MS > now2) {
+      const now3 = yield* currentTimeMillis2;
+      if (current2.accessToken !== rejectedAccessToken && current2.expiresAtEpochMs - DPOP_ACCESS_TOKEN_REFRESH_SKEW_MS > now3) {
         return current2;
       }
       const proof = yield* signer.createProof({
@@ -144968,13 +145433,13 @@ var makeWithOptions = fn2("RemoteEnvironmentAuthorization.make")(function* (opti
     renewDpopBeforeExpiry: fnUntraced2(function* (input) {
       const direct = input.directConnection;
       let expiresAtEpochMs = input.expiresAtEpochMs;
-      let now2 = yield* currentTimeMillis2;
-      while (direct !== undefined || now2 < expiresAtEpochMs) {
-        const floor = now2 < expiresAtEpochMs ? 5000 : DPOP_ACCESS_TOKEN_REFRESH_SKEW_MS;
-        yield* sleep2(Math.max(floor, expiresAtEpochMs - DPOP_ACCESS_TOKEN_REFRESH_SKEW_MS - now2));
+      let now3 = yield* currentTimeMillis2;
+      while (direct !== undefined || now3 < expiresAtEpochMs) {
+        const floor = now3 < expiresAtEpochMs ? 5000 : DPOP_ACCESS_TOKEN_REFRESH_SKEW_MS;
+        yield* sleep2(Math.max(floor, expiresAtEpochMs - DPOP_ACCESS_TOKEN_REFRESH_SKEW_MS - now3));
         const renewed = yield* (direct === undefined ? getDpopToken({ expectedEnvironmentId: input.expectedEnvironmentId }).pipe(map7(({ token: token2 }) => token2.expiresAtEpochMs)) : directDpopToken(direct).pipe(map7((credential) => credential.expiresAtEpochMs))).pipe(withSpan2("environment.authorization.renewSocket"), withRelayClientTracing, catchTags2({ ConnectionTransientError: () => succeed7(expiresAtEpochMs) }));
         expiresAtEpochMs = Math.max(expiresAtEpochMs, renewed);
-        now2 = yield* currentTimeMillis2;
+        now3 = yield* currentTimeMillis2;
       }
     })
   });
@@ -145584,7 +146049,7 @@ var resizeLoop = (self2, failures) => suspend2(() => {
     return void_3;
   }
   const toAcquire = target2 - active2;
-  const acquireOne = tap2(self2.config.strategy === strategyNoop ? allocate(self2) : flatMap4(self2.config.strategy.reclaim(self2), (item) => item ? sync2(() => {
+  const acquireOne = tap2(self2.config.strategy === strategyNoop ? allocate(self2) : flatMap4(self2.config.strategy.reclaim(self2), (item) => item ? sync3(() => {
     if (self2.state.items.has(item) && !self2.state.invalidated.has(item))
       addAvailableFront(self2, item);
     return item;
@@ -145680,9 +146145,9 @@ var strategyCreationTTL = /* @__PURE__ */ fnUntraced2(function* (ttl) {
         if (!pool.state.items.has(item) || pool.state.invalidated.has(item)) {
           return void_3;
         }
-        const now2 = clock.currentTimeMillisUnsafe();
+        const now3 = clock.currentTimeMillisUnsafe();
         const created = creationTimes.get(item);
-        const remaining = ttlMillis - (now2 - created);
+        const remaining = ttlMillis - (now3 - created);
         return remaining > 0 ? delay2(process2(item), remaining) : invalidatePoolItem(pool, item);
       });
       return take2(queue).pipe(tap2(process2), forever3({
@@ -145701,21 +146166,21 @@ var strategyUsageTTL = /* @__PURE__ */ fnUntraced2(function* (ttl) {
   const ttlMillis = toMillis(fromInputUnsafe(ttl));
   return identity({
     run: (pool) => suspend2(() => {
-      const now2 = clock.currentTimeMillisUnsafe();
-      let wakeAt = now2 + ttlMillis;
+      const now3 = clock.currentTimeMillisUnsafe();
+      let wakeAt = now3 + ttlMillis;
       const hasExcess = activeSize(pool) > targetSize(pool);
       let oldest;
       for (const item of pool.state.items) {
         if (item.refCount > 0 || pool.state.invalidated.has(item))
           continue;
         const deadline = item.idleSince + ttlMillis;
-        if (deadline > now2) {
+        if (deadline > now3) {
           wakeAt = Math.min(wakeAt, deadline);
         } else if (hasExcess && !reservations.has(item) && (oldest === undefined || item.idleSince < oldest.idleSince)) {
           oldest = item;
         }
       }
-      return oldest === undefined ? clock.sleep(millis(wakeAt - now2)) : invalidatePoolItem(pool, oldest);
+      return oldest === undefined ? clock.sleep(millis(wakeAt - now3)) : invalidatePoolItem(pool, oldest);
     }).pipe(forever3({
       disableYield: true
     })),
@@ -145740,11 +146205,11 @@ var makeCollectorUnsafe = () => {
   };
   return Collector.of({
     addAllUnsafe: unsafeAddAll,
-    addAll: (transferables) => sync2(() => unsafeAddAll(transferables)),
+    addAll: (transferables) => sync3(() => unsafeAddAll(transferables)),
     readUnsafe: unsafeRead,
-    read: sync2(unsafeRead),
+    read: sync3(unsafeRead),
     clearUnsafe: unsafeClear,
-    clear: sync2(unsafeClear)
+    clear: sync3(unsafeClear)
   });
 };
 
@@ -146238,7 +146703,7 @@ var make53 = /* @__PURE__ */ fnUntraced2(function* (group2, options2) {
               payload,
               headers: Object.entries(message.headers)
             }, collector && collector.readUnsafe());
-          }), onError2((cause) => hasInterruptsOnly2(cause) ? void_3 : sync2(() => entries3.delete(message.id))));
+          }), onError2((cause) => hasInterruptsOnly2(cause) ? void_3 : sync3(() => entries3.delete(message.id))));
         }
         case "Ack": {
           const entry2 = entries3.get(message.requestId);
@@ -146690,14 +147155,14 @@ var makeProtocolSocket = (options2) => Protocol.make(fnUntraced2(function* (writ
       if (request._tag !== "Request")
         return write(request);
       requestClientMap.set(request.id, clientId);
-      return onError2(write(request), () => sync2(() => requestClientMap.delete(request.id)));
+      return onError2(write(request), () => sync3(() => requestClientMap.delete(request.id)));
     },
     supportsAck: true,
     supportsTransferables: false,
     codecFor: serialization.codecFor
   };
 }));
-var defaultRetryPolicy = /* @__PURE__ */ min3([/* @__PURE__ */ exponential(500, 1.5), /* @__PURE__ */ spaced(5000)]);
+var defaultRetryPolicy = /* @__PURE__ */ min4([/* @__PURE__ */ exponential(500, 1.5), /* @__PURE__ */ spaced(5000)]);
 var makePinger = /* @__PURE__ */ fnUntraced2(function* (writePing, options2) {
   const clock = yield* Clock;
   const interval = options2?.pingInterval ?? "5 seconds";
@@ -146807,7 +147272,7 @@ var makeProtocolWorker = (options2) => Protocol.make(fnUntraced2(function* (writ
     concurrency: options2.concurrency,
     targetUtilization: options2.targetUtilization
   });
-  yield* addFinalizer2(scope3, sync2(() => {
+  yield* addFinalizer2(scope3, sync3(() => {
     for (const entry2 of entries3.values()) {
       entry2.latch.openUnsafe();
     }
@@ -147267,12 +147732,12 @@ var make54 = fn2("RpcSessionFactory.make")(function* (options2 = {}) {
       pingTimeout: PING_TIMEOUT,
       retryTransientErrors: false,
       retryPolicy: recurs(0),
-      onPingTimeout: sync2(() => {
+      onPingTimeout: sync3(() => {
         pingTimedOut = true;
       })
     }).pipe(map7((protocol) => ({
       ...protocol,
-      send: (clientId, request, transferables) => request._tag === "Request" ? sync2(() => {
+      send: (clientId, request, transferables) => request._tag === "Request" ? sync3(() => {
         awaitingReply = true;
       }).pipe(andThen2(protocol.send(clientId, request, transferables))) : isDoneUnsafe(disconnected) ? void_3 : protocol.send(clientId, request, transferables)
     })))).pipe(provide2(mergeAll2(layerSocket, layerJson, succeed6(ConnectionHooks, hooks))));
@@ -147358,7 +147823,7 @@ var make54 = fn2("RpcSessionFactory.make")(function* (options2 = {}) {
       ]).pipe(asVoid2);
     }));
     yield* serverConfigSource.pipe(forkScoped2);
-    yield* addFinalizer3(() => sync2(() => {
+    yield* addFinalizer3(() => sync3(() => {
       closingSession = true;
     }));
     const initialConfig = raceFirst2(_await(initialConfigDeferred), _await(serverConfigExit).pipe(mapError3(mapRpcError), flatMap4(() => fail7(configSubscriptionEndedError)))).pipe(filterOrElse2((config) => config.environment.environmentId === connection.environmentId, (config) => environmentMismatchError({
@@ -147412,8 +147877,8 @@ var make54 = fn2("RpcSessionFactory.make")(function* (options2 = {}) {
       subscribeServerConfig,
       ready: initialConfig.pipe(asVoid2),
       probe,
-      inboundFrames: sync2(() => inboundFrames),
-      awaitingReply: sync2(() => awaitingReply),
+      inboundFrames: sync3(() => inboundFrames),
+      awaitingReply: sync3(() => awaitingReply),
       closed: _await(configSubscriptionClosed)
     };
   });
@@ -147742,10 +148207,10 @@ function retryDelayMs(failureCount, random3) {
   const ceiling = Math.min(RETRY_MAX_DELAY_MS, RETRY_BASE_DELAY_MS * 2 ** (failureCount + 1));
   return Math.round(ceiling / 2 + ceiling / 2 * random3);
 }
-function backOffSilentRoute(previous, now2) {
+function backOffSilentRoute(previous, now3) {
   const failures = (previous?.failures ?? 0) + 1;
   const delayMs = Math.min(SILENT_ROUTE_BACKOFF_MAX_MS, BETTER_ROUTE_CHECK_INTERVAL_MS * 2 ** failures);
-  return { failures, until: now2 + BigInt(delayMs) * 1000000n };
+  return { failures, until: now3 + BigInt(delayMs) * 1000000n };
 }
 function annotateTarget(target2) {
   return annotateCurrentSpan2({
@@ -147953,12 +148418,12 @@ var make56 = fn2("EnvironmentSupervisor.make")(function* (entry2, options2) {
     const current2 = yield* routeIndex(lease);
     if (current2 <= 0)
       return;
-    const now2 = yield* monotonicTimeNanos2;
+    const now3 = yield* monotonicTimeNanos2;
     const cooldowns = yield* get8(routeCooldowns);
     const silent = yield* get8(silentRoutes);
     const better = connectionRoutes(latest).slice(0, current2).filter((route) => {
       const id2 = connectionRouteId(route.target);
-      return (cooldowns.get(id2) ?? 0n) <= now2 && (silent.routes.get(id2)?.until ?? 0n) <= now2;
+      return (cooldowns.get(id2) ?? 0n) <= now3 && (silent.routes.get(id2)?.until ?? 0n) <= now3;
     });
     const results2 = yield* forEach2(better, (route) => driver.preflight(latest, route), { concurrency: "unbounded" });
     yield* update(silentRoutes, (previous) => {
@@ -147970,7 +148435,7 @@ var make56 = fn2("EnvironmentSupervisor.make")(function* (entry2, options2) {
         if (results2[position] !== "silent")
           routes.delete(id2);
         else
-          routes.set(id2, backOffSilentRoute(previous.routes.get(id2), now2));
+          routes.set(id2, backOffSilentRoute(previous.routes.get(id2), now3));
       }
       return { generation: previous.generation, routes };
     });
@@ -147990,12 +148455,12 @@ var make56 = fn2("EnvironmentSupervisor.make")(function* (entry2, options2) {
       return;
     if (!(yield* isLiveLease(lease)))
       return;
-    const now2 = yield* monotonicTimeNanos2;
+    const now3 = yield* monotonicTimeNanos2;
     const last = yield* get8(lastHttpOriginCheck);
-    if (last !== undefined && last.session === lease.session && now2 - last.at < BigInt(HTTP_ORIGIN_CHECK_COOLDOWN_MS) * 1000000n) {
+    if (last !== undefined && last.session === lease.session && now3 - last.at < BigInt(HTTP_ORIGIN_CHECK_COOLDOWN_MS) * 1000000n) {
       return;
     }
-    yield* set7(lastHttpOriginCheck, { session: lease.session, at: now2 });
+    yield* set7(lastHttpOriginCheck, { session: lease.session, at: now3 });
     if ((yield* driver.checkHost(lease.prepared)) !== "silent")
       return;
     if (!(yield* isLiveLease(lease)))
@@ -150329,7 +150794,7 @@ __export(exports_Atom, {
 // node_modules/effect/dist/reactivity/Reactivity.js
 var TypeId64 = "~effect/reactivity/Reactivity";
 var Reactivity = /* @__PURE__ */ Service("effect/reactivity/Reactivity");
-var make60 = /* @__PURE__ */ sync2(() => {
+var make60 = /* @__PURE__ */ sync3(() => {
   const handlers = new Map;
   const runHandlers = (hashes) => {
     const ran = new Set;
@@ -150419,14 +150884,14 @@ var make60 = /* @__PURE__ */ sync2(() => {
       runFork3(effect2).addObserver(handleExit);
     }
     const cancel = registerUnsafe(keys3, run4);
-    yield* addFinalizer2(scope3, sync2(cancel));
+    yield* addFinalizer2(scope3, sync3(cancel));
     run4();
     return results2;
   });
   const stream2 = (tables, effect2) => query2(tables, effect2).pipe(map7(fromQueue), unwrap3);
   const withBatch = (effect2) => suspend2(() => {
     const pending = new Set;
-    return effect2.pipe(provideService2(PendingInvalidation, pending), onExit2((_) => sync2(() => runHandlers(pending))));
+    return effect2.pipe(provideService2(PendingInvalidation, pending), onExit2((_) => sync3(() => runHandlers(pending))));
   });
   return Reactivity.of({
     [TypeId64]: TypeId64,
@@ -150485,7 +150950,7 @@ var toSchemaStore = (self2, schema3) => {
   const jsonSchema2 = fromJsonString2(serializer);
   const decode10 = decodeEffect2(jsonSchema2);
   const encode10 = encodeEffect2(jsonSchema2);
-  const get14 = (key5) => flatMap4(self2.get(key5), match8({
+  const get14 = (key5) => flatMap4(self2.get(key5), match9({
     onUndefined: () => succeedNone2,
     onDefined: (value4) => asSome2(decode10(value4))
   }));
@@ -150555,7 +151020,7 @@ var layerOptions = (options2) => effect(AtomRegistry, gen2(function* () {
     ...options2,
     scheduleTask: options2?.scheduleTask
   });
-  yield* addFinalizer2(scope3, sync2(() => registry.dispose()));
+  yield* addFinalizer2(scope3, sync3(() => registry.dispose()));
   return registry;
 }));
 var layer12 = /* @__PURE__ */ layerOptions();
@@ -150565,7 +151030,7 @@ var toStream = /* @__PURE__ */ dual(2, (self2, atom) => callback3((queue) => sus
   const cancel = self2.subscribe(atom, (value4) => offerUnsafe(queue, value4), {
     immediate: true
   });
-  return addFinalizer2(scope3, sync2(cancel));
+  return addFinalizer2(scope3, sync3(cancel));
 })));
 var toStreamResult = /* @__PURE__ */ dual(2, (self2, atom) => toStream(self2, atom).pipe(filter9(isNotInitial), mapEffect2((result3) => result3._tag === "Success" ? succeed7(result3.value) : failCause4(result3.cause)), changes));
 var getResult = /* @__PURE__ */ dual((args2) => isAtomRegistry(args2[0]), (self2, atom, options2) => {
@@ -150581,10 +151046,10 @@ var getResult = /* @__PURE__ */ dual((args2) => isAtomRegistry(args2[0]), (self2
         cancel();
       }
     });
-    return sync2(cancel);
+    return sync3(cancel);
   });
 });
-var mount = /* @__PURE__ */ dual(2, (self2, atom) => acquireRelease2(sync2(() => self2.mount(atom)), (release) => sync2(release)));
+var mount = /* @__PURE__ */ dual(2, (self2, atom) => acquireRelease2(sync3(() => self2.mount(atom)), (release) => sync3(release)));
 var constImmediate = {
   immediate: true
 };
@@ -151229,7 +151694,7 @@ var LifetimeProto = {
       }, {
         immediate: false
       });
-      return sync2(cancel);
+      return sync3(cancel);
     });
   },
   setResult(atom, value4) {
@@ -151261,7 +151726,7 @@ var LifetimeProto = {
       }, {
         immediate: false
       });
-      return sync2(cancel);
+      return sync3(cancel);
     });
   },
   once(atom) {
@@ -151305,7 +151770,7 @@ var LifetimeProto = {
   stream(atom, options2) {
     if (this.disposed)
       return empty13;
-    return callback3((queue) => sync2(() => {
+    return callback3((queue) => sync3(() => {
       this.subscribe(atom, (value4) => offerUnsafe(queue, value4), {
         immediate: !options2?.withoutInitialValue
       });
@@ -152102,7 +152567,7 @@ var swrTimestamp = (result3) => {
   }
   return none2();
 };
-var isFreshWithin = (timestamp, staleTime, now2) => now2 - timestamp < staleTime;
+var isFreshWithin = (timestamp, staleTime, now3) => now3 - timestamp < staleTime;
 var shouldRevalidateSWR = (result3, staleTime) => {
   if (result3.waiting) {
     return false;
@@ -152509,7 +152974,7 @@ function subscribeDynamicMapped(tag2, makeInput, mapStream, options2) {
             method: tag2,
             input
           });
-          const stream3 = mapStream(session, input, suspend5(() => method(input))).pipe(onFirst2(() => sync2(() => {
+          const stream3 = mapStream(session, input, suspend5(() => method(input))).pipe(onFirst2(() => sync3(() => {
             expectedFailureRetries = 0;
           })));
           const completedStream = options2?.onComplete === undefined ? stream3 : concat2(stream3, fromEffect2(options2.onComplete(session)).pipe(drain2));
@@ -152885,12 +153350,12 @@ function quoteStrayPercents(path) {
 }
 function splitFilePathPosition(path, hash2 = "") {
   const suffixMatch = path.match(POSITION_SUFFIX_CAPTURE_PATTERN);
-  const match9 = suffixMatch ?? hash2.match(POSITION_HASH_PATTERN);
-  if (!match9?.[1])
+  const match10 = suffixMatch ?? hash2.match(POSITION_HASH_PATTERN);
+  if (!match10?.[1])
     return { path };
-  const line = Number.parseInt(match9[1], 10);
-  const column = match9[2] === undefined ? undefined : Number.parseInt(match9[2], 10);
-  const endLine = match9[3] === undefined ? undefined : Number.parseInt(match9[3], 10);
+  const line = Number.parseInt(match10[1], 10);
+  const column = match10[2] === undefined ? undefined : Number.parseInt(match10[2], 10);
+  const endLine = match10[3] === undefined ? undefined : Number.parseInt(match10[3], 10);
   return {
     path: suffixMatch ? path.slice(0, -suffixMatch[0].length) : path,
     ...line > 0 ? { line } : {},
@@ -153076,10 +153541,10 @@ function looksLikeFilePath(path, authoredPath) {
 function hasExternalScheme(path) {
   if (isWindowsAbsolutePath(path))
     return false;
-  const match9 = path.match(EXTERNAL_SCHEME_PATTERN);
-  if (!match9)
+  const match10 = path.match(EXTERNAL_SCHEME_PATTERN);
+  if (!match10)
     return false;
-  const rest = match9[2] ?? "";
+  const rest = match10[2] ?? "";
   if (rest.startsWith("//"))
     return true;
   return !POSITION_ONLY_PATTERN.test(rest);
@@ -153354,8 +153819,8 @@ var makeEnvironmentServerConfigState = fn2("EnvironmentServerConfigState.make")(
     if (lastPersisted !== undefined && sameCacheValue(lastPersisted, cacheable)) {
       return true;
     }
-    const now2 = yield* currentTimeMillis2;
-    if (lastPersisted !== undefined && now2 - lastPersistedAt < CHECK_STAMP_SAVE_INTERVAL_MS && sameCacheValue(lastPersisted, cacheable, true)) {
+    const now3 = yield* currentTimeMillis2;
+    if (lastPersisted !== undefined && now3 - lastPersistedAt < CHECK_STAMP_SAVE_INTERVAL_MS && sameCacheValue(lastPersisted, cacheable, true)) {
       return true;
     }
     const saved = yield* cache3.saveServerConfig(environmentId, cacheable).pipe(as2(true), catch_2((error) => logWarning("Could not persist cached server configuration.").pipe(annotateLogs({
@@ -153364,7 +153829,7 @@ var makeEnvironmentServerConfigState = fn2("EnvironmentServerConfigState.make")(
     }), as2(false))));
     if (saved) {
       lastPersisted = cacheable;
-      lastPersistedAt = now2;
+      lastPersistedAt = now3;
     }
     return saved;
   });
@@ -153506,7 +153971,7 @@ var updateOutdatedHost = fn2("clientRuntime.connection.updateOutdatedHost")(func
     const updateResult = capabilities.serverSelfUpdateProgress === true ? yield* gen2(function* () {
       const terminal2 = yield* make37(none2());
       let receivedProgress = false;
-      const streamExit = yield* client[WS_METHODS.serverUpdateServerWithProgress](input).pipe(runForEach2((event) => event.type === "complete" ? set7(terminal2, some2(event.result)) : sync2(() => {
+      const streamExit = yield* client[WS_METHODS.serverUpdateServerWithProgress](input).pipe(runForEach2((event) => event.type === "complete" ? set7(terminal2, some2(event.result)) : sync3(() => {
         receivedProgress = true;
       }).pipe(andThen2(onStage(event.stage)))), exit2);
       const selfUpdateMethod = capabilities.serverSelfUpdate;
@@ -153582,9 +154047,9 @@ function listThreadTools(url, token2, threadId) {
 }
 function followShell(url, token2, receive, receiveConfig = () => {}, receiveArchive = () => {}) {
   return withConnection(url, token2, (session) => gen2(function* () {
-    yield* session.client[ORCHESTRATION_V2_WS_METHODS.getArchivedShellSnapshot]({}).pipe(flatMap4((snapshot2) => sync2(() => receiveArchive({ kind: "snapshot", snapshot: snapshot2 }))), ignore2, forkScoped2);
-    yield* session.client[WS_METHODS.subscribeServerConfig]({}).pipe(runForEach2((event) => sync2(() => receiveConfig(event))), forkScoped2);
-    yield* session.client[ORCHESTRATION_V2_WS_METHODS.subscribeShell]({}).pipe(runForEach2((item) => sync2(() => {
+    yield* session.client[ORCHESTRATION_V2_WS_METHODS.getArchivedShellSnapshot]({}).pipe(flatMap4((snapshot2) => sync3(() => receiveArchive({ kind: "snapshot", snapshot: snapshot2 }))), ignore2, forkScoped2);
+    yield* session.client[WS_METHODS.subscribeServerConfig]({}).pipe(runForEach2((event) => sync3(() => receiveConfig(event))), forkScoped2);
+    yield* session.client[ORCHESTRATION_V2_WS_METHODS.subscribeShell]({}).pipe(runForEach2((item) => sync3(() => {
       if (item.kind === "thread.updated")
         receiveArchive(item.location === "archive" ? { kind: "thread.updated", thread: item.thread } : { kind: "thread.removed", threadId: item.thread.id });
       else if (item.kind === "thread.removed" && item.location === "archive")
@@ -153598,7 +154063,7 @@ function followThread(url, token2, threadId, receive) {
     threadId,
     acceptBoundedSnapshot: true,
     requestCompletionMarker: true
-  }).pipe(runForEach2((item) => sync2(() => receive(item)))));
+  }).pipe(runForEach2((item) => sync3(() => receive(item)))));
 }
 function getThreadProjection(url, token2, threadId) {
   return withConnection(url, token2, (session) => session.client[ORCHESTRATION_V2_WS_METHODS.getThreadProjection]({ threadId }));
@@ -153728,7 +154193,7 @@ function terminalSession(url, token2, input, receive, bind2) {
       cols: op.cols,
       rows: op.rows
     })))), ignore2, forever3, forkScoped2);
-    yield* session.client[WS_METHODS.terminalAttach](input).pipe(runForEach2((event) => sync2(() => receive(event))));
+    yield* session.client[WS_METHODS.terminalAttach](input).pipe(runForEach2((event) => sync3(() => receive(event))));
   }));
 }
 function listPreviews(url, token2, threadId) {
@@ -154286,12 +154751,12 @@ async function programOf(spec, probes) {
   const ok = /[\\/]/.test(program) ? await probes.exists(program) : !!probes.which(program);
   return { program, ok };
 }
-async function readbackRow(settings2, host, probes, add4) {
+async function readbackRow(settings2, host, probes, add5) {
   const { enabled, engine: engine2, endpoint: endpoint2, home: settingsHome } = settings2.readback;
   if (!enabled)
-    return add4("read aloud", null, "off (readback.enabled is false)");
+    return add5("read aloud", null, "off (readback.enabled is false)");
   if (engine2 === "http")
-    return add4("read aloud", null, `readback.engine http: ${endpoint2} (not checked)`);
+    return add5("read aloud", null, `readback.engine http: ${endpoint2} (not checked)`);
   const { pieces } = readbackPieces(host.env, settingsHome, host.platform, probes.home);
   const present3 = new Set;
   await Promise.all(pieces.map(async ({ path }) => {
@@ -154300,29 +154765,29 @@ async function readbackRow(settings2, host, probes, add4) {
   }));
   const status2 = readbackStatus(host.env, settingsHome, host.platform, probes.home, (path) => present3.has(path));
   if (status2.ready)
-    return add4("read aloud", true, `ready; home ${status2.home}`);
-  add4("read aloud", false, READBACK_NOT_SET_UP);
+    return add5("read aloud", true, `ready; home ${status2.home}`);
+  add5("read aloud", false, READBACK_NOT_SET_UP);
 }
 async function actionsReport(settings2, host, probes, readOnly2) {
   const chain = clipboardChain(settings2, host);
   const opener = openerChain(settings2, host);
   const rows = [];
-  const add4 = (name, available, detail) => rows.push(readOnly2 && name !== "copy text" && name !== "spell check" ? { name, available: false, detail: "blocked by --read-only" } : { name, available, detail });
+  const add5 = (name, available, detail) => rows.push(readOnly2 && name !== "copy text" && name !== "spell check" ? { name, available: false, detail: "blocked by --read-only" } : { name, available, detail });
   const command2 = async (name, key5, spec) => {
     if (!spec)
-      return add4(name, null, `not set up (add ${key5} to settings)`);
+      return add5(name, null, `not set up (add ${key5} to settings)`);
     const { program, ok } = await programOf(spec, probes);
-    add4(name, ok, ok ? `${key5}: ${program}` : `${key5}: ${program} not found`);
+    add5(name, ok, ok ? `${key5}: ${program}` : `${key5}: ${program} not found`);
   };
-  add4("copy text", true, settings2.commands.copy ? toolName(chain.write, "writer") : `OSC 52 (the terminal must allow clipboard writes)${chain.write ? ` and ${toolName(chain.write, "writer")}` : ""}`);
-  add4("paste text", !!chain.read, chain.read ? toolName(chain.read, "reader") : "no clipboard reader found");
-  add4("paste image", !!chain.read?.images, chain.read?.images ? toolName(chain.read, "reader") : chain.read ? `${toolName(chain.read, "reader")} is text only` : "no clipboard reader found");
-  add4("copy image", !!chain.write?.images, chain.write?.images ? toolName(chain.write, "writer") : chain.write ? `${toolName(chain.write, "writer")} is text only` : "no clipboard writer found");
-  add4("open links and files", !!opener, opener?.name ?? "no opener found");
+  add5("copy text", true, settings2.commands.copy ? toolName(chain.write, "writer") : `OSC 52 (the terminal must allow clipboard writes)${chain.write ? ` and ${toolName(chain.write, "writer")}` : ""}`);
+  add5("paste text", !!chain.read, chain.read ? toolName(chain.read, "reader") : "no clipboard reader found");
+  add5("paste image", !!chain.read?.images, chain.read?.images ? toolName(chain.read, "reader") : chain.read ? `${toolName(chain.read, "reader")} is text only` : "no clipboard reader found");
+  add5("copy image", !!chain.write?.images, chain.write?.images ? toolName(chain.write, "writer") : chain.write ? `${toolName(chain.write, "writer")} is text only` : "no clipboard writer found");
+  add5("open links and files", !!opener, opener?.name ?? "no opener found");
   for (const [name, target2] of Object.entries(settings2.targets))
     await command2(`copy to ${name}`, `targets.${name}.copy`, target2.copy);
   if (!settings2.commands.shell && !settings2.launchers.terminal && host.platform === "win32" && host.which("powershell.exe"))
-    add4("shell", true, "Windows PowerShell");
+    add5("shell", true, "Windows PowerShell");
   else if (settings2.commands.shell || !settings2.launchers.terminal)
     await command2("shell", "commands.shell", settings2.commands.shell);
   else
@@ -154339,7 +154804,7 @@ async function actionsReport(settings2, host, probes, readOnly2) {
         editor2 = externalEditorCommand(settings2, host);
       } catch {}
       const name = typeof editor2 === "string" ? editor2 : editor2?.[0];
-      add4("editor", !!choice2 && !!name && !!host.which(name) && (choice2.mode !== "tmux" || !!host.which("tmux") && !!host.env.TMUX && !!host.env.TMUX_PANE), !name ? NO_EDITOR : !host.which(name) ? `Editor "${name}" not found on PATH; set launchers.editor to its full executable path.` : choice2 ? `${choice2.mode}: ${name}${choice2.mode === "tmux" && !host.env.TMUX ? " (run t3t inside tmux)" : ""}` : "No terminal launcher found; configure launchers.terminal or editorMode.");
+      add5("editor", !!choice2 && !!name && !!host.which(name) && (choice2.mode !== "tmux" || !!host.which("tmux") && !!host.env.TMUX && !!host.env.TMUX_PANE), !name ? NO_EDITOR : !host.which(name) ? `Editor "${name}" not found on PATH; set launchers.editor to its full executable path.` : choice2 ? `${choice2.mode}: ${name}${choice2.mode === "tmux" && !host.env.TMUX ? " (run t3t inside tmux)" : ""}` : "No terminal launcher found; configure launchers.terminal or editorMode.");
     }
   }
   await command2("type into a terminal", "commands.tmux", settings2.commands.tmux);
@@ -154350,11 +154815,11 @@ async function actionsReport(settings2, host, probes, readOnly2) {
   else {
     const custom = settings2.dictation.recorder;
     const recorder = recorderStatus(host, custom ? expand(custom, {}) : undefined);
-    add4("dictation", recorder.ready, recorder.ready ? `${recorder.name}; T3 web app \u2192 Settings \u2192 Voice must have a model installed` : recorder.reason);
+    add5("dictation", recorder.ready, recorder.ready ? `${recorder.name}; T3 web app \u2192 Settings \u2192 Voice must have a model installed` : recorder.reason);
   }
-  await readbackRow(settings2, host, probes, add4);
+  await readbackRow(settings2, host, probes, add5);
   await command2("link mapping", "commands.mapUrl", settings2.commands.mapUrl);
-  add4("spell check", settings2.spell.enabled ? true : null, settings2.spell.enabled ? "built-in English (US); words you add go to the personal dictionary file" : "off (spell.enabled is false)");
+  add5("spell check", settings2.spell.enabled ? true : null, settings2.spell.enabled ? "built-in English (US); words you add go to the personal dictionary file" : "off (spell.enabled is false)");
   return rows;
 }
 var toolName = (tool, side) => (side in tool) ? tool[side] : tool.name;
@@ -154783,13 +155248,13 @@ function linkedAtMs(link2) {
   return Number.isNaN(ms) ? 0 : ms;
 }
 function maxTimestamp(layers, read2) {
-  let max5 = Number.NEGATIVE_INFINITY;
+  let max6 = Number.NEGATIVE_INFINITY;
   for (const link2 of layers) {
     const value4 = read2(link2);
-    if (value4 > max5)
-      max5 = value4;
+    if (value4 > max6)
+      max6 = value4;
   }
-  return max5;
+  return max6;
 }
 function layersFromTop(chain) {
   if (chain.layers.length <= 1)
@@ -155099,9 +155564,9 @@ var FULL_COMMIT_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/iu;
 function parseCommitPath(url, route) {
   if (url.protocol !== "https:" && url.protocol !== "http:")
     return null;
-  const match9 = route.exec(url.pathname);
-  const repository = match9?.[1];
-  const sha = match9?.[2];
+  const match10 = route.exec(url.pathname);
+  const repository = match10?.[1];
+  const sha = match10?.[2];
   return repository && sha && FULL_COMMIT_SHA.test(sha) ? {
     host: url.hostname.toLowerCase(),
     repository: canonicalRepositoryPath(repository),
@@ -155129,9 +155594,9 @@ function buildCommitUrl({ host, repository, sha, remoteUrl, webUrl }, route) {
 function parseChangeRequestPath(url, route) {
   if (url.protocol !== "https:" && url.protocol !== "http:")
     return null;
-  const match9 = route.exec(url.pathname);
-  const repository = match9?.[1];
-  const number3 = Number(match9?.[2]);
+  const match10 = route.exec(url.pathname);
+  const repository = match10?.[1];
+  const number3 = Number(match10?.[2]);
   return repository && Number.isSafeInteger(number3) && number3 > 0 ? {
     host: url.hostname.toLowerCase(),
     repository: canonicalRepositoryPath(repository),
@@ -155142,9 +155607,9 @@ function parseChangeRequestPath(url, route) {
 function parseIssuePath(url, route) {
   if (url.protocol !== "https:" && url.protocol !== "http:")
     return null;
-  const match9 = route.exec(url.pathname);
-  const scope3 = match9?.[1];
-  const number3 = Number(match9?.[2]);
+  const match10 = route.exec(url.pathname);
+  const scope3 = match10?.[1];
+  const number3 = Number(match10?.[2]);
   return scope3 && Number.isSafeInteger(number3) && number3 > 0 ? { host: url.hostname.toLowerCase(), scope: scope3.toLowerCase(), key: String(number3) } : null;
 }
 function repositoryUrlFromPagePath(url, route) {
@@ -155650,11 +156115,11 @@ function isAzureHostname(hostname) {
   return hostname === "dev.azure.com" || hostname.endsWith(".dev.azure.com") || hostname.endsWith(".visualstudio.com");
 }
 function repositoryKeyFromRemote(key5) {
-  const match9 = /^(ssh\.dev\.azure\.com|vs-ssh\.visualstudio\.com)\/v3\/([^/]+)\/([^/]+)\/([^/]+)$/u.exec(key5);
-  if (match9 === null) {
+  const match10 = /^(ssh\.dev\.azure\.com|vs-ssh\.visualstudio\.com)\/v3\/([^/]+)\/([^/]+)\/([^/]+)$/u.exec(key5);
+  if (match10 === null) {
     return isAzureHostname(key5.split("/", 1)[0]) ? key5 : null;
   }
-  const [, host, organization, project2, repository] = match9;
+  const [, host, organization, project2, repository] = match10;
   return host === "ssh.dev.azure.com" ? `dev.azure.com/${organization}/${project2}/_git/${repository}` : `${organization}.visualstudio.com/${project2}/_git/${repository}`;
 }
 function canonicalRepositoryKey(key5) {
@@ -155927,9 +156392,9 @@ function parseChangeRequestUrl(url) {
     return null;
   if (hostname !== "cursor.com" && hostname !== "www.cursor.com")
     return null;
-  const match9 = CHANGE_REQUEST_PATH3.exec(url.pathname);
-  const repository = match9?.[1];
-  const number3 = Number(match9?.[2]);
+  const match10 = CHANGE_REQUEST_PATH3.exec(url.pathname);
+  const repository = match10?.[1];
+  const number3 = Number(match10?.[2]);
   return repository && Number.isSafeInteger(number3) && number3 > 0 ? {
     host: CURSOR_ORIGIN_GIT_HOST,
     repository: repository.toLowerCase(),
@@ -156275,11 +156740,11 @@ function gitHubReferenceAutolinks(text5, repositoryUrl) {
     return [];
   const repository = (qualifier) => qualifier?.includes("/") ? qualifier : qualifier ? `${qualifier}/${repo}` : `${owner}/${repo}`;
   const links = [];
-  for (const match9 of text5.matchAll(REFERENCE)) {
-    const [matched, issueRepo, number3, commitRepo, sha, mention] = match9;
+  for (const match10 of text5.matchAll(REFERENCE)) {
+    const [matched, issueRepo, number3, commitRepo, sha, mention] = match10;
     if (number3) {
       links.push({
-        index: match9.index,
+        index: match10.index,
         text: matched,
         label: matched,
         url: `${url.origin}/${repository(issueRepo)}/issues/${number3}`,
@@ -156289,7 +156754,7 @@ function gitHubReferenceAutolinks(text5, repositoryUrl) {
       if (!/[a-f]/iu.test(sha))
         continue;
       links.push({
-        index: match9.index,
+        index: match10.index,
         text: matched,
         label: `${commitRepo ? `${commitRepo}@` : ""}${sha.slice(0, SHORT_SHA_LENGTH)}`,
         url: `${url.origin}/${repository(commitRepo)}/commit/${sha}`,
@@ -156298,7 +156763,7 @@ function gitHubReferenceAutolinks(text5, repositoryUrl) {
     } else if (mention) {
       const [organization, team] = mention.split("/");
       links.push({
-        index: match9.index,
+        index: match10.index,
         text: matched,
         label: matched,
         url: `${url.origin}/${team ? `orgs/${organization}/teams/${team}` : mention}`,
@@ -156378,11 +156843,11 @@ var definition6 = defineSourceControl({
   parseIssueUrl: (url, known) => known || isGitHubHost(url.hostname) ? parseIssuePath(url, ISSUE_PATH2) : null,
   repositoryUrlFromPage: (url) => isGitHubHost(url.hostname) ? repositoryUrlFromPagePath(url, REPOSITORY_PAGE_PATH4) : null,
   changeRequestUrlFromReferenceAutolink: (url) => {
-    const match9 = isGitHubHost(url.hostname) ? ISSUE_PATH2.exec(url.pathname) : null;
-    if (match9?.[1] === undefined || match9[2] === undefined)
+    const match10 = isGitHubHost(url.hostname) ? ISSUE_PATH2.exec(url.pathname) : null;
+    if (match10?.[1] === undefined || match10[2] === undefined)
       return null;
     const candidate = new URL(url);
-    candidate.pathname = `/${match9[1]}/pull/${match9[2]}`;
+    candidate.pathname = `/${match10[1]}/pull/${match10[2]}`;
     return candidate.toString();
   },
   changeRequestActions: new Set([
@@ -156468,7 +156933,7 @@ function gitLabReferenceAutolinks(text5, repositoryUrl) {
   const namespace = path.slice(0, -1).join("/");
   const project2 = (qualifier) => qualifier?.includes("/") ? qualifier : qualifier ? `${namespace}/${qualifier}` : path.join("/");
   const links = [];
-  for (const match9 of text5.matchAll(REFERENCE2)) {
+  for (const match10 of text5.matchAll(REFERENCE2)) {
     const [
       matched,
       referenceProject,
@@ -156480,10 +156945,10 @@ function gitLabReferenceAutolinks(text5, repositoryUrl) {
       prefixedIssue,
       bracketProject,
       bracketIssue
-    ] = match9;
+    ] = match10;
     if (number3 && (sigil === "#" || sigil === "!")) {
       links.push({
-        index: match9.index,
+        index: match10.index,
         text: matched,
         label: matched,
         url: `${url.origin}/${project2(referenceProject)}/-/${ROUTE[sigil]}/${number3}`,
@@ -156491,7 +156956,7 @@ function gitLabReferenceAutolinks(text5, repositoryUrl) {
       });
     } else if (bracketIssue || prefixedIssue && matched.startsWith("GL-")) {
       links.push({
-        index: match9.index,
+        index: match10.index,
         text: matched,
         label: matched,
         url: `${url.origin}/${project2(bracketProject)}/-/issues/${bracketIssue ?? prefixedIssue}`,
@@ -156501,7 +156966,7 @@ function gitLabReferenceAutolinks(text5, repositoryUrl) {
       if (!/[a-f]/iu.test(sha))
         continue;
       links.push({
-        index: match9.index,
+        index: match10.index,
         text: matched,
         label: `${commitProject ? `${commitProject}@` : ""}${sha.slice(0, SHORT_SHA_LENGTH2)}`,
         url: `${url.origin}/${project2(commitProject)}/-/commit/${sha}`,
@@ -156509,7 +156974,7 @@ function gitLabReferenceAutolinks(text5, repositoryUrl) {
       });
     } else if (mention && mention.toLowerCase() !== "all") {
       links.push({
-        index: match9.index,
+        index: match10.index,
         text: matched,
         label: matched,
         url: `${url.origin}/${mention}`,
@@ -156643,15 +157108,15 @@ function canonicalRepositoryKey4(key5) {
   return slash > 0 && isTanStackSourceHost(key5.slice(0, slash)) ? `${TANSTACK_SOURCE_HOST}/${pullRequestRepository(withoutOwnerMark(key5.slice(slash + 1)))}` : null;
 }
 function repositoryKeyFromRemote4(key5) {
-  const match9 = /^source\.tanstack\.com\/(?:@|%40)([^/@%]+\/[^/]+)$/u.exec(key5);
-  return match9?.[1] === undefined ? null : `${TANSTACK_SOURCE_HOST}/${match9[1].replace(/\.git$/u, "")}`;
+  const match10 = /^source\.tanstack\.com\/(?:@|%40)([^/@%]+\/[^/]+)$/u.exec(key5);
+  return match10?.[1] === undefined ? null : `${TANSTACK_SOURCE_HOST}/${match10[1].replace(/\.git$/u, "")}`;
 }
 function tanStackSourceMediaUrl(url) {
   if (url.protocol !== "https:" || url.port !== "" || !isTanStackSourceHost(url.hostname)) {
     return null;
   }
-  const match9 = ASSET_PATH.exec(url.pathname);
-  const [, owner, name, path] = match9 ?? [];
+  const match10 = ASSET_PATH.exec(url.pathname);
+  const [, owner, name, path] = match10 ?? [];
   if (owner === undefined || name === undefined || path === undefined)
     return null;
   if ([owner, name].some((segment) => segment === "." || segment === ".."))
@@ -157624,7 +158089,7 @@ var make63 = (layer13, options2) => {
   let disposed;
   const contextEffect = withFiber2((fiber2) => {
     if (!buildFiber) {
-      buildFiber = runFork2(tap2(buildWithMemoMap(layer13, memoMap, layerScope), (context4) => sync2(() => {
+      buildFiber = runFork2(tap2(buildWithMemoMap(layer13, memoMap, layerScope), (context4) => sync3(() => {
         self2.cachedContext = context4;
       })), {
         scheduler: fiber2.cache.scheduler,
@@ -157702,7 +158167,7 @@ var UNREADABLE_THREAD = "This thread has data this t3t cannot read (a newer T3?)
 function isRejected(error) {
   return typeof error === "object" && error !== null && "_tag" in error && (error._tag === "EnvironmentAuthInvalidError" || error._tag === "EnvironmentAuthRequiredError");
 }
-function createClient(boundary, managedToken, now2 = Date.now) {
+function createClient(boundary, managedToken, now3 = Date.now) {
   const registry = exports_AtomRegistry.make();
   const runtime2 = make63(empty4);
   const status2 = exports_Atom.make("connecting").pipe(exports_Atom.keepAlive);
@@ -157712,6 +158177,7 @@ function createClient(boundary, managedToken, now2 = Date.now) {
   const newModelSelection = exports_Atom.make(null).pipe(exports_Atom.keepAlive);
   const newRuntimeMode = exports_Atom.make(null).pipe(exports_Atom.keepAlive);
   const providers = exports_Atom.make([]).pipe(exports_Atom.keepAlive);
+  const environment2 = exports_Atom.make(null).pipe(exports_Atom.keepAlive);
   const message = exports_Atom.make("").pipe(exports_Atom.keepAlive);
   const threadCount = exports_Atom.make((get15) => get15(snapshot2)?.threads.length ?? 0);
   const selectedThreadId = exports_Atom.make(null).pipe(exports_Atom.keepAlive);
@@ -157726,7 +158192,7 @@ function createClient(boundary, managedToken, now2 = Date.now) {
       yield* interrupt5(previous);
     if (!id2 || !token2 || !boundary.followThread)
       return;
-    yield* boundary.followThread(token2, id2, (item) => setThread(id2, receiveThread(getThread(id2), item))).pipe(catch_2(() => sync2(() => setThread(id2, { ...getThread(id2), error: "Transcript disconnected. Retry (r)." }))), catchDefect2(() => sync2(() => setThread(id2, { ...getThread(id2), error: UNREADABLE_THREAD }))));
+    yield* boundary.followThread(token2, id2, (item) => setThread(id2, receiveThread(getThread(id2), item))).pipe(catch_2(() => sync3(() => setThread(id2, { ...getThread(id2), error: "Transcript disconnected. Retry (r)." }))), catchDefect2(() => sync3(() => setThread(id2, { ...getThread(id2), error: UNREADABLE_THREAD }))));
   }));
   let threadFiber;
   let viewFiber;
@@ -157770,6 +158236,7 @@ function createClient(boundary, managedToken, now2 = Date.now) {
   const receiveConfig = (event) => {
     if (event.type === "snapshot") {
       registry.set(providers, event.config.providers);
+      registry.set(environment2, event.config.environment ?? null);
       registry.set(modelPreferences, event.config.settings);
     }
     if (event.type === "settingsUpdated")
@@ -157807,7 +158274,7 @@ function createClient(boundary, managedToken, now2 = Date.now) {
     } else if (rejected) {
       token2 = undefined;
     }
-  })), catchDefect2(() => sync2(() => {
+  })), catchDefect2(() => sync3(() => {
     registry.set(status2, "retry");
     registry.set(message, UNREADABLE_SERVER);
   })));
@@ -157821,7 +158288,7 @@ function createClient(boundary, managedToken, now2 = Date.now) {
     if (!boundary.git)
       throw new GitWorkflowError("unsupported", "Git/PR operations unavailable on this connection");
     try {
-      const result3 = await runtime2.runPromise(boundary.git(token2, operation, input).pipe(match5({ onFailure: (error) => ({ ok: false, error }), onSuccess: (value4) => ({ ok: true, value: value4 }) })), { signal });
+      const result3 = await runtime2.runPromise(boundary.git(token2, operation, input).pipe(match6({ onFailure: (error) => ({ ok: false, error }), onSuccess: (value4) => ({ ok: true, value: value4 }) })), { signal });
       if (!result3.ok)
         throw gitWorkflowError(result3.error);
       return result3.value;
@@ -157862,7 +158329,7 @@ function createClient(boundary, managedToken, now2 = Date.now) {
       }
       const fiber3 = runtime2.runFork(boundary.terminal(token2, input, receive2, (bound) => {
         send2 = bound;
-      }).pipe(match5({ onFailure: done4, onSuccess: () => done4() })));
+      }).pipe(match6({ onFailure: done4, onSuccess: () => done4() })));
       return {
         send: (op) => send2(op),
         stop: () => void runtime2.runFork(interrupt5(fiber3))
@@ -157973,7 +158440,8 @@ function createClient(boundary, managedToken, now2 = Date.now) {
     status: status2,
     snapshot: snapshot2,
     providers,
-    now: now2,
+    environment: environment2,
+    now: now3,
     message,
     threadCount,
     selectedThreadId,
@@ -158002,7 +158470,7 @@ function createClient(boundary, managedToken, now2 = Date.now) {
       if (!token2 || !cursor || state2.history.loading || !boundary.historyPage)
         return;
       setThread(id2, { ...state2, history: { ...state2.history, loading: true, error: null } });
-      const pageFiber = runtime2.runFork(boundary.historyPage(token2, id2, cursor).pipe(tap2((page) => sync2(() => {
+      const pageFiber = runtime2.runFork(boundary.historyPage(token2, id2, cursor).pipe(tap2((page) => sync3(() => {
         const latest = getThread(id2);
         if (latest.history.historyCursor !== cursor || !latest.projection)
           return;
@@ -158011,7 +158479,7 @@ function createClient(boundary, managedToken, now2 = Date.now) {
           projection: mergeOlderHistoryIntoProjection(latest.projection, page.items),
           history: applyHistoryPageMeta(latest.history, page)
         });
-      })), catch_2(() => sync2(() => {
+      })), catch_2(() => sync3(() => {
         const latest = getThread(id2);
         if (latest.history.historyCursor === cursor)
           setThread(id2, {
@@ -158030,7 +158498,7 @@ function createClient(boundary, managedToken, now2 = Date.now) {
     },
     openThread(id2) {
       registry.set(selectedThreadId, id2);
-      registry.set(visitedThreads, new Map(registry.get(visitedThreads)).set(id2, now2()));
+      registry.set(visitedThreads, new Map(registry.get(visitedThreads)).set(id2, now3()));
     },
     restore() {
       caching = true;
@@ -158341,9 +158809,9 @@ function diffFiles(patch3) {
   for (const line of patch3.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").split(`
 `)) {
     if (line.startsWith("diff --git ")) {
-      const match9 = line.match(/^diff --git ("(?:[^"\\]|\\.)*"|\S+) (.+)$/);
+      const match10 = line.match(/^diff --git ("(?:[^"\\]|\\.)*"|\S+) (.+)$/);
       file2 = {
-        path: patchPath(match9?.[2] ?? line.slice(11)),
+        path: patchPath(match10?.[2] ?? line.slice(11)),
         additions: 0,
         deletions: 0,
         lines: []
@@ -158648,8 +159116,8 @@ function createPullRequestWorkflow(client, current2) {
     listeners.forEach((f) => f());
   });
   function assertCurrent(target2) {
-    const now2 = current2();
-    if (!now2 || workspaceKey(now2) !== workspaceKey(target2) || now2.branch !== target2.branch)
+    const now3 = current2();
+    if (!now3 || workspaceKey(now3) !== workspaceKey(target2) || now3.branch !== target2.branch)
       throw new GitWorkflowError("busy", "Workspace changed. Reopen Pull requests before acting.");
   }
   async function detail(selection, signal) {
@@ -159412,8 +159880,8 @@ function formatProviderUpdateRequiredNotice(provider2, searchQuery = "", resolve
 var decodeJsonString = decodeEffect2(fromJsonString2(Unknown2));
 var parseLenientJsonGetter = transformEffect((input) => {
   const withoutBom = input.startsWith("\uFEFF") ? input.slice(1) : input;
-  let stripped = withoutBom.replace(/("(?:[^"\\]|\\.)*")|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g, (match9, stringLiteral) => stringLiteral ? match9 : " ");
-  stripped = stripped.replace(/("(?:[^"\\]|\\.)*")|([[{]\s*,)|,(\s*[}\]])/g, (match9, stringLiteral, leadingComma, bracket) => stringLiteral || leadingComma ? match9 : bracket ?? "");
+  let stripped = withoutBom.replace(/("(?:[^"\\]|\\.)*")|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g, (match10, stringLiteral) => stringLiteral ? match10 : " ");
+  stripped = stripped.replace(/("(?:[^"\\]|\\.)*")|([[{]\s*,)|,(\s*[}\]])/g, (match10, stringLiteral, leadingComma, bracket) => stringLiteral || leadingComma ? match10 : bracket ?? "");
   return decodeJsonString(stripped).pipe(mapError3((error) => error.issue));
 });
 var fromLenientJsonString = new Transformation(parseLenientJsonGetter, stringifyJson());
@@ -161008,7 +161476,7 @@ function createInboxReturnTracker() {
   const listeners = new Set;
   let timer;
   let version2 = 0;
-  const now2 = () => {
+  const now3 = () => {
     return Date.now();
   };
   const schedule2 = () => {
@@ -161022,7 +161490,7 @@ function createInboxReturnTracker() {
     if (next2 === Infinity)
       return;
     timer = setTimeout(() => {
-      const at = now2();
+      const at = now3();
       for (const [key5, state2] of states) {
         if (state2.deadline !== null && state2.deadline <= at) {
           state2.working = false;
@@ -161034,7 +161502,7 @@ function createInboxReturnTracker() {
       version2++;
       for (const listener of listeners)
         listener();
-    }, Math.max(0, next2 - now2()));
+    }, Math.max(0, next2 - now3()));
   };
   return {
     subscribe(listener) {
@@ -161055,7 +161523,7 @@ function createInboxReturnTracker() {
         } };
       }
       const present3 = new Set;
-      const at = now2();
+      const at = now3();
       const observedAt = new Date(at).toISOString();
       for (const thread of threads) {
         const key5 = keyOf(thread);
@@ -161187,14 +161655,14 @@ function resetMillis(window2) {
   const at = Date.parse(window2.resetsAt);
   return Number.isFinite(at) ? at : null;
 }
-function elapsedShare(window2, now2) {
+function elapsedShare(window2, now3) {
   const resetsAt = resetMillis(window2);
   if (resetsAt === null || window2.windowDurationMins === undefined)
     return null;
   const length2 = window2.windowDurationMins * MINUTE;
   if (length2 <= 0)
     return null;
-  return Math.max(0, Math.min(1, (length2 - (resetsAt - now2)) / length2));
+  return Math.max(0, Math.min(1, (length2 - (resetsAt - now3)) / length2));
 }
 
 // src/client/usage.ts
@@ -161224,7 +161692,7 @@ function orderWindows(driver, windows) {
     return windows;
   return [...windows].sort((left, right) => Number(!left.id.startsWith("gemini-")) - Number(!right.id.startsWith("gemini-")) || left.id.replace(/-(5h|weekly|quota)$/, "").localeCompare(right.id.replace(/-(5h|weekly|quota)$/, "")) || ANTIGRAVITY_KIND_ORDER[left.kind] - ANTIGRAVITY_KIND_ORDER[right.kind]);
 }
-function sidebarLimitProviders(providers, now2) {
+function sidebarLimitProviders(providers, now3) {
   return providersWithLimits(providers).flatMap((provider2) => {
     const rawWindows = provider2.usageLimits?.windows ?? [];
     if (rawWindows.length === 0)
@@ -161238,7 +161706,7 @@ function sidebarLimitProviders(providers, now2) {
         windows: windows.map((window2, index3) => {
           const duration = durations[index3] ?? null;
           const unique = duration !== null && durations.indexOf(duration) === durations.lastIndexOf(duration);
-          const elapsed = elapsedShare(window2, now2);
+          const elapsed = elapsedShare(window2, now3);
           const usedPercent = Math.round(window2.usedPercent);
           const elapsedPercent = elapsed === null ? null : Math.round(elapsed * 100);
           const shortLabel = (provider2.driver === "antigravity" ? antigravityShortLabel(window2, duration) : null) ?? (unique ? duration : window2.label);
@@ -161279,12 +161747,12 @@ function formatContextWindowTokens(value4) {
 // src/client/meters.tsx
 function useUsageLimits(client) {
   const providers = useClientAtom(client, client.providers);
-  const [now2, setNow] = import_react33.useState(() => Math.floor(client.now() / 60000) * 60000);
+  const [now3, setNow] = import_react33.useState(() => Math.floor(client.now() / 60000) * 60000);
   import_react33.useEffect(() => {
     const timer = setInterval(() => setNow(Math.floor(client.now() / 60000) * 60000), 60000);
     return () => clearInterval(timer);
   }, [client]);
-  return sidebarLimitProviders(providers, now2);
+  return sidebarLimitProviders(providers, now3);
 }
 function usedColor(usedPercent) {
   return usedPercent >= 90 ? theme.red : usedPercent >= 70 ? theme.yellow : theme.green;
@@ -161351,13 +161819,13 @@ function wrapName(text5, width2) {
 var SETTLED_TAIL_INITIAL_COUNT = 10;
 var SETTLED_TAIL_PAGE_COUNT = 25;
 var SINGLE_ENVIRONMENT = EnvironmentId.make("t3t");
-function sidebarTimeLabel(timestamp, now2) {
+function sidebarTimeLabel(timestamp, now3) {
   if (timestamp === null)
     return "";
   const at = Date.parse(timestamp);
   if (!Number.isFinite(at))
     return "";
-  const minutes2 = Math.floor((now2 - at) / 60000);
+  const minutes2 = Math.floor((now3 - at) / 60000);
   if (minutes2 < 1)
     return "now";
   if (minutes2 < 60)
@@ -161385,7 +161853,7 @@ function sidebarEntries(snapshot2, options2 = {}) {
     recentFirst = false,
     inboxReturns,
     selected = null,
-    now: now2 = new Date().toISOString(),
+    now: now3 = new Date().toISOString(),
     visited,
     waiting: waiting2,
     providers = []
@@ -161410,7 +161878,7 @@ function sidebarEntries(snapshot2, options2 = {}) {
     if (shell2.archivedAt !== null || shell2.lineage.relationshipToParent === "subagent" || hideMachine && ["mcp", "server", "provider"].includes(shell2.source.creationSource))
       continue;
     const section = resolveSidebarThreadSection({
-      snoozed: effectiveSnoozed(shell2, { now: now2 }),
+      snoozed: effectiveSnoozed(shell2, { now: now3 }),
       settled: shell2.settledOverride === "settled",
       pinned: shell2.pinnedAt != null
     });
@@ -161421,7 +161889,7 @@ function sidebarEntries(snapshot2, options2 = {}) {
   const row = (shell2) => {
     const icon10 = selectionIcon(shell2.source.modelSelection, providers);
     const badge = waiting2?.has(shell2.id) ? "? waiting" : threadBadge(shell2.source, visited?.get(shell2.id));
-    const snoozedNow = effectiveSnoozed(shell2, { now: now2 });
+    const snoozedNow = effectiveSnoozed(shell2, { now: now3 });
     return {
       running: badge === "\u25B6",
       settleable: shell2.settledOverride !== "settled" && !snoozedNow,
@@ -161431,7 +161899,7 @@ function sidebarEntries(snapshot2, options2 = {}) {
       projectColor: projects.get(shell2.projectId)?.color ?? theme.muted,
       projectGlyph: projects.get(shell2.projectId)?.glyph,
       modelIcon: icon10,
-      timeLabel: sidebarTimeLabel(shell2.settledOverride === "settled" && !effectiveSnoozed(shell2, { now: now2 }) ? resolveSettledThreadTimestamp(shell2) : shell2.latestUserMessageAt ?? shell2.updatedAt, Date.parse(now2)),
+      timeLabel: sidebarTimeLabel(shell2.settledOverride === "settled" && !effectiveSnoozed(shell2, { now: now3 }) ? resolveSettledThreadTimestamp(shell2) : shell2.latestUserMessageAt ?? shell2.updatedAt, Date.parse(now3)),
       text: `${shell2.pinnedAt ? "\u25C6 " : ""}${shell2.title}
 ${icon10.glyph} ${badge}`
     };
@@ -161646,11 +162114,11 @@ function ThreadSidebar({
     client.boundary.sidebarRecentFirst?.().then(setRecentFirst).catch(() => {});
   }, [client]);
   import_react34.useEffect(() => {
-    const now2 = client.now();
-    const wakes = (snapshot2?.threads ?? []).map((thread) => stamp(thread.snoozedUntil)).filter((wake) => wake > now2);
+    const now3 = client.now();
+    const wakes = (snapshot2?.threads ?? []).map((thread) => stamp(thread.snoozedUntil)).filter((wake) => wake > now3);
     if (!wakes.length)
       return;
-    const delay3 = Math.min(Math.min(...wakes) - now2 + 50, 2147483647);
+    const delay3 = Math.min(Math.min(...wakes) - now3 + 50, 2147483647);
     const timer = setTimeout(() => setWakeTick((tick2) => tick2 + 1), delay3);
     return () => clearTimeout(timer);
   }, [client, snapshot2, wakeTick]);
@@ -163116,11 +163584,11 @@ function createBranchWorkflow(client, current2, busyWorkspace = () => false) {
       try {
         await resource.run(workspaceKey(target2), async () => {
           const assertTarget = () => {
-            const now2 = current2();
+            const now3 = current2();
             const sessions = target2.threadId && client.getThread?.(target2.threadId).projection?.providerSessions;
             if (sessions?.some((session) => ["starting", "running", "waiting"].includes(session.status)))
               throw new GitWorkflowError("busy", "Stop the provider session before changing its workspace.");
-            if (!now2 || workspaceKey(now2) !== workspaceKey(target2) || now2.branch !== target2.branch || now2.running || busyWorkspace(choice2.worktreePath ?? target2.projectCwd))
+            if (!now3 || workspaceKey(now3) !== workspaceKey(target2) || now3.branch !== target2.branch || now3.running || busyWorkspace(choice2.worktreePath ?? target2.projectCwd))
               throw new GitWorkflowError("busy", "Workspace changed or has running/queued turns. Refresh after turns stop.");
           };
           assertTarget();
@@ -163160,13 +163628,13 @@ function createBranchWorkflow(client, current2, busyWorkspace = () => false) {
       try {
         await resource.run(workspaceKey(target2), async () => {
           const assertTarget = () => {
-            const now2 = current2();
+            const now3 = current2();
             const sessions = target2.threadId && client.getThread?.(target2.threadId).projection?.providerSessions;
             if (sessions?.some((session) => ["starting", "running", "waiting"].includes(session.status)))
               throw new GitWorkflowError("busy", "Stop the provider session before changing its workspace.");
-            if (!now2 || workspaceKey(now2) !== workspaceKey(target2) || now2.branch !== target2.branch)
+            if (!now3 || workspaceKey(now3) !== workspaceKey(target2) || now3.branch !== target2.branch)
               throw new GitWorkflowError("busy", "Workspace changed. Refresh before choosing a branch.");
-            if (now2.running)
+            if (now3.running)
               throw new GitWorkflowError("busy", "Stop running or queued turns in this workspace before changing branches.");
           };
           assertTarget();
@@ -163812,6 +164280,8 @@ var threadActions = [
   "unsettle",
   "pin",
   "unpin",
+  "snooze",
+  "unsnooze",
   "rename",
   "archive",
   "unarchive",
@@ -163819,6 +164289,7 @@ var threadActions = [
   "parent",
   "delete"
 ];
+var INDEFINITE_SNOOZE_UNTIL = "9999-12-31T23:59:59.000Z";
 function allThreads(client) {
   const snapshot2 = client.registry.get(client.snapshot);
   return [
@@ -163929,6 +164400,14 @@ function createThreadActions(client) {
           throw new Error("Enter a title");
         command2 = { ...base, type: "thread.metadata.update", title: title.trim() };
         reverse2 = { ...base, type: "thread.metadata.update", title: thread.title };
+      } else if (action === "snooze") {
+        command2 = { ...base, type: "thread.snooze", snoozedUntil: INDEFINITE_SNOOZE_UNTIL };
+        reverse2 = { ...base, type: "thread.unsnooze", reason: "user" };
+      } else if (action === "unsnooze") {
+        command2 = { ...base, type: "thread.unsnooze", reason: "user" };
+        const until = thread.snoozedUntil;
+        if (until)
+          reverse2 = { ...base, type: "thread.snooze", snoozedUntil: exports_DateTime.formatIso(until) };
       } else {
         command2 = action === "unsettle" ? { ...base, type: "thread.unsettle", reason: "user" } : { ...base, type: `thread.${action}` };
         if (action === "settle")
@@ -164007,12 +164486,12 @@ function formatAgentElapsed(totalSeconds) {
     return `${Math.floor(minutes2 / 60)}h`;
   return `${Math.floor(minutes2 / 6) / 10}h`;
 }
-function agentElapsed(row, now2) {
+function agentElapsed(row, now3) {
   const ms = deriveSubagentElapsedMs({
     status: row.live ? "running" : "completed",
     startedAt: row.startedAt,
     completedAt: row.completedAt
-  }, now2);
+  }, now3);
   return ms === null ? "" : formatAgentElapsed(ms / 1000);
 }
 var iso2 = (value4) => value4 ? formatIso3(value4) : null;
@@ -164068,16 +164547,16 @@ function LaunchersPanel({
   agents = noAgents,
   openAgent,
   openTools,
-  now: now2 = Date.now
+  now: now3 = Date.now
 }) {
-  const [clock, setClock] = import_react45.useState(now2());
+  const [clock, setClock] = import_react45.useState(now3());
   const anyLive = agents.some((agent) => agent.live);
   import_react45.useEffect(() => {
     if (!anyLive)
       return;
-    const timer = setInterval(() => setClock(now2()), 1000);
+    const timer = setInterval(() => setClock(now3()), 1000);
     return () => clearInterval(timer);
-  }, [anyLive, now2]);
+  }, [anyLive, now3]);
   const entries3 = [
     { label: "Files", letter: "f", run: () => open3("files") },
     { label: "Diff", letter: "d", run: () => open3("diff") },
@@ -165213,7 +165692,7 @@ function section(value4) {
 }
 async function localMcpConfig(driver, cwd) {
   const names = new Map;
-  const add4 = (value4, scope3) => {
+  const add5 = (value4, scope3) => {
     for (const [name, spec] of Object.entries(section(value4))) {
       const config = section(spec);
       names.set(name, scope3 + (config.enabled === false || config.disabled === true ? " \xB7 disabled" : ""));
@@ -165228,15 +165707,15 @@ async function localMcpConfig(driver, cwd) {
     }
   }
   if (driver === "codex") {
-    add4((await read2(join10(process.env.CODEX_HOME ?? join10(homedir7(), ".codex"), "config.toml"), true)).mcp_servers, "Codex config");
+    add5((await read2(join10(process.env.CODEX_HOME ?? join10(homedir7(), ".codex"), "config.toml"), true)).mcp_servers, "Codex config");
     if (cwd)
-      add4((await read2(join10(cwd, ".codex/config.toml"), true)).mcp_servers, "project config");
+      add5((await read2(join10(cwd, ".codex/config.toml"), true)).mcp_servers, "project config");
   } else if (driver === "claudeAgent" || driver === "claudeCode" || driver === "claude") {
     const config = await read2(join10(homedir7(), ".claude.json"));
-    add4(config.mcpServers, "Claude user config");
+    add5(config.mcpServers, "Claude user config");
     if (cwd) {
-      add4((await read2(join10(cwd, ".mcp.json"))).mcpServers, "project config");
-      add4(section(section(config.projects)[cwd]).mcpServers, "Claude local config");
+      add5((await read2(join10(cwd, ".mcp.json"))).mcpServers, "project config");
+      add5(section(section(config.projects)[cwd]).mcpServers, "Claude local config");
     }
   } else if (/opencode/i.test(driver)) {
     for (const dir of [
@@ -165246,7 +165725,7 @@ async function localMcpConfig(driver, cwd) {
       if (!dir)
         continue;
       for (const filename of ["opencode.json", "opencode.jsonc"])
-        add4((await read2(join10(dir, filename))).mcp, "OpenCode config");
+        add5((await read2(join10(dir, filename))).mcp, "OpenCode config");
     }
   }
   return [...names].sort(([a], [b]) => a.localeCompare(b)).map(([name, scope3]) => name + " \xB7 " + scope3);
@@ -165367,10 +165846,10 @@ function ThreadTools({
     for (const { item } of projection?.visibleTurnItems ?? []) {
       if (item.type !== "dynamic_tool" || !item.toolName)
         continue;
-      const match9 = /^mcp__(.+?)__(.+)$/.exec(item.toolName) ?? /^([^.]+)\.(.+)$/.exec(item.toolName);
-      if (!match9)
+      const match10 = /^mcp__(.+?)__(.+)$/.exec(item.toolName) ?? /^([^.]+)\.(.+)$/.exec(item.toolName);
+      if (!match10)
         continue;
-      const [, server2, tool2] = match9;
+      const [, server2, tool2] = match10;
       const calls = history.get(server2) ?? new Map;
       calls.set(tool2, item.status === "failed");
       history.set(server2, calls);
@@ -165495,10 +165974,10 @@ function ThreadTools({
 // src/client/thread-palette.tsx
 var import_react54 = __toESM(require_react(), 1);
 var oneLine = (value4) => value4.replace(/\s+/g, " ").trim().slice(0, 220);
-function attentionReason(thread, visited, now2) {
+function attentionReason(thread, visited, now3) {
   if (thread.archivedAt || thread.deletedAt || thread.settledOverride === "settled" || thread.lineage.relationshipToParent === "subagent")
     return;
-  if (thread.snoozedUntil && effectiveSnoozed(presentThreadShell(EnvironmentId.make("t3t"), thread), { now: now2 }))
+  if (thread.snoozedUntil && effectiveSnoozed(presentThreadShell(EnvironmentId.make("t3t"), thread), { now: now3 }))
     return;
   const request2 = thread.pendingRuntimeRequest;
   if (request2?.kind === "user_input")
@@ -165529,6 +166008,7 @@ function ThreadPalette({
 }) {
   const compact2 = useLayout().compact;
   useClientAtom(client, client.snapshot);
+  const environment2 = useClientAtom(client, client.environment);
   useClientAtom(client, client.archives);
   const visited = useClientAtom(client, client.visitedThreads);
   const [query2, setQuery] = import_react54.useState("");
@@ -165592,10 +166072,10 @@ function ThreadPalette({
   }, [client, mode2, requests]);
   const title = mode2 === "attention" ? "Needs you" : mode2 === "search" ? "Cross-thread search" : mode2 === "menu" ? "Thread actions" : "Actions and thread search";
   const noResults = mode2 === "attention" && !query2 ? "You're caught up" : "No results";
-  const candidates = mode2 === "search" ? matches.map((match9, index4) => ({
-    key: `${match9.threadId}:${index4}`,
-    id: match9.threadId,
-    label: `${threads.find((t2) => t2.id === match9.threadId)?.title ?? match9.threadId} \xB7 ${match9.source}: ${match9.snippet}`
+  const candidates = mode2 === "search" ? matches.map((match10, index4) => ({
+    key: `${match10.threadId}:${index4}`,
+    id: match10.threadId,
+    label: `${threads.find((t2) => t2.id === match10.threadId)?.title ?? match10.threadId} \xB7 ${match10.source}: ${match10.snippet}`
   })) : mode2 === "attention" ? attentionRows.map(({ thread, label }) => {
     const request2 = thread.pendingRuntimeRequest;
     const detail = request2 && details[request2.id];
@@ -165606,10 +166086,10 @@ function ThreadPalette({
       toolPage: page,
       label: toolTitles[page]
     })) : [],
-    ...[...threadActions, "undo"].map((action) => ({
+    ...[...threadActions, "undo"].filter((action) => action !== "snooze" && action !== "unsnooze" || environment2?.capabilities.threadSnooze).map((action) => ({
       key: action,
       action,
-      label: action === "undo" ? "Undo last action" : `${action === "delete" ? "Delete permanently\u2026" : action[0].toUpperCase() + action.slice(1)}${action === "new" ? " thread" : ""}`
+      label: action === "undo" ? "Undo last action" : action === "snooze" ? "Snooze indefinitely" : `${action === "delete" ? "Delete permanently\u2026" : action[0].toUpperCase() + action.slice(1)}${action === "new" ? " thread" : ""}`
     })),
     ...mode2 === "palette" && attention ? [{ key: "attention", action: "attention", label: "Needs you" }] : [],
     ...mode2 === "palette" ? threads.map((thread) => ({
@@ -166357,6 +166837,1274 @@ function resolveComposerDispatchMode(input) {
     return defaultAction === "queue" ? "steer" : "queue";
   return defaultAction;
 }
+
+// vendor/t3/packages/shared/src/orchestrationV2ThreadError.ts
+function latestRootProviderFailure(run4, turnItems) {
+  return latestRootProviderFailureItem(run4, turnItems)?.failure ?? null;
+}
+function latestRootProviderFailureItem(run4, turnItems) {
+  if (run4?.status !== "failed")
+    return null;
+  let latest = null;
+  for (const item of turnItems) {
+    if (item.type !== "error" || item.status !== "failed" || item.runId !== run4.id || item.nodeId !== run4.rootNodeId)
+      continue;
+    if (latest === null || toEpochMillis2(item.updatedAt) > toEpochMillis2(latest.updatedAt) || toEpochMillis2(item.updatedAt) === toEpochMillis2(latest.updatedAt) && (item.ordinal > latest.ordinal || item.ordinal === latest.ordinal && item.id > latest.id)) {
+      latest = item;
+    }
+  }
+  return latest;
+}
+function threadErrorSummary(failure3, sessionError) {
+  const currentFailure = sessionError !== null && sessionError !== failure3?.message ? null : failure3;
+  return {
+    usageLimitResetAt: currentFailure?.class === "usage_limit" ? currentFailure.resetAt ?? null : null,
+    lastError: sessionError ?? failure3?.message ?? null,
+    lastErrorClass: currentFailure?.class ?? null,
+    lastErrorCode: currentFailure?.code ?? null
+  };
+}
+function latestExecutedRun(runs) {
+  let latest = null;
+  for (const run4 of runs) {
+    if (run4.status === "queued")
+      continue;
+    if (run4.status === "cancelled" && run4.startedAt === null)
+      continue;
+    if (latest === null || runRanAfter(run4, latest))
+      latest = run4;
+  }
+  return latest;
+}
+function runRanAfter(run4, other) {
+  const end3 = (candidate) => !candidate.completedAt ? Number.POSITIVE_INFINITY : toEpochMillis2(candidate.completedAt);
+  return end3(run4) === end3(other) ? run4.ordinal > other.ordinal : end3(run4) > end3(other);
+}
+function usageLimitBlockedRun(runs, turnItems, sessionError) {
+  const executed = latestExecutedRun(runs);
+  if (executed?.status !== "failed")
+    return null;
+  const summary = threadErrorSummary(latestRootProviderFailure(executed, turnItems), sessionError);
+  return summary.lastErrorClass === "usage_limit" ? executed : null;
+}
+function usageLimitRunPresentedAsLatest(runs, turnItems, sessionError) {
+  const blocked = usageLimitBlockedRun(runs, turnItems, sessionError);
+  return blocked !== null && runs.some((run4) => run4.ordinal > blocked.ordinal) ? blocked : null;
+}
+function latestUnheldRun(runs) {
+  let latest = null;
+  for (const run4 of runs) {
+    if (run4.status === "queued" && run4.queueHeld === true)
+      continue;
+    if (outlivedBeforeStart(run4, runs))
+      continue;
+    if (latest === null || run4.ordinal > latest.ordinal)
+      latest = run4;
+  }
+  return latest;
+}
+function outlivedBeforeStart(run4, runs) {
+  if (run4.status !== "cancelled" || run4.startedAt !== null || !run4.completedAt)
+    return false;
+  const cancelledAt = toEpochMillis2(run4.completedAt);
+  return runs.some((earlier) => earlier.ordinal < run4.ordinal && earlier.status !== "queued" && (!earlier.completedAt || toEpochMillis2(earlier.completedAt) >= cancelledAt));
+}
+
+// vendor/t3/packages/shared/src/orchestrationV2ManualContinuation.ts
+function unsentManualContinuationSource(run4, projection) {
+  let sourceId = run4?.manualContinuationOfRunId;
+  if (sourceId === undefined)
+    return;
+  const runs = new Map(projection.runs.map((source) => [source.id, source]));
+  const acceptedAttempts = new Set(projection.providerTurns.filter(isDeliveredProviderTurn).map((turn) => turn.runAttemptId));
+  const latestAttempt = (runId, matches) => Math.max(0, ...projection.attempts.filter((attempt2) => attempt2.runId === runId && matches(attempt2)).map((attempt2) => attempt2.attemptOrdinal));
+  const visited = new Set;
+  while (sourceId !== undefined && !visited.has(sourceId)) {
+    visited.add(sourceId);
+    const source = runs.get(sourceId);
+    if (source === undefined)
+      return;
+    const accepted = latestAttempt(sourceId, (attempt2) => acceptedAttempts.has(attempt2.id));
+    const restarted = latestAttempt(sourceId, (attempt2) => attempt2.reason === "steering_restart");
+    if (restarted > accepted)
+      return source;
+    if (accepted > 0)
+      return;
+    if (source.manualContinuationOfRunId === undefined)
+      return source;
+    sourceId = source.manualContinuationOfRunId;
+  }
+  return;
+}
+
+// vendor/t3/packages/client-runtime/src/work-log/commandLabel.ts
+var SHELL_PROGRAMS = new Set(["sh", "bash", "zsh", "dash", "ash", "ksh", "fish"]);
+var WINDOWS_SHELL_PROGRAMS = new Set([
+  "cmd",
+  "cmd.exe",
+  "powershell",
+  "powershell.exe",
+  "pwsh",
+  "pwsh.exe"
+]);
+var SHELL_OPTIONS_WITH_VALUE = new Set(["-o", "-O", "--rcfile", "--init-file"]);
+var SHELL_OPTION_BUNDLE_WITH_VALUE = /^[-+][a-zA-Z]*[oO]$/;
+var SHELL_COMMAND_WRAPPERS = new Set(["builtin", "command", "exec"]);
+var SHELL_PRECOMMAND_MODIFIERS = new Set(["nocorrect", "noglob", "time"]);
+var POWERSHELL_SETUP_PROGRAMS = new Set(["pop-location", "push-location", "set-location"]);
+var POWERSHELL_PARAMETERS = [
+  ["command", "c"],
+  ["configurationname", "config"],
+  ["encodedcommand", "e", "ec"],
+  ["executionpolicy", "ex", "ep"],
+  ["file", "f"],
+  ["inputformat", "inp", "if"],
+  ["mta", "mta"],
+  ["nologo", "nol"],
+  ["noninteractive", "noni"],
+  ["noprofile", "nop"],
+  ["outputformat", "o", "of"],
+  ["sta", "sta"],
+  ["version", "v"],
+  ["windowstyle", "w"],
+  ["workingdirectory", "wo", "wd"]
+];
+var POWERSHELL_FLAGS = new Set(["mta", "nologo", "noninteractive", "noprofile", "sta"]);
+var POWERSHELL_OPTIONS_WITH_VALUE = new Set([
+  "configurationname",
+  "executionpolicy",
+  "inputformat",
+  "outputformat",
+  "version",
+  "windowstyle",
+  "workingdirectory"
+]);
+function isPwshVersion(shell2, parameter) {
+  return parameter === "version" && shell2.startsWith("pwsh");
+}
+function powerShellParameter(token2) {
+  if (!token2.startsWith("-"))
+    return null;
+  const key5 = token2.slice(1).toLowerCase();
+  for (const [name, shortest, ...aliases] of POWERSHELL_PARAMETERS) {
+    if (aliases.includes(key5))
+      return name;
+    if (key5.length >= shortest.length && name.startsWith(key5))
+      return name;
+  }
+  return null;
+}
+var START_PROCESS_FLAGS = new Set([
+  "-confirm",
+  "-debug",
+  "-loaduserprofile",
+  "-nonewwindow",
+  "-passthru",
+  "-usenewenvironment",
+  "-verbose",
+  "-wait",
+  "-whatif"
+]);
+var START_PROCESS_OPTIONS_WITH_VALUE = new Set([
+  "-argumentlist",
+  "-credential",
+  "-environment",
+  "-erroraction",
+  "-errorvariable",
+  "-informationaction",
+  "-informationvariable",
+  "-outbuffer",
+  "-outvariable",
+  "-pipelinevariable",
+  "-progressaction",
+  "-redirectstandarderror",
+  "-redirectstandardinput",
+  "-redirectstandardoutput",
+  "-verb",
+  "-warningaction",
+  "-warningvariable",
+  "-windowstyle",
+  "-workingdirectory"
+]);
+var SKIPPABLE_SUDO_PROBES = new Set(["[", "[[", "test", "true"]);
+var NON_DESCRIPTIVE_SHELL_PROGRAMS = new Set([
+  "!",
+  "#",
+  ".",
+  ":",
+  "[",
+  "[[",
+  "alias",
+  "and",
+  "autoload",
+  "begin",
+  "bg",
+  "bind",
+  "bindkey",
+  "break",
+  "builtin",
+  "caller",
+  "case",
+  "catch",
+  "cd",
+  "command",
+  "compgen",
+  "complete",
+  "compopt",
+  "continue",
+  "coproc",
+  "declare",
+  "dirs",
+  "disown",
+  "do",
+  "done",
+  "elif",
+  "else",
+  "enable",
+  "end",
+  "esac",
+  "eval",
+  "exec",
+  "exit",
+  "export",
+  "false",
+  "fc",
+  "fg",
+  "fi",
+  "finally",
+  "for",
+  "foreach",
+  "function",
+  "getopts",
+  "history",
+  "if",
+  "in",
+  "jobs",
+  "let",
+  "local",
+  "logout",
+  "mapfile",
+  "nocorrect",
+  "noglob",
+  "not",
+  "or",
+  "popd",
+  "pushd",
+  "read",
+  "readarray",
+  "readonly",
+  "repeat",
+  "return",
+  "select",
+  "set",
+  "setopt",
+  "shift",
+  "shopt",
+  "source",
+  "switch",
+  "suspend",
+  "test",
+  "then",
+  "time",
+  "times",
+  "trap",
+  "try",
+  "true",
+  "type",
+  "typeset",
+  "ulimit",
+  "umask",
+  "unalias",
+  "until",
+  "unset",
+  "unsetopt",
+  "wait",
+  "while"
+]);
+var TERMINAL_SHELL_PROGRAMS = new Set([
+  "and",
+  "begin",
+  "break",
+  "case",
+  "catch",
+  "continue",
+  "coproc",
+  "do",
+  "done",
+  "elif",
+  "else",
+  "end",
+  "esac",
+  "exec",
+  "exit",
+  "false",
+  "fi",
+  "finally",
+  "for",
+  "foreach",
+  "function",
+  "if",
+  "in",
+  "not",
+  "or",
+  "repeat",
+  "return",
+  "select",
+  "switch",
+  "then",
+  "try",
+  "until",
+  "while"
+]);
+function shellCommandArgumentIndex(shell2, tokens, start) {
+  let commandMode = false;
+  for (let index3 = start;index3 < tokens.length; index3 += 1) {
+    const option3 = tokens[index3];
+    if (option3 === "--" || option3 === "-")
+      return commandMode ? index3 + 1 : null;
+    if (!/^[-+]/.test(option3))
+      return commandMode ? index3 : null;
+    const attachesName = shell2 === "zsh" || shell2 === "ksh";
+    const takesValue = attachesName ? /^[-+][a-zA-Z]+$/.test(option3) && option3.indexOf("o") === option3.length - 1 : SHELL_OPTION_BUNDLE_WITH_VALUE.test(option3);
+    const flags = attachesName ? option3.split("o", 1)[0] : option3;
+    const hasShortCommand = (shell2 === "zsh" ? /^[-+][a-zA-Z]*c[a-zA-Z]*$/ : /^-[a-zA-Z]*c[a-zA-Z]*$/).test(flags);
+    if (shell2 === "zsh" && /^[-+][a-zA-Z]*b[a-zA-Z]*$/.test(flags)) {
+      return commandMode || hasShortCommand ? index3 + 1 + Number(takesValue) : null;
+    }
+    if (hasShortCommand && shell2 !== "fish") {
+      index3 += attachesName ? Number(takesValue) : flags.match(/[oO]/g)?.length ?? 0;
+      commandMode = true;
+      continue;
+    }
+    if (SHELL_OPTIONS_WITH_VALUE.has(option3) || takesValue) {
+      index3 += 1;
+      continue;
+    }
+    if (option3 === "--command" || hasShortCommand) {
+      return index3 + (shell2 !== "fish" && tokens[index3 + 1] === "--" ? 2 : 1);
+    }
+  }
+  return commandMode ? tokens.length : null;
+}
+var COMMAND_WRAPPER_OPTIONS_WITH_VALUE = {
+  env: new Set(["-a", "--argv0", "-C", "--chdir", "-S", "--split-string", "-u", "--unset"]),
+  sudo: new Set([
+    "-C",
+    "--close-from",
+    "-D",
+    "--chdir",
+    "-g",
+    "--group",
+    "-h",
+    "--host",
+    "-p",
+    "--prompt",
+    "-R",
+    "--chroot",
+    "-r",
+    "--role",
+    "-T",
+    "--command-timeout",
+    "-t",
+    "--type",
+    "-u",
+    "--user"
+  ])
+};
+var COMMAND_WRAPPER_FLAGS = {
+  env: new Set(["-", "-0", "--null", "-i", "--ignore-environment", "--debug", "-v"]),
+  sudo: new Set([
+    "-A",
+    "--askpass",
+    "-B",
+    "--bell",
+    "-b",
+    "--background",
+    "-E",
+    "-H",
+    "--set-home",
+    "-i",
+    "--login",
+    "-k",
+    "--reset-timestamp",
+    "-N",
+    "--no-update",
+    "-n",
+    "--non-interactive",
+    "-P",
+    "--preserve-groups",
+    "-S",
+    "--stdin",
+    "-s",
+    "--shell"
+  ])
+};
+var ANSI_C_ESCAPES = {
+  a: "\x07",
+  b: "\b",
+  e: "\x1B",
+  E: "\x1B",
+  f: "\f",
+  n: `
+`,
+  r: "\r",
+  t: "\t",
+  v: "\v",
+  "\\": "\\",
+  "'": "'",
+  '"': '"',
+  "?": "?"
+};
+var REDIRECTION_TOKEN_PREFIX = /^(?:(?:\d+|\*|\{[A-Za-z_][A-Za-z0-9_]*\})?[<>]*|&>?)$/u;
+var posixWordRules = false;
+var hasWordSeparator = (text5) => (posixWordRules ? /[\t\n\v\f\r ]/u : /\s/u).test(text5);
+var QUOTED_DEFAULT_PARAM = /(?:[A-Za-z_]\w*(?:\[[^\]${]*\])?|\d+|[*@#?$!-]):?[-=+?]/uy;
+function quotedParamFrame(text5, braceIndex) {
+  QUOTED_DEFAULT_PARAM.lastIndex = braceIndex + 1;
+  return QUOTED_DEFAULT_PARAM.test(text5) ? '"}' : "}";
+}
+function quotedExpansionEnd(text5, start, quote2) {
+  const open3 = quote2 === '"' && text5[start] === "$" ? text5[start + 1] : undefined;
+  if (open3 !== "(" && open3 !== "{")
+    return open3 === "$" ? start + 1 : start;
+  const stack = [];
+  const opens = [];
+  const heredocFrames = [];
+  const arithmetic = [];
+  const settledEnd = new Map;
+  const push2 = (frame, at = -1) => {
+    stack.push(frame);
+    opens.push(at);
+    if (frame === "$)" || frame === "w)")
+      heredocFrames.push([]);
+  };
+  const pushArithmetic = (at) => {
+    push2("A)", at);
+    push2("a)");
+    arithmetic.push({ dirty: false });
+  };
+  if (open3 === "(" && text5[start + 2] === "(")
+    pushArithmetic(start);
+  else
+    push2(open3 === "(" ? "$)" : quotedParamFrame(text5, start + 1));
+  for (let i = start + stack.length + 1, wordStart = true;i < text5.length; i += 1) {
+    const ch = text5[i];
+    const top = stack.at(-1);
+    const inCommand = top === "$)" || top === ")" || top === "w)";
+    const inArithmetic = top === "a)" || top === "A)";
+    const allowSingle = inCommand || top === "}" || inArithmetic;
+    const pair = ch === "$" && top !== "'" && top !== "$'" ? text5[i + 1] : undefined;
+    if (inArithmetic && (ch === "#" || ch === "<" && text5[i + 1] === "<")) {
+      arithmetic.at(-1).dirty = true;
+    }
+    if (ch === "\\" && top !== "'" || pair === "$")
+      i += 1;
+    else if (ch === top.at(-1)) {
+      stack.pop();
+      const at = opens.pop();
+      if (top === "$)" || top === "w)")
+        heredocFrames.pop();
+      if (top === "A)")
+        arithmetic.pop();
+      else if (at >= 0)
+        settledEnd.set(at, i);
+      if (top === "a)" && stack.at(-1) === "A)" && text5[i + 1] !== ")") {
+        const opening = opens.at(-1);
+        const dollar = text5[opening] === "$";
+        stack.pop();
+        opens.pop();
+        push2(dollar ? "$)" : ")", opening);
+        if (arithmetic.pop().dirty)
+          i = opening + (dollar ? 1 : 0);
+        wordStart = true;
+        continue;
+      }
+    } else if (pair === "(" || pair === "{" || pair === "'" && allowSingle) {
+      const settled = settledEnd.get(i);
+      if (settled !== undefined) {
+        i = settled;
+        wordStart = false;
+        continue;
+      }
+      if (pair === "(" && text5[i + 2] === "(") {
+        pushArithmetic(i);
+        i += 2;
+      } else {
+        push2(pair === "(" ? "$)" : pair === "{" ? top === '"' || top === '"}' ? quotedParamFrame(text5, i + 1) : "}" : "$'");
+        i += 1;
+      }
+    } else if (ch === '"' && (allowSingle || top === '"}'))
+      push2(ch);
+    else if (ch === "'" && allowSingle)
+      push2(ch);
+    else if (ch === "(" && inCommand && wordStart && text5[i + 1] === "(") {
+      const settled = settledEnd.get(i);
+      if (settled !== undefined) {
+        i = settled;
+        continue;
+      }
+      pushArithmetic(i);
+      i += 1;
+    } else if (ch === "(" && (inCommand || inArithmetic)) {
+      push2(inArithmetic ? "a)" : wordStart ? ")" : "w)");
+    } else if (ch === "<" && text5[i + 1] === "<" && inCommand) {
+      if (text5[i + 2] === "<")
+        i += 2;
+      else {
+        const stripTabs = text5[i + 2] === "-";
+        const delimiter = readHeredocDelimiter(text5, i + (stripTabs ? 3 : 2), stripTabs);
+        if (delimiter !== null) {
+          heredocFrames.at(-1).push(delimiter.heredoc);
+          i = delimiter.end - 1;
+        } else {
+          i += 1;
+        }
+      }
+    } else if (ch === `
+` && inCommand && heredocFrames.at(-1).length > 0) {
+      const heredocs = heredocFrames.at(-1);
+      const end3 = heredocBodyEnd(text5, i + 1, heredocs);
+      if (end3 === null)
+        return text5.length;
+      heredocs.length = 0;
+      i = end3 - 1;
+    } else if (ch === "#" && inCommand && wordStart) {
+      const newline = text5.indexOf(`
+`, i + 1);
+      if (newline === -1)
+        return text5.length;
+      i = newline - 1;
+    }
+    if (stack.length === 0)
+      return i;
+    if (ch !== "#" && !(ch === "\\" && text5[i] === `
+`))
+      wordStart = pair === "(" || ch === ")" && top === ")" || inCommand && (hasWordSeparator(ch) || ";&|(".includes(ch));
+  }
+  return text5.length;
+}
+function tokenizeShellCommand(command2, redirections) {
+  const input = command2.trim();
+  const tokens = [];
+  let current2 = "";
+  let quote2 = null;
+  let escaping = false;
+  let inBackticks = false;
+  let substitutionDepth = 0;
+  const parameterExpansionSubstitutionDepths = [];
+  let tokenStarted = false;
+  let tokenHasQuotes = false;
+  const pushToken = () => {
+    if (tokenHasQuotes && redirections?.has(tokens.length)) {
+      redirections.set(tokens.length, true);
+    }
+    tokens.push(current2);
+  };
+  for (let index3 = 0;index3 < input.length; index3 += 1) {
+    const character = input[index3];
+    if (escaping) {
+      current2 += character;
+      escaping = false;
+      tokenStarted = true;
+      tokenHasQuotes = true;
+      continue;
+    }
+    if (character === "\\" && quote2 === "$'") {
+      const byte = /^(?:x([\dA-Fa-f]{1,2})|([0-7]{1,3}))/u.exec(input.slice(index3 + 1, index3 + 4));
+      if (byte) {
+        current2 += String.fromCharCode(Number.parseInt(byte[1] ?? byte[2], byte[1] ? 16 : 8) & 255);
+        index3 += byte[0].length;
+        continue;
+      }
+      const nextCharacter = input[index3 + 1];
+      if (nextCharacter === undefined)
+        return null;
+      current2 += ANSI_C_ESCAPES[nextCharacter] ?? `\\${nextCharacter}`;
+      index3 += 1;
+      continue;
+    }
+    if (character === "\\" && quote2 !== "'") {
+      const nextCharacter = input[index3 + 1];
+      const isWindowsPath = quote2 === null && /^(?:[A-Za-z]:|\.{1,2})(?:\\[^\s]*)?$/u.test(current2);
+      if ((quote2 === '"' || isWindowsPath) && nextCharacter !== undefined && nextCharacter !== '"' && nextCharacter !== "\\" && nextCharacter !== "$" && nextCharacter !== "`" && nextCharacter !== `
+`) {
+        current2 += character;
+        tokenStarted = true;
+        continue;
+      }
+      escaping = true;
+      tokenStarted = true;
+      continue;
+    }
+    if (inBackticks) {
+      current2 += character;
+      if (character === "`")
+        inBackticks = false;
+      tokenStarted = true;
+      continue;
+    }
+    if (quote2 !== null) {
+      if (character === (quote2 === "$'" ? "'" : quote2)) {
+        quote2 = null;
+      } else {
+        const end3 = quotedExpansionEnd(input, index3, quote2);
+        current2 += end3 === index3 ? character : input.slice(index3, end3 + 1);
+        index3 = end3;
+      }
+      tokenStarted = true;
+      continue;
+    }
+    if (character === "`") {
+      current2 += character;
+      inBackticks = true;
+      tokenStarted = true;
+      continue;
+    }
+    const inParameterWord = parameterExpansionSubstitutionDepths.at(-1) === substitutionDepth;
+    if (character === "$" && input[index3 + 1] === "{") {
+      current2 += "${";
+      parameterExpansionSubstitutionDepths.push(substitutionDepth);
+      tokenStarted = true;
+      index3 += 1;
+      continue;
+    }
+    if (character === "{" && inParameterWord) {
+      current2 += character;
+      parameterExpansionSubstitutionDepths.push(substitutionDepth);
+      tokenStarted = true;
+      continue;
+    }
+    if (character === "}" && inParameterWord) {
+      current2 += character;
+      parameterExpansionSubstitutionDepths.pop();
+      tokenStarted = true;
+      continue;
+    }
+    if ((character === "$" || inParameterWord && (character === "<" || character === ">")) && input[index3 + 1] === "(") {
+      current2 += `${character}(`;
+      substitutionDepth += 1;
+      tokenStarted = true;
+      index3 += 1;
+      continue;
+    }
+    if (character === "(" && !inParameterWord) {
+      current2 += character;
+      substitutionDepth += 1;
+      tokenStarted = true;
+      continue;
+    }
+    if (character === ")" && !inParameterWord && substitutionDepth > 0) {
+      current2 += character;
+      substitutionDepth -= 1;
+      tokenStarted = true;
+      continue;
+    }
+    if (character === "$" && input[index3 + 1] === "$") {
+      current2 += "$$";
+      tokenStarted = true;
+      index3 += 1;
+      continue;
+    }
+    if (character === "$" && (input[index3 + 1] === "'" || input[index3 + 1] === '"')) {
+      quote2 = input[index3 + 1] === "'" ? "$'" : '"';
+      tokenStarted = true;
+      tokenHasQuotes = true;
+      index3 += 1;
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      quote2 = character;
+      tokenStarted = true;
+      tokenHasQuotes = true;
+      continue;
+    }
+    if (substitutionDepth === 0 && parameterExpansionSubstitutionDepths.length === 0 && tokenStarted && ((character === "<" || character === ">") && (tokenHasQuotes || !REDIRECTION_TOKEN_PREFIX.test(current2)) || character === "&" && input[index3 + 1] === ">")) {
+      pushToken();
+      current2 = "";
+      tokenHasQuotes = false;
+    }
+    if (redirections && (character === "<" || character === ">") && substitutionDepth === 0 && parameterExpansionSubstitutionDepths.length === 0 && !tokenHasQuotes && REDIRECTION_TOKEN_PREFIX.test(current2)) {
+      redirections.set(tokens.length, false);
+    }
+    if (hasWordSeparator(character)) {
+      if (substitutionDepth > 0 || parameterExpansionSubstitutionDepths.length > 0) {
+        current2 += character;
+        tokenStarted = true;
+        continue;
+      }
+      if (tokenStarted) {
+        pushToken();
+        current2 = "";
+        tokenStarted = false;
+        tokenHasQuotes = false;
+      }
+      continue;
+    }
+    current2 += character;
+    tokenStarted = true;
+  }
+  if (quote2 !== null || escaping || inBackticks || substitutionDepth > 0 || parameterExpansionSubstitutionDepths.length > 0) {
+    return null;
+  }
+  if (tokenStarted)
+    pushToken();
+  return tokens;
+}
+function commandWithoutShellComments(command2, end3, comments) {
+  let result3 = "";
+  let cursor = 0;
+  for (const comment of comments) {
+    if (comment.start >= end3)
+      break;
+    result3 += command2.slice(cursor, comment.start);
+    cursor = Math.min(comment.end, end3);
+  }
+  return result3 + command2.slice(cursor, end3);
+}
+function readHeredocDelimiter(command2, start, stripTabs) {
+  let index3 = start;
+  while (command2[index3] === " " || command2[index3] === "\t")
+    index3 += 1;
+  const wordStart = index3;
+  let delimiter = "";
+  let quote2 = null;
+  let escaping = false;
+  let quoted = false;
+  for (;index3 < command2.length; index3 += 1) {
+    const character = command2[index3];
+    if (escaping) {
+      if (quote2 === '"' && !'$`"\\\n'.includes(character))
+        delimiter += "\\";
+      delimiter += character;
+      escaping = false;
+      continue;
+    }
+    if (character === "\\" && quote2 !== "'") {
+      escaping = true;
+      quoted = true;
+      continue;
+    }
+    if (quote2 !== null) {
+      if (character === quote2)
+        quote2 = null;
+      else
+        delimiter += character;
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      quote2 = character;
+      quoted = true;
+      continue;
+    }
+    if (/\s/u.test(character) || ";&|<>()".includes(character))
+      break;
+    delimiter += character;
+  }
+  if (index3 === wordStart || quote2 !== null || escaping)
+    return null;
+  return { heredoc: { delimiter, stripTabs, quoted }, end: index3 };
+}
+function heredocBodyEnd(command2, start, heredocs) {
+  let cursor = start;
+  for (const heredoc of heredocs) {
+    let foundDelimiter = false;
+    let continued = "";
+    while (cursor <= command2.length) {
+      const newlineIndex = command2.indexOf(`
+`, cursor);
+      const lineEnd = newlineIndex === -1 ? command2.length : newlineIndex;
+      const rawLine = command2.slice(cursor, lineEnd);
+      const line = continued + rawLine.replace(/\r$/u, "");
+      const comparableLine = heredoc.stripTabs ? line.replace(/^\t+/u, "") : line;
+      cursor = newlineIndex === -1 ? command2.length : newlineIndex + 1;
+      if (comparableLine === heredoc.delimiter) {
+        if (continued !== "")
+          return null;
+        foundDelimiter = true;
+        break;
+      }
+      continued = !heredoc.quoted && /(?<!\\)(?:\\\\)*\\$/u.test(rawLine) ? line.slice(0, -1) : "";
+      if (newlineIndex === -1)
+        break;
+    }
+    if (!foundDelimiter)
+      return null;
+  }
+  return cursor;
+}
+function commandAfterHeredocs(command2, start, heredocs) {
+  const cursor = heredocBodyEnd(command2, start, heredocs);
+  return cursor === null ? null : command2.slice(cursor).trim() || null;
+}
+function splitFirstShellCommand(command2) {
+  let quote2 = null;
+  let powerShellHereStringQuote = null;
+  let escaping = false;
+  let inBackticks = false;
+  let inComment = false;
+  let substitutionDepth = 0;
+  const parameterExpansionSubstitutionDepths = [];
+  const heredocs = [];
+  const comments = [];
+  let commentStart = 0;
+  let separatorBeforeHeredocs = null;
+  for (let index3 = 0;index3 < command2.length; index3 += 1) {
+    const character = command2[index3];
+    if (powerShellHereStringQuote !== null) {
+      if (character === powerShellHereStringQuote && command2[index3 + 1] === "@" && (index3 === 0 || command2[index3 - 1] === `
+`)) {
+        powerShellHereStringQuote = null;
+        index3 += 1;
+      }
+      continue;
+    }
+    if (inComment) {
+      if (character !== `
+`)
+        continue;
+      inComment = false;
+      comments.push({ start: commentStart, end: index3 });
+    }
+    if (escaping) {
+      escaping = false;
+      continue;
+    }
+    if (character === "\\" && quote2 !== "'") {
+      escaping = true;
+      continue;
+    }
+    if (inBackticks) {
+      if (character === "`")
+        inBackticks = false;
+      continue;
+    }
+    if (quote2 !== null) {
+      index3 = quotedExpansionEnd(command2, index3, quote2);
+      if (character === (quote2 === "$'" ? "'" : quote2))
+        quote2 = null;
+      continue;
+    }
+    if (character === "$" && (command2[index3 + 1] === "$" || command2[index3 + 1] === "'")) {
+      if (command2[index3 + 1] === "'")
+        quote2 = "$'";
+      index3 += 1;
+      continue;
+    }
+    if (character === "@" && (command2[index3 + 1] === '"' || command2[index3 + 1] === "'") && (command2[index3 + 2] === `
+` || command2[index3 + 2] === "\r" && command2[index3 + 3] === `
+`)) {
+      powerShellHereStringQuote = command2[index3 + 1];
+      index3 += 1;
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      quote2 = character;
+      continue;
+    }
+    if (character === "`") {
+      inBackticks = true;
+      continue;
+    }
+    const inParameterWord = parameterExpansionSubstitutionDepths.at(-1) === substitutionDepth;
+    if (character === "#" && !inParameterWord && (index3 === 0 || hasWordSeparator(command2[index3 - 1]) || ";&|(".includes(command2[index3 - 1]))) {
+      inComment = true;
+      commentStart = index3;
+      continue;
+    }
+    if (character === "$" && command2[index3 + 1] === "{") {
+      parameterExpansionSubstitutionDepths.push(substitutionDepth);
+      index3 += 1;
+      continue;
+    }
+    if (character === "{" && inParameterWord) {
+      parameterExpansionSubstitutionDepths.push(substitutionDepth);
+      continue;
+    }
+    if (character === "}" && inParameterWord) {
+      parameterExpansionSubstitutionDepths.pop();
+      continue;
+    }
+    if ((character === "$" || character === "<" || character === ">") && command2[index3 + 1] === "(") {
+      substitutionDepth += 1;
+      index3 += 1;
+      continue;
+    }
+    if (character === "(" && !inParameterWord) {
+      substitutionDepth += 1;
+      continue;
+    }
+    if (character === ")" && !inParameterWord && substitutionDepth > 0) {
+      substitutionDepth -= 1;
+      continue;
+    }
+    if (substitutionDepth > 0 || parameterExpansionSubstitutionDepths.length > 0)
+      continue;
+    if (character === "<" && command2[index3 + 1] === "<") {
+      if (command2[index3 + 2] === "<") {
+        index3 += 2;
+        continue;
+      }
+      const stripTabs = command2[index3 + 2] === "-";
+      const delimiter = readHeredocDelimiter(command2, index3 + (stripTabs ? 3 : 2), stripTabs);
+      if (delimiter === null) {
+        return { firstCommand: command2.trim(), remainingCommand: null, separator: null };
+      }
+      heredocs.push(delimiter.heredoc);
+      index3 = delimiter.end - 1;
+      continue;
+    }
+    if (character === ">" && command2[index3 + 1] === "|") {
+      index3 += 1;
+      continue;
+    }
+    const isDoubleOperator = character === "&" && command2[index3 + 1] === "&" || character === "|" && (command2[index3 + 1] === "|" || command2[index3 + 1] === "&");
+    const isRedirectionAmpersand = character === "&" && (command2[index3 - 1] === ">" || command2[index3 - 1] === "<" || command2[index3 + 1] === ">");
+    if (!isDoubleOperator && !`;&|
+`.includes(character) || isRedirectionAmpersand)
+      continue;
+    if (character === `
+` && heredocs.length > 0) {
+      const separator = separatorBeforeHeredocs;
+      const firstCommand2 = commandWithoutShellComments(command2, separator?.index ?? index3, comments).trimStart();
+      const commandBeforeHeredocs = separator ? command2.slice(separator.index + separator.length, index3).trim() : "";
+      const commandFollowingHeredocs = commandAfterHeredocs(command2, index3 + 1, heredocs);
+      const remainingCommand = [commandBeforeHeredocs, commandFollowingHeredocs].filter((part2) => Boolean(part2)).join(`
+`);
+      return {
+        firstCommand: firstCommand2,
+        remainingCommand: remainingCommand || null,
+        separator: separator ? command2.slice(separator.index, separator.index + separator.length) : `
+`
+      };
+    }
+    if (heredocs.length > 0) {
+      separatorBeforeHeredocs ??= {
+        index: index3,
+        length: isDoubleOperator ? 2 : 1
+      };
+      if (isDoubleOperator)
+        index3 += 1;
+      continue;
+    }
+    const firstCommand = commandWithoutShellComments(command2, index3, comments).trimStart();
+    let nextCommandIndex = index3 + (isDoubleOperator ? 2 : 1);
+    while (/\s/u.test(command2[nextCommandIndex] ?? ""))
+      nextCommandIndex += 1;
+    const nextCommand = command2.slice(nextCommandIndex).trim();
+    return {
+      firstCommand,
+      remainingCommand: nextCommand || null,
+      separator: isDoubleOperator ? command2.slice(index3, index3 + 2) : character
+    };
+  }
+  if (inComment)
+    comments.push({ start: commentStart, end: command2.length });
+  return {
+    firstCommand: commandWithoutShellComments(command2, command2.length, comments).trim(),
+    remainingCommand: null,
+    separator: null
+  };
+}
+function withoutShellLineContinuations(command2, joinCrlf = true) {
+  let normalizedCommand = "";
+  let quote2 = null;
+  let escaping = false;
+  for (let index3 = 0;index3 < command2.length; index3 += 1) {
+    const character = command2[index3];
+    if (escaping) {
+      normalizedCommand += character;
+      escaping = false;
+      continue;
+    }
+    if (character === "\\" && quote2 !== "'") {
+      if (quote2 !== "$'" && command2[index3 + 1] === `
+`) {
+        index3 += 1;
+        continue;
+      }
+      if (joinCrlf && quote2 !== "$'" && command2[index3 + 1] === "\r" && command2[index3 + 2] === `
+`) {
+        index3 += 2;
+        continue;
+      }
+      normalizedCommand += character;
+      escaping = true;
+      continue;
+    }
+    if (quote2 !== null) {
+      if (character === (quote2 === "$'" ? "'" : quote2))
+        quote2 = null;
+    } else if (character === "$" && (command2[index3 + 1] === "$" || command2[index3 + 1] === "'")) {
+      if (command2[index3 + 1] === "'")
+        quote2 = "$'";
+      normalizedCommand += command2.slice(index3, index3 + 2);
+      index3 += 1;
+      continue;
+    } else if (character === '"' || character === "'") {
+      quote2 = character;
+    }
+    normalizedCommand += character;
+  }
+  return normalizedCommand;
+}
+var CONTROL_CHARACTERS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/gu;
+function commandDisplayText(command2) {
+  return withVisibleControlCharacters(withoutShellWrapper(command2));
+}
+function withVisibleControlCharacters(text5) {
+  return text5.replace(CONTROL_CHARACTERS, (character) => character === "\x7F" ? "\u2421" : String.fromCharCode(9216 + character.charCodeAt(0)));
+}
+function withoutShellWrapper(command2) {
+  const trimmed = command2.trim();
+  const split2 = splitFirstShellCommand(trimmed);
+  if (split2.remainingCommand !== null || split2.separator !== null)
+    return trimmed;
+  const joined = trimmed.includes("\\\n") ? withoutShellLineContinuations(trimmed, false) : trimmed;
+  let tokens = tokenizeShellCommand(joined);
+  const executable = tokens?.[0]?.split(/[\\/]/u).at(-1)?.toLowerCase();
+  const program = executable?.replace(/\.exe$/u, "");
+  if (!tokens || !executable || !program)
+    return trimmed;
+  if (joined !== trimmed && WINDOWS_SHELL_PROGRAMS.has(executable)) {
+    tokens = tokenizeShellCommand(trimmed);
+    if (!tokens || tokens[0]?.split(/[\\/]/u).at(-1)?.toLowerCase() !== executable)
+      return trimmed;
+  }
+  const scriptIndex = SHELL_PROGRAMS.has(program) ? shellCommandArgumentIndex(program, tokens, 1) : WINDOWS_SHELL_PROGRAMS.has(executable) ? windowsShellScriptIndex(program, tokens) : null;
+  if (scriptIndex === null || scriptIndex !== tokens.length - 1)
+    return trimmed;
+  return tokens[scriptIndex]?.trim() || trimmed;
+}
+function windowsShellScriptIndex(shell2, tokens) {
+  for (let index3 = 1;index3 < tokens.length; index3 += 1) {
+    const option3 = tokens[index3].toLowerCase();
+    if (shell2 === "cmd") {
+      if (option3 === "/c")
+        return index3 + 1;
+      if (!option3.startsWith("/"))
+        return null;
+      continue;
+    }
+    const parameter = powerShellParameter(option3);
+    if (parameter === "command")
+      return index3 + 1;
+    if (isPwshVersion(shell2, parameter))
+      return null;
+    if (parameter && POWERSHELL_OPTIONS_WITH_VALUE.has(parameter)) {
+      index3 += 1;
+      continue;
+    }
+    if (!parameter || !POWERSHELL_FLAGS.has(parameter))
+      return null;
+  }
+  return null;
+}
+var POWERSHELL_PROGRAMS = new Set(["powershell", "pwsh"]);
+var POWERSHELL_VERBS = new Set(`Add Approve Assert Backup Block Build Checkpoint Clear Close Compare Complete Compress Confirm Connect Convert ConvertFrom ConvertTo Copy Debug Deny Deploy Disable Disconnect Dismount Edit Enable Enter Exit Expand Export Find ForEach Format Get Grant Group Hide Import Initialize Install Invoke Join Limit Lock Measure Merge Mount Move New Open Optimize Out Ping Pop Protect Publish Push Read Receive Redo Register Remove Rename Repair Request Reset Resize Resolve Restart Restore Resume Revoke Save Search Select Send Set Show Skip Sort Split Start Step Stop Submit Suspend Switch Sync Tee Test Trace Unblock Undo Uninstall Unlock Unprotect Unpublish Unregister Update Use Wait Watch Where Write`.split(" "));
+
+// vendor/t3/packages/client-runtime/src/state/threadExecution.ts
+var ACTIVITY_RUN_STATUSES = new Set(["preparing", "starting", "running", "waiting"]);
+var INTERRUPTIBLE_RUN_STATUSES = new Set(["preparing", "starting", "running"]);
+var PROVIDER_STARTING_RUN_STATUSES = new Set(["starting", "running"]);
+var LIVE_PROVIDER_SESSION_STATUSES = new Set(["ready", "running", "waiting"]);
+function sessionNeedsLaunch(session) {
+  return session === undefined || !LIVE_PROVIDER_SESSION_STATUSES.has(session.status);
+}
+function latestMatchingRun(projection, predicate) {
+  return projection.runs.reduce((latest, candidate) => predicate(candidate) && (latest === null || candidate.ordinal > latest.ordinal) ? candidate : latest, null);
+}
+function providerStartingPhase(phase, provider2) {
+  switch (phase) {
+    case "plugins":
+      return msg`Loading ${{ provider: provider2 }} plugins`;
+    case "mcp":
+      return msg`Starting ${{ provider: provider2 }} MCP servers`;
+    case "hooks":
+      return msg`Loading ${{ provider: provider2 }} hooks`;
+    case "skills":
+      return msg`Loading ${{ provider: provider2 }} rules and skills`;
+    case "resume":
+      return msg`Resuming ${{ provider: provider2 }} session`;
+    case "connecting":
+      return msg`Connecting to ${{ provider: provider2 }}`;
+    default:
+      return msg`Starting ${{ provider: provider2 }}`;
+  }
+}
+function presentProviderStarting(input) {
+  const name = input.driver === undefined ? undefined : PROVIDER_DISPLAY_NAMES[input.driver];
+  const label = name === undefined ? msg({ context: "a provider is launching" })`Starting` : providerStartingPhase(input.phase, name);
+  return {
+    providerStartingLabel: markedTextEnglish([label]),
+    providerStartingLabelMsg: label,
+    ...input.driver === undefined ? {} : { providerStarting: { instanceId: input.instanceId, driver: input.driver } }
+  };
+}
+function startupPhaseFor(projection, session) {
+  return session?.startupPhaseThreadId === undefined || session.startupPhaseThreadId === projection.thread.id ? session?.startupPhase : undefined;
+}
+function providerStarting(run4, session, phase, providers) {
+  return presentProviderStarting({
+    instanceId: run4.providerInstanceId,
+    driver: session?.driver ?? providers?.find((provider2) => provider2.instanceId === run4.providerInstanceId)?.driver,
+    phase
+  });
+}
+function runHasProviderOutput(projection, runId) {
+  return projection.turnItems.some((item) => item.runId === runId && item.providerTurnId !== null && item.type !== "user_message");
+}
+function summarizeThreadRun(projection, run4, providers) {
+  const turnStatus = ACTIVITY_RUN_STATUSES.has(run4.status) ? latestProviderTurnForAttempt(projection.providerTurns, run4.activeAttemptId)?.status : undefined;
+  const session = projection.providerSessions.findLast((candidate) => candidate.providerInstanceId === run4.providerInstanceId);
+  const phase = startupPhaseFor(projection, session);
+  return {
+    runId: run4.id,
+    status: run4.status,
+    requestedAt: formatIso3(run4.requestedAt),
+    startedAt: run4.startedAt === null ? null : formatIso3(run4.startedAt),
+    completedAt: run4.completedAt === null ? null : formatIso3(run4.completedAt),
+    assistantMessageId: projection.messages.findLast((message) => message.runId === run4.id && message.role === "assistant")?.id ?? null,
+    ...turnStatus === undefined ? PROVIDER_STARTING_RUN_STATUSES.has(run4.status) && (phase !== undefined || sessionNeedsLaunch(session)) ? providerStarting(run4, session, phase, providers) : {} : turnStatus === "pending" || turnStatus === "running" ? phase === undefined || runHasProviderOutput(projection, run4.id) ? {} : providerStarting(run4, session, phase, providers) : { turnEnded: true },
+    ...run4.sourcePlanRef === undefined ? {} : { sourcePlanRef: run4.sourcePlanRef }
+  };
+}
+function presentedUsageLimitRun(projection) {
+  const providerSession = projection.providerSessions.findLast((session) => session.providerInstanceId === projection.thread.providerInstanceId);
+  return usageLimitRunPresentedAsLatest(projection.runs, projection.turnItems, providerSession?.lastError ?? null);
+}
+function presentedLatestRun(projection) {
+  return presentedUsageLimitRun(projection) ?? latestUnheldRun(projection.runs);
+}
+function deriveLatestThreadRun(projection) {
+  const run4 = presentedLatestRun(projection);
+  return run4 === null ? null : summarizeThreadRun(projection, run4);
+}
+function deriveThreadActivityRun(projection, providers) {
+  const run4 = latestMatchingRun(projection, (candidate) => ACTIVITY_RUN_STATUSES.has(candidate.status)) ?? presentedLatestRun(projection);
+  return run4 === null ? null : summarizeThreadRun(projection, run4, providers);
+}
+var SUBAGENT_STATUS_LABELS = {
+  idle: msg("Idle"),
+  pending: msg("Working"),
+  running: msg("Working"),
+  waiting: msg("Waiting"),
+  completed: msg("Completed"),
+  interrupted: msg("Interrupted"),
+  failed: msg("Failed"),
+  cancelled: msg("Cancelled"),
+  rolled_back: msg("Cancelled")
+};
+function deriveResumableRunId(projection, runtime2) {
+  const run4 = latestExecutedRun(projection.runs);
+  const resumable = run4?.status === "interrupted" || run4?.status === "failed" && runtime2?.lastErrorClass === "usage_limit" && latestRootProviderFailure(run4, projection.turnItems)?.class === "usage_limit";
+  if (!resumable)
+    return null;
+  if (runProviderSession(projection, run4)?.capabilities.turns.supportsNativeResume === false && unsentManualContinuationSource({ manualContinuationOfRunId: run4.id }, projection) === undefined) {
+    return null;
+  }
+  return run4.id;
+}
+function runProviderSession(projection, run4) {
+  const sessionId = projection.providerThreads.find((thread) => thread.id === run4.providerThreadId)?.providerSessionId;
+  return sessionId == null ? projection.providerSessions.findLast((session) => session.providerInstanceId === run4.providerInstanceId) : projection.providerSessions.find((session) => session.id === sessionId);
+}
+function canResumeThread(projection, resumableRunId, queueHeld) {
+  if (resumableRunId === null)
+    return queueHeld;
+  return !projection.runtimeRequests.some((request2) => request2.status === "pending");
+}
+function deriveThreadStructureRuntime(projection) {
+  const latestRun = deriveLatestThreadRun(projection);
+  const providerSession = projection.providerSessions.findLast((session) => session.providerInstanceId === projection.thread.providerInstanceId);
+  const usageLimitedRun = presentedUsageLimitRun(projection);
+  const latestRunProjection = presentedLatestRun(projection);
+  const activityRun = deriveThreadActivityRun(projection);
+  const liveActivityRun = latestMatchingRun(projection, (run4) => ACTIVITY_RUN_STATUSES.has(run4.status));
+  const backgroundWorkHoldsRun = backgroundWorkHoldsCompletion(derivePendingBackgroundWork({
+    latestRun: latestRunProjection,
+    providerThreads: projection.providerThreads,
+    turnItems: projection.turnItems,
+    activeProviderThreadId: projection.thread.activeProviderThreadId,
+    runs: projection.runs,
+    pullRequests: projection.thread.pullRequests
+  }));
+  if (latestRun === null && !backgroundWorkHoldsRun)
+    return null;
+  const activeRunId = latestMatchingRun(projection, (run4) => INTERRUPTIBLE_RUN_STATUSES.has(run4.status))?.id ?? null;
+  const failureItem = latestRootProviderFailureItem(latestRunProjection, projection.turnItems);
+  const sessionError = providerSession?.lastError ?? null;
+  return {
+    status: usageLimitedRun ? "failed" : backgroundWorkHoldsRun && latestRunProjection?.status !== "failed" ? "idle" : activityRun?.status ?? "idle",
+    activeRunId,
+    activityStartedAt: liveActivityRun === null ? null : formatIso3(orchestrationV2RunWorkStartedAt(liveActivityRun)),
+    providerInstanceId: projection.thread.providerInstanceId,
+    providerName: providerSession?.driver ?? null,
+    ...threadErrorSummary(failureItem?.failure ?? null, sessionError),
+    lastErrorSource: threadErrorSource(failureItem, sessionError, projection)
+  };
+}
+var isoOrEmpty = (at) => at === null ? "" : formatIso3(at);
+function threadErrorSource(failureItem, sessionError, projection) {
+  const itemSource = (item) => `${item.id}@${isoOrEmpty(item.completedAt)}`;
+  if (failureItem !== null && (sessionError === null || sessionError === failureItem.failure.message)) {
+    return itemSource(failureItem);
+  }
+  if (sessionError === null)
+    return null;
+  let ended = null;
+  for (const run4 of projection.runs) {
+    if (run4.status !== "failed" && run4.status !== "completed")
+      continue;
+    if (ended === null || run4.ordinal > ended.ordinal)
+      ended = run4;
+  }
+  if (ended === null)
+    return null;
+  const endedFailure = failureItem?.runId === ended.id ? failureItem : latestRootProviderFailureItem(ended, projection.turnItems);
+  return endedFailure?.failure.message === sessionError ? itemSource(endedFailure) : `${ended.id}@${isoOrEmpty(ended.completedAt)}`;
+}
+var BACKGROUND_WORK_KINDS = {
+  subagent: {
+    order: 0,
+    singular: msg("subagent"),
+    count: ({ count }) => msg`${plural({ count }, {
+      one: part`${{ count }} subagent`,
+      other: part`${{ count }} subagents`
+    })}`
+  },
+  command: {
+    order: 1,
+    singular: msg("command"),
+    count: ({ count }) => msg`${plural({ count }, {
+      one: part`${{ count }} command`,
+      other: part`${{ count }} commands`
+    })}`
+  },
+  monitor: {
+    order: 2,
+    singular: msg("monitor"),
+    count: ({ count }) => msg`${plural({ count }, {
+      one: part`${{ count }} monitor`,
+      other: part`${{ count }} monitors`
+    })}`
+  },
+  background_task: {
+    order: 3,
+    singular: msg("background task"),
+    count: ({ count }) => msg`${plural({ count }, {
+      one: part`${{ count }} background task`,
+      other: part`${{ count }} background tasks`
+    })}`
+  }
+};
+var PROVIDER_GOAL_TITLES = {
+  active: msg("Pursuing goal"),
+  paused: msg("Goal paused"),
+  blocked: msg("Goal blocked"),
+  usage_limited: msg("Goal hit a usage limit"),
+  budget_limited: msg("Goal reached its token budget"),
+  complete: msg("Goal complete")
+};
 
 // node_modules/mdast-util-to-string/lib/index.js
 var emptyOptions = {};
@@ -168644,8 +170392,8 @@ function regexCheck(regex) {
 }
 
 // node_modules/micromark-factory-space/index.js
-function factorySpace(effects, ok, type, max5) {
-  const limit = max5 ? max5 - 1 : Infinity;
+function factorySpace(effects, ok, type, max6) {
+  const limit = max6 ? max6 - 1 : Infinity;
   let size6 = 0;
   return start;
   function start(code2) {
@@ -168664,18 +170412,18 @@ function factorySpace(effects, ok, type, max5) {
     return ok(code2);
   }
 }
-function factorySpaceMinMax(effects, ok, nok, type, min6, max5) {
+function factorySpaceMinMax(effects, ok, nok, type, min7, max6) {
   let size6 = 0;
   return start;
   function start(code2) {
-    if (max5 > 0 && markdownSpace(code2)) {
+    if (max6 > 0 && markdownSpace(code2)) {
       effects.enter(type);
       return prefix(code2);
     }
     return after(code2);
   }
   function prefix(code2) {
-    if (markdownSpace(code2) && size6 < max5) {
+    if (markdownSpace(code2) && size6 < max6) {
       effects.consume(code2);
       size6++;
       return prefix;
@@ -168684,7 +170432,7 @@ function factorySpaceMinMax(effects, ok, nok, type, min6, max5) {
     return after(code2);
   }
   function after(code2) {
-    return size6 >= min6 ? ok(code2) : nok(code2);
+    return size6 >= min7 ? ok(code2) : nok(code2);
   }
 }
 
@@ -168744,11 +170492,11 @@ class EditMap {
     this.index = new Map;
     this.map = [];
   }
-  add(index3, remove7, add4) {
-    addImplementation(this, index3, remove7, add4, false);
+  add(index3, remove7, add5) {
+    addImplementation(this, index3, remove7, add5, false);
   }
-  addBefore(index3, remove7, add4) {
-    addImplementation(this, index3, remove7, add4, true);
+  addBefore(index3, remove7, add5) {
+    addImplementation(this, index3, remove7, add5, true);
   }
   consume(events) {
     this.map.sort(function(a, b) {
@@ -168777,22 +170525,22 @@ class EditMap {
     this.index.clear();
   }
 }
-function addImplementation(editMap, at, remove7, add4, before) {
-  if (remove7 === 0 && add4.length === 0) {
+function addImplementation(editMap, at, remove7, add5, before) {
+  if (remove7 === 0 && add5.length === 0) {
     return;
   }
   const existing = editMap.index.get(at);
   if (existing) {
     existing[1] += remove7;
     if (before) {
-      add4.push(...existing[2]);
-      existing[2] = add4;
+      add5.push(...existing[2]);
+      existing[2] = add5;
     } else {
-      existing[2].push(...add4);
+      existing[2].push(...add5);
     }
     return;
   }
-  const change = [at, remove7, add4];
+  const change = [at, remove7, add5];
   editMap.map.push(change);
   editMap.index.set(at, change);
 }
@@ -169335,7 +171083,7 @@ var characterReference = {
 function tokenizeCharacterReference(effects, ok, nok) {
   const self2 = this;
   let size6 = 0;
-  let max5;
+  let max6;
   let test;
   return start;
   function start(code2) {
@@ -169353,7 +171101,7 @@ function tokenizeCharacterReference(effects, ok, nok) {
       return numeric;
     }
     effects.enter("characterReferenceValue");
-    max5 = 31;
+    max6 = 31;
     test = asciiAlphanumeric;
     return value4(code2);
   }
@@ -169363,12 +171111,12 @@ function tokenizeCharacterReference(effects, ok, nok) {
       effects.consume(code2);
       effects.exit("characterReferenceMarkerHexadecimal");
       effects.enter("characterReferenceValue");
-      max5 = 6;
+      max6 = 6;
       test = asciiHexDigit;
       return value4;
     }
     effects.enter("characterReferenceValue");
-    max5 = 7;
+    max6 = 7;
     test = asciiDigit;
     return value4(code2);
   }
@@ -169384,7 +171132,7 @@ function tokenizeCharacterReference(effects, ok, nok) {
       effects.exit("characterReference");
       return ok;
     }
-    if (test(code2) && size6++ < max5) {
+    if (test(code2) && size6++ < max6) {
       effects.consume(code2);
       return value4;
     }
@@ -169697,9 +171445,9 @@ function tokenizeCodeText(effects, ok, nok) {
       return sequenceOpen;
     }
     effects.exit("codeTextSequence");
-    return between3(code2);
+    return between4(code2);
   }
-  function between3(code2) {
+  function between4(code2) {
     if (code2 === null) {
       return nok(code2);
     }
@@ -169707,7 +171455,7 @@ function tokenizeCodeText(effects, ok, nok) {
       effects.enter("space");
       effects.consume(code2);
       effects.exit("space");
-      return between3;
+      return between4;
     }
     if (code2 === 96) {
       token2 = effects.enter("codeTextSequence");
@@ -169718,7 +171466,7 @@ function tokenizeCodeText(effects, ok, nok) {
       effects.enter("lineEnding");
       effects.consume(code2);
       effects.exit("lineEnding");
-      return between3;
+      return between4;
     }
     effects.enter("codeTextData");
     return data(code2);
@@ -169726,7 +171474,7 @@ function tokenizeCodeText(effects, ok, nok) {
   function data(code2) {
     if (code2 === null || code2 === 32 || code2 === 96 || markdownLineEnding(code2)) {
       effects.exit("codeTextData");
-      return between3(code2);
+      return between4(code2);
     }
     effects.consume(code2);
     return data;
@@ -170048,8 +171796,8 @@ function tokenizeContinuation(effects, ok, nok) {
   }
 }
 // node_modules/micromark-factory-destination/index.js
-function factoryDestination(effects, ok, nok, type, literalType, literalMarkerType, rawType, stringType, max5) {
-  const limit = max5 || Number.POSITIVE_INFINITY;
+function factoryDestination(effects, ok, nok, type, literalType, literalMarkerType, rawType, stringType, max6) {
+  const limit = max6 || Number.POSITIVE_INFINITY;
   let balance = 0;
   return start;
   function start(code2) {
@@ -172016,7 +173764,7 @@ function createTokenizer(parser, initialize, from) {
     containerState: {},
     defineSkip,
     events: [],
-    now: now2,
+    now: now3,
     parser,
     previous: null,
     sliceSerialize,
@@ -172045,7 +173793,7 @@ function createTokenizer(parser, initialize, from) {
   function sliceStream(token2) {
     return sliceChunks(chunks, token2);
   }
-  function now2() {
+  function now3() {
     const {
       _bufferIndex,
       _index,
@@ -172111,14 +173859,14 @@ function createTokenizer(parser, initialize, from) {
   function enter(type, fields) {
     const token2 = fields || {};
     token2.type = type;
-    token2.start = now2();
+    token2.start = now3();
     context4.events.push(["enter", token2, context4]);
     stack.push(token2);
     return token2;
   }
   function exit4(type) {
     const token2 = stack.pop();
-    token2.end = now2();
+    token2.end = now3();
     context4.events.push(["exit", token2, context4]);
     return token2;
   }
@@ -172197,7 +173945,7 @@ function createTokenizer(parser, initialize, from) {
     }
   }
   function store() {
-    const startPoint = now2();
+    const startPoint = now3();
     const startPrevious = context4.previous;
     const startCurrentConstruct = context4.currentConstruct;
     const startEventsIndex = context4.events.length;
@@ -172343,10 +174091,10 @@ function preprocess() {
     }
     while (startPosition < value4.length) {
       search.lastIndex = startPosition;
-      const match9 = search.exec(value4);
-      const endPosition = match9 && match9.index !== undefined ? match9.index : value4.length;
+      const match10 = search.exec(value4);
+      const endPosition = match10 && match10.index !== undefined ? match10.index : value4.length;
       const code2 = value4.charCodeAt(endPosition);
-      if (!match9) {
+      if (!match10) {
         buffer3 = value4.slice(startPosition);
         break;
       }
@@ -173761,7 +175509,7 @@ class Processor extends CallableInstance {
       throw new TypeError("Expected usable value, not `" + value4 + "`");
     }
     return this;
-    function add4(value5) {
+    function add5(value5) {
       if (typeof value5 === "function") {
         addPlugin(value5, []);
       } else if (typeof value5 === "object") {
@@ -173789,7 +175537,7 @@ class Processor extends CallableInstance {
       if (plugins === null || plugins === undefined) {} else if (Array.isArray(plugins)) {
         while (++index4 < plugins.length) {
           const thing = plugins[index4];
-          add4(thing);
+          add5(thing);
         }
       } else {
         throw new TypeError("Expected a list of plugins, not `" + plugins + "`");
@@ -174119,50 +175867,50 @@ function findAndReplace(tree, list3, options2) {
     let change = false;
     let nodes = [];
     find.lastIndex = 0;
-    let match9 = find.exec(node2.value);
-    while (match9) {
-      const position2 = match9.index;
+    let match10 = find.exec(node2.value);
+    while (match10) {
+      const position2 = match10.index;
       const matchObject = {
-        index: match9.index,
-        input: match9.input,
+        index: match10.index,
+        input: match10.input,
         stack: [...parents, node2]
       };
-      let value4 = replace(...match9, matchObject);
+      let value4 = replace(...match10, matchObject);
       if (typeof value4 === "string") {
         value4 = value4.length > 0 ? { type: "text", value: value4 } : undefined;
       }
       if (value4 !== false) {
         if (start !== position2) {
-          add4({ type: "text", value: node2.value.slice(start, position2) });
+          add5({ type: "text", value: node2.value.slice(start, position2) });
         }
         if (Array.isArray(value4)) {
           for (const child of value4)
-            add4(child);
+            add5(child);
         } else if (value4) {
-          add4(value4);
+          add5(value4);
         }
-        start = position2 + match9[0].length;
+        start = position2 + match10[0].length;
         change = true;
       }
-      if (value4 === false || match9[0].length === 0) {
+      if (value4 === false || match10[0].length === 0) {
         const code2 = node2.value.codePointAt(position2) || 0;
         find.lastIndex = position2 + (/[uv]/.test(find.flags) && code2 > 65535 ? 2 : 1);
       }
       if (!find.global) {
         break;
       }
-      match9 = find.exec(node2.value);
+      match10 = find.exec(node2.value);
     }
     if (change) {
       if (start < node2.value.length) {
-        add4({ type: "text", value: node2.value.slice(start) });
+        add5({ type: "text", value: node2.value.slice(start) });
       }
       parent.children.splice(index4, 1, ...nodes);
     } else {
       nodes = [node2];
     }
     return index4 + nodes.length;
-    function add4(child) {
+    function add5(child) {
       const previous2 = nodes[nodes.length - 1];
       if (previous2 && previous2.type === "text" && child.type === "text") {
         previous2.value += child.value;
@@ -174277,8 +176025,8 @@ function transformGfmAutolinkLiterals(tree) {
     ]
   ], { ignore: ["link", "linkReference"] });
 }
-function findUrl(_, protocol, domain, path, match9) {
-  if (!previous2(match9)) {
+function findUrl(_, protocol, domain, path, match10) {
+  if (!previous2(match10)) {
     return false;
   }
   let prefix = "";
@@ -174328,8 +176076,8 @@ function findMailto(_, atext, label) {
     position: undefined
   };
 }
-function findXmpp(matchValue, atext, label, resource, match9) {
-  if (/[\d\-_]$/.test(label) || resource && (!/[A-Za-z]$/.test(resource) || match9.input.charAt(match9.index + matchValue.length) === "@")) {
+function findXmpp(matchValue, atext, label, resource, match10) {
+  if (/[\d\-_]$/.test(label) || resource && (!/[A-Za-z]$/.test(resource) || match10.input.charAt(match10.index + matchValue.length) === "@")) {
     return false;
   }
   const value4 = "xmpp:" + atext + "@" + label + (resource || "");
@@ -174374,9 +176122,9 @@ function splitUrl(url) {
   }
   return [url, trail];
 }
-function previous2(match9) {
-  const code2 = match9.input.charCodeAt(match9.index - 1);
-  return match9.index === 0 || unicodeWhitespace(code2) || unicodePunctuation(code2);
+function previous2(match10) {
+  const code2 = match10.input.charCodeAt(match10.index - 1);
+  return match10.index === 0 || unicodeWhitespace(code2) || unicodePunctuation(code2);
 }
 // node_modules/mdast-util-gfm-footnote/lib/index.js
 footnoteReference.peek = footnoteReferencePeek;
@@ -174719,14 +176467,14 @@ function longestStreak(value4, substring) {
   let index4 = source.indexOf(substring);
   let expected = index4;
   let count = 0;
-  let max5 = 0;
+  let max6 = 0;
   if (typeof substring !== "string") {
     throw new TypeError("Expected substring");
   }
   while (index4 !== -1) {
     if (index4 === expected) {
-      if (++count > max5) {
-        max5 = count;
+      if (++count > max6) {
+        max6 = count;
       }
     } else {
       count = 1;
@@ -174734,7 +176482,7 @@ function longestStreak(value4, substring) {
     expected = index4 + substring.length;
     index4 = source.indexOf(substring, expected);
   }
-  return max5;
+  return max6;
 }
 
 // node_modules/mdast-util-to-markdown/lib/util/format-code-as-indented.js
@@ -175504,13 +177252,13 @@ function inlineCode(node2, _, state2) {
     const expression = state2.compilePattern(pattern);
     if (!pattern.atBreak)
       continue;
-    let match9;
-    while (match9 = expression.exec(value4)) {
-      let position2 = match9.index;
+    let match10;
+    while (match10 = expression.exec(value4)) {
+      let position2 = match10.index;
       if (value4.charCodeAt(position2) === 10 && value4.charCodeAt(position2 - 1) === 13) {
         position2--;
       }
-      value4 = value4.slice(0, position2) + " " + value4.slice(match9.index + 1);
+      value4 = value4.slice(0, position2) + " " + value4.slice(match10.index + 1);
     }
   }
   return sequence2 + value4 + sequence2;
@@ -176867,8 +178615,8 @@ class EditMap2 {
     this.map = [];
     this.index = new Map;
   }
-  add(index4, remove7, add4) {
-    addImplementation2(this, index4, remove7, add4);
+  add(index4, remove7, add5) {
+    addImplementation2(this, index4, remove7, add5);
   }
   consume(events) {
     this.map.sort(function(a, b) {
@@ -176897,17 +178645,17 @@ class EditMap2 {
     this.index.clear();
   }
 }
-function addImplementation2(editMap, at, remove7, add4) {
-  if (remove7 === 0 && add4.length === 0) {
+function addImplementation2(editMap, at, remove7, add5) {
+  if (remove7 === 0 && add5.length === 0) {
     return;
   }
   const existing = editMap.index.get(at);
   if (existing) {
     existing[1] += remove7;
-    existing[2].push(...add4);
+    existing[2].push(...add5);
     return;
   }
-  const change = [at, remove7, add4];
+  const change = [at, remove7, add5];
   editMap.map.push(change);
   editMap.index.set(at, change);
 }
@@ -177272,11 +179020,11 @@ function flushCell(map18, context4, range2, rowKind, rowEnd, previousCell) {
     previousCell.end = Object.assign({}, getPoint(context4.events, range2[0]));
     map18.add(range2[0], 0, [["exit", previousCell, context4]]);
   }
-  const now2 = getPoint(context4.events, range2[1]);
+  const now3 = getPoint(context4.events, range2[1]);
   previousCell = {
     type: groupName,
-    start: Object.assign({}, now2),
-    end: Object.assign({}, now2)
+    start: Object.assign({}, now3),
+    end: Object.assign({}, now3)
   };
   map18.add(range2[1], 0, [["enter", previousCell, context4]]);
   if (range2[2] !== 0) {
@@ -177501,6 +179249,30 @@ var CONTEXT_KIND_PATTERN2 = /^[a-z][a-z0-9-]{0,39}$/;
 var CONTEXT_ID_PATTERN2 = /^[a-z0-9_-]{1,128}$/i;
 var MAX_LINK_LABEL_LENGTH = 512;
 var CONTEXT_LINK = new RegExp(String.raw`(!?)\[([^[\]\n]{0,${MAX_LINK_LABEL_LENGTH}})\]\((${COMPOSER_CONTEXT_HREF_PREFIX}[^\s)]{1,200})\)`, "g");
+function fnv1a64(value4) {
+  let forward = 2166136261;
+  let reverse2 = 2646966556;
+  for (let index4 = 0;index4 < value4.length; index4 += 1) {
+    forward ^= value4.charCodeAt(index4);
+    forward = Math.imul(forward, 16777619) >>> 0;
+    reverse2 ^= value4.charCodeAt(value4.length - 1 - index4);
+    reverse2 = Math.imul(reverse2, 16777619) >>> 0;
+  }
+  return `${forward.toString(16).padStart(8, "0")}${reverse2.toString(16).padStart(8, "0")}`;
+}
+function toComposerContextId(producerId) {
+  if (CONTEXT_ID_PATTERN2.test(producerId))
+    return producerId;
+  const slug = producerId.replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+  return `${slug || "ctx"}-${fnv1a64(producerId)}`;
+}
+function toKindScopedComposerContextId(kind, producerId) {
+  const prefix = `${kind}_`;
+  return toComposerContextId(`${prefix}${producerId}`);
+}
+function formatComposerContextHref(kind, contextId) {
+  return `${COMPOSER_CONTEXT_HREF_PREFIX}${kind}/${contextId}`;
+}
 function parseComposerContextHref(href) {
   if (!href.startsWith(COMPOSER_CONTEXT_HREF_PREFIX))
     return null;
@@ -177522,6 +179294,11 @@ function sanitizeComposerContextLabel(label, kind) {
     end3--;
   const cleaned = normalized.slice(0, end3);
   return cleaned.length > 0 ? cleaned : kind;
+}
+function formatComposerContextReference(reference) {
+  const label = sanitizeComposerContextLabel(reference.label, reference.kind);
+  const href = formatComposerContextHref(reference.kind, reference.contextId);
+  return `${reference.kind === "image" ? "!" : ""}[${label}](${href})`;
 }
 var markdownParser2 = unified().use(remarkParse);
 var FENCE_OPENER = /^(?:`{3,}|~{3,})/;
@@ -177568,21 +179345,21 @@ function collectComposerContextReferences(text9) {
     return occurrences;
   const fences = codeRanges2(text9);
   let fenceIndex = 0;
-  for (const match9 of text9.matchAll(CONTEXT_LINK)) {
-    const start = match9.index;
-    const end3 = start + match9[0].length;
+  for (const match10 of text9.matchAll(CONTEXT_LINK)) {
+    const start = match10.index;
+    const end3 = start + match10[0].length;
     while (fenceIndex < fences.length && fences[fenceIndex].end <= start)
       fenceIndex += 1;
     if (fences[fenceIndex] !== undefined && end3 > fences[fenceIndex].start)
       continue;
-    const parsed = parseComposerContextHref(match9[3]);
+    const parsed = parseComposerContextHref(match10[3]);
     if (!parsed)
       continue;
     occurrences.push({
       ...parsed,
-      label: sanitizeComposerContextLabel(match9[2], parsed.kind),
-      image: match9[1] === "!",
-      source: match9[0],
+      label: sanitizeComposerContextLabel(match10[2], parsed.kind),
+      image: match10[1] === "!",
+      source: match10[0],
       start,
       end: end3
     });
@@ -178319,11 +180096,11 @@ var SCOPED_PACKAGE_REFERENCE_REGEX = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]
 var DECORATOR_CALL_REFERENCE_REGEX = /^[\p{ID_Start}_$][\p{ID_Continue}.$\u200c\u200d]*\(/u;
 function collectMentionTokens(text9) {
   const matches = [];
-  for (const match9 of text9.matchAll(FILE_LINK_TOKEN_REGEX)) {
-    const fullMatch = match9[0];
-    const prefix = match9[1] ?? "";
-    const label = (match9[2] ?? "").replace(/\\(.)|&#9(1|3);/g, (_match, escaped, code4) => escaped ?? (code4 === "1" ? "[" : "]"));
-    const encodedPath = match9[3] ?? "";
+  for (const match10 of text9.matchAll(FILE_LINK_TOKEN_REGEX)) {
+    const fullMatch = match10[0];
+    const prefix = match10[1] ?? "";
+    const label = (match10[2] ?? "").replace(/\\(.)|&#9(1|3);/g, (_match, escaped, code4) => escaped ?? (code4 === "1" ? "[" : "]"));
+    const encodedPath = match10[3] ?? "";
     if (encodedPath.startsWith("//")) {
       continue;
     }
@@ -178338,7 +180115,7 @@ function collectMentionTokens(text9) {
     if (!path2 || hasExternalScheme2 || label !== basename3) {
       continue;
     }
-    const start = (match9.index ?? 0) + prefix.length;
+    const start = (match10.index ?? 0) + prefix.length;
     const end3 = start + fullMatch.length - prefix.length;
     matches.push({
       type: "mention",
@@ -178348,15 +180125,15 @@ function collectMentionTokens(text9) {
       end: end3
     });
   }
-  for (const match9 of text9.matchAll(MENTION_TOKEN_REGEX)) {
-    const fullMatch = match9[0];
-    const prefix = match9[1] ?? "";
-    const quotedPath = match9[2];
-    const path2 = quotedPath !== undefined ? quotedPath.replace(/\\(["\\])/g, "$1") : match9[3] ?? "";
+  for (const match10 of text9.matchAll(MENTION_TOKEN_REGEX)) {
+    const fullMatch = match10[0];
+    const prefix = match10[1] ?? "";
+    const quotedPath = match10[2];
+    const path2 = quotedPath !== undefined ? quotedPath.replace(/\\(["\\])/g, "$1") : match10[3] ?? "";
     if (!path2 || quotedPath === undefined && (SCOPED_PACKAGE_REFERENCE_REGEX.test(path2) || DECORATOR_CALL_REFERENCE_REGEX.test(path2))) {
       continue;
     }
-    const start = (match9.index ?? 0) + prefix.length;
+    const start = (match10.index ?? 0) + prefix.length;
     const end3 = start + fullMatch.length - prefix.length;
     matches.push({
       type: "mention",
@@ -178506,12 +180283,12 @@ function collectComposerModelMentions(text9) {
   if (!text9.includes("model:"))
     return [];
   const occurrences = [];
-  for (const match9 of text9.matchAll(MODEL_MENTION_PATTERN)) {
-    const instanceId = match9[1];
-    const model3 = trimModelSlug(match9[2]);
+  for (const match10 of text9.matchAll(MODEL_MENTION_PATTERN)) {
+    const instanceId = match10[1];
+    const model3 = trimModelSlug(match10[2]);
     if (model3.length === 0)
       continue;
-    const start = match9.index;
+    const start = match10.index;
     const end3 = start + "model:".length + instanceId.length + 1 + model3.length;
     occurrences.push({ instanceId, model: model3, source: text9.slice(start, end3), start, end: end3 });
   }
@@ -178591,13 +180368,83 @@ function validateClipboardPng(bytes2) {
     throw new Error("Resize image to at most 2000px per edge and 10 MB before attaching.");
 }
 
+// src/client/reply.ts
+var pending = new WeakMap;
+var make64 = () => exports_Atom.make({}).pipe(exports_Atom.keepAlive);
+function repliesAtom(client) {
+  let atom = pending.get(client);
+  if (!atom)
+    pending.set(client, atom = make64());
+  return atom;
+}
+function setReply(client, threadId, reply) {
+  const atom = repliesAtom(client);
+  client.registry.set(atom, { ...client.registry.get(atom), [threadId]: reply });
+}
+function opening(text9, max6) {
+  const last = text9.charCodeAt(max6 - 1);
+  return text9.slice(0, last >= 55296 && last <= 56319 ? max6 - 1 : max6);
+}
+var replyLabel = (text9) => sanitizeComposerContextLabel(opening(text9.replace(/\s+/g, " ").trim(), 64), "response");
+function supportsResponseContext(version2) {
+  try {
+    return !!version2 && Bun.semver.satisfies(version2, ">=0.1.14 <0.2.0");
+  } catch {
+    return false;
+  }
+}
+function replyMessage(environment2, threadId, reply, body) {
+  if (!environment2 || !supportsResponseContext(environment2.serverVersion)) {
+    const full = reply.text.replace(/\s+/g, " ").trim();
+    const quote2 = opening(full, 300);
+    return {
+      text: `> Replying to your earlier response: ${quote2}${quote2 === full ? "" : "\u2026"}
+
+${body}`
+    };
+  }
+  const start = reply.text.length - reply.text.trimStart().length;
+  const quoted = opening(reply.text.trim(), 300).trimEnd();
+  const end3 = start + quoted.length;
+  const contextId = toKindScopedComposerContextId("response", reply.messageId);
+  const label = replyLabel(reply.text);
+  return {
+    text: `${formatComposerContextReference({ kind: "response", contextId, label })}
+
+${body}`,
+    context: {
+      version: 1,
+      records: [
+        {
+          version: 1,
+          kind: "response",
+          contextId,
+          label,
+          itemId: reply.itemId,
+          citation: {
+            version: 1,
+            environmentId: environment2.environmentId,
+            threadId,
+            messageId: reply.messageId,
+            text: quoted,
+            start,
+            end: end3,
+            prefix: reply.text.slice(Math.max(0, start - 32), start),
+            suffix: reply.text.slice(end3, end3 + 32)
+          }
+        }
+      ]
+    }
+  };
+}
+
 // src/client/composer-state.ts
 function requiresModifier(shortcut, text9) {
   return shortcut === "mod-enter" || shortcut === "mod-enter-multiline" && /[\r\n]/.test(text9);
 }
 function completionTrigger(text9, cursor) {
-  const match9 = /(?:^|\s)([@/:])([^\s]*)$/.exec(text9.slice(0, cursor));
-  return match9 ? { prefix: match9[1], query: match9[2], start: cursor - match9[2].length - 1, end: cursor } : null;
+  const match10 = /(?:^|\s)([@/:])([^\s]*)$/.exec(text9.slice(0, cursor));
+  return match10 ? { prefix: match10[1], query: match10[2], start: cursor - match10[2].length - 1, end: cursor } : null;
 }
 function tagMessage(tag2, text9) {
   if (!tag2 || text9.trimStart().startsWith("<from "))
@@ -178653,8 +180500,42 @@ function createComposer(client, storage) {
     return client.getThread(id2).projection?.runs ?? [];
   }
   const active2 = (id2) => runs(id2).findLast((run4) => ["preparing", "starting", "running", "waiting"].includes(run4.status));
+  function resumable(id2) {
+    const projection = client.getThread(id2).projection;
+    if (!projection || active2(id2))
+      return;
+    const held = projection.runs.some((run4) => run4.status === "queued" && run4.queueHeld === true);
+    const failed = projection.runs.some((run4) => run4.status === "failed");
+    const runId = deriveResumableRunId(projection, failed ? deriveThreadStructureRuntime(projection) : null);
+    if (runId === null && !held)
+      return;
+    return canResumeThread(projection, runId, held) ? { runId, held } : undefined;
+  }
   return {
     images,
+    resumable,
+    async resume(id2) {
+      const target2 = resumable(id2);
+      if (!target2)
+        return false;
+      const base = () => ({ commandId: CommandId.make(crypto.randomUUID()), threadId: id2 });
+      if (target2.runId !== null) {
+        const continued = await command2({
+          ...base(),
+          type: "message.dispatch",
+          messageId: MessageId.make(crypto.randomUUID()),
+          manualContinuationOfRunId: target2.runId,
+          text: "",
+          attachments: [],
+          createdBy: "user",
+          creationSource: "server",
+          dispatchMode: { type: "start_immediately" }
+        });
+        if (!continued || !target2.held)
+          return continued;
+      }
+      return command2({ ...base(), type: "queue.resume" });
+    },
     attach(id2, bytes2) {
       validateClipboardPng(bytes2);
       if ((client.registry.get(images)[id2]?.length ?? 0) >= 8)
@@ -178706,10 +180587,10 @@ function createComposer(client, storage) {
     flush: () => writes,
     async send(id2, alternate = false, edit) {
       const text9 = client.registry.get(drafts)[id2] ?? "";
-      const pending = client.registry.get(images)[id2] ?? [];
-      if (!text9.trim() && !pending.length)
+      const pending2 = client.registry.get(images)[id2] ?? [];
+      if (!text9.trim() && !pending2.length)
         return false;
-      if (edit && pending.length) {
+      if (edit && pending2.length) {
         client.registry.set(error, "Leave queued edit before sending images.");
         return false;
       }
@@ -178721,20 +180602,22 @@ function createComposer(client, storage) {
       const base = { commandId: CommandId.make(crypto.randomUUID()), threadId: id2 };
       const attachments = [];
       const unnamed = isUnnamedThread(client, id2);
+      const reply = edit ? undefined : client.registry.get(repliesAtom(client))[id2];
       const ok3 = await command2(edit ? { ...base, type: "queued-run.edit", runId: edit, text: text9 } : async () => {
         const tag2 = await client.boundary.messageTag?.().catch(() => {
           return;
         });
+        const body = tagMessage(tag2, text9);
         return {
           ...base,
           type: "message.dispatch",
           messageId: MessageId.make(crypto.randomUUID()),
-          text: tagMessage(tag2, text9),
+          ...reply ? replyMessage(client.registry.get(client.environment), id2, reply, body) : { text: body },
           attachments,
           ...unnamed ? {
             titleSeed: deriveThreadTitleSeed({
               text: text9,
-              attachments: pending.map((image3) => ({
+              attachments: pending2.map((image3) => ({
                 type: image3.upload?.type ?? "image",
                 name: image3.upload?.name ?? "clipboard.png"
               }))
@@ -178748,7 +180631,7 @@ function createComposer(client, storage) {
           }
         };
       }, async () => {
-        for (const image3 of pending) {
+        for (const image3 of pending2) {
           image3.uploaded ??= await client.uploadImage(image3.bytes, image3.upload);
           attachments.push(image3.uploaded);
         }
@@ -178756,10 +180639,12 @@ function createComposer(client, storage) {
       if (ok3)
         client.registry.set(images, {
           ...client.registry.get(images),
-          [id2]: (client.registry.get(images)[id2] ?? []).filter((image3) => !pending.includes(image3))
+          [id2]: (client.registry.get(images)[id2] ?? []).filter((image3) => !pending2.includes(image3))
         });
       if (ok3 && client.registry.get(drafts)[id2] === text9)
         setDraft(id2, "");
+      if (ok3 && reply && client.registry.get(repliesAtom(client))[id2] === reply)
+        setReply(client, id2, undefined);
       return ok3;
     },
     stop(id2) {
@@ -178972,9 +180857,9 @@ function compactMediaLabels(effects, micLabel = "mic") {
     ...hasDictation(effects) ? [`[${micLabel}]`] : []
   ];
 }
-function compactActionLabels(busy, edit) {
+function compactActionLabels(busy, edit, resume = false) {
   return [
-    busy ? "[sending\u2026]" : edit ? "[save edit]" : "[send]",
+    busy ? "[sending\u2026]" : edit ? "[save edit]" : resume ? "[resume]" : "[send]",
     "[steer]",
     "[stop]",
     ...edit ? ["[leave edit]"] : []
@@ -178987,7 +180872,7 @@ function compactComposerRows(width2, o) {
   const notes = (o.notes ?? []).reduce((sum3, note) => sum3 + textRows(width2, note), 0);
   if (o.collapsed)
     return 1 + notes;
-  return (o.queued ? 1 + wrapRows(width2, compactQueueLabels(o.queued)) : 0) + (o.images ? 3 : 0) + wrapRows(width2, o.media ?? []) + (o.draftRows ?? 1) + (o.choices ? 2 : 0) + wrapRows(width2, o.actions ?? []) + notes;
+  return (o.queued ? 1 + wrapRows(width2, compactQueueLabels(o.queued)) : 0) + (o.images ? 3 : 0) + (o.reply ? 1 : 0) + wrapRows(width2, o.media ?? []) + (o.draftRows ?? 1) + (o.choices ? 2 : 0) + wrapRows(width2, o.actions ?? []) + notes;
 }
 function ThreadComposer({
   client,
@@ -179141,6 +181026,7 @@ function Editor({
     }
   }
   const drafts = useClientAtom(client, composer.drafts);
+  const reply = useClientAtom(client, repliesAtom(client))[id2];
   const error = useClientAtom(client, composer.error);
   const busy = useClientAtom(client, composer.busy);
   const shortcut = useClientAtom(client, composer.shortcut);
@@ -179309,6 +181195,12 @@ function Editor({
       onMcp();
       return;
     }
+    const empty17 = !edit && !client.registry.get(composer.drafts)[id2]?.trim() && !client.registry.get(composer.images)[id2]?.length && !client.registry.get(repliesAtom(client))[id2];
+    if (empty17 && composer.resumable(id2)) {
+      if (await composer.resume(id2))
+        onSent?.();
+      return;
+    }
     if (await composer.send(id2, alternate, edit)) {
       setEdit(undefined);
       onSent?.();
@@ -179398,6 +181290,8 @@ function Editor({
         const image3 = images.at(-1);
         if (image3)
           composer.removeImage(id2, image3.key);
+        else
+          setReply(client, id2, undefined);
       } else
         media3(key5.name === "p" ? "paste" : "mic");
       return;
@@ -179448,7 +181342,8 @@ function Editor({
   const columns = width2 ?? terminal2.width;
   const status2 = mediaBusy ? "\u2026" : mediaStatus || micMessage;
   const mediaLabels = compactMediaLabels(effects, micLabel);
-  const actionLabels = compactActionLabels(busy, !!edit);
+  const canResume = !edit && !text9.trim() && !images.length && !reply && !!composer.resumable(id2);
+  const actionLabels = compactActionLabels(busy, !!edit, canResume);
   const notes = [status2, error || completionError || spell.notice || ""].filter(Boolean);
   const compactRows = compactComposerRows(columns, {
     collapsed,
@@ -179456,6 +181351,7 @@ function Editor({
     actions: actionLabels,
     queued: queued.length,
     images: images.length,
+    reply: !!reply,
     choices: choices.length > 0,
     notes
   });
@@ -179742,6 +181638,32 @@ function Editor({
           })
         ]
       }),
+      !collapsed && reply && /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+        height: 1,
+        flexShrink: 0,
+        flexDirection: "row",
+        children: [
+          /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
+            fg: theme.accent,
+            flexShrink: 0,
+            onMouseUp: tap5(() => setReply(client, id2, undefined)),
+            children: [
+              "[\xD7]",
+              " "
+            ]
+          }),
+          /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
+            fg: theme.muted,
+            flexGrow: 1,
+            wrapMode: "none",
+            truncate: true,
+            children: [
+              "\u21AA Replying to: ",
+              replyLabel(reply.text)
+            ]
+          })
+        ]
+      }),
       preview2 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
         height: 1,
         flexShrink: 0,
@@ -179764,7 +181686,7 @@ function Editor({
         textColor: theme.input,
         cursorColor: theme.strong,
         placeholderColor: theme.muted,
-        placeholder: "Message \xB7 @file \xB7 /skill \xB7 :emoji",
+        placeholder: canResume ? "Enter resumes the stopped thread, or type" : "Message \xB7 @file \xB7 /skill \xB7 :emoji",
         keyBindings: [{ name: "return", shift: true, action: "newline" }],
         onContentChange: () => {
           if (editor2.current) {
@@ -179845,7 +181767,7 @@ function Editor({
               if (event.button === 0 && !busy)
                 send2();
             },
-            children: busy ? "[sending\u2026]" : edit ? "[save queued edit]" : `[${requiresModifier(shortcut, text9) ? "Ctrl+Enter" : "Enter"} send / queue]`
+            children: busy ? "[sending\u2026]" : edit ? "[save queued edit]" : `[${requiresModifier(shortcut, text9) ? "Ctrl+Enter" : "Enter"} ${canResume ? "resume" : "send / queue"}]`
           }),
           /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
             fg: theme.plain,
@@ -184729,971 +186651,6 @@ function summarizeToolGroup(entries3, resolve9 = mFallback) {
   return { summary, hasFailure: summaries.some((group2) => group2.failedCount > 0) };
 }
 
-// vendor/t3/packages/client-runtime/src/work-log/commandLabel.ts
-var SHELL_PROGRAMS = new Set(["sh", "bash", "zsh", "dash", "ash", "ksh", "fish"]);
-var WINDOWS_SHELL_PROGRAMS = new Set([
-  "cmd",
-  "cmd.exe",
-  "powershell",
-  "powershell.exe",
-  "pwsh",
-  "pwsh.exe"
-]);
-var SHELL_OPTIONS_WITH_VALUE = new Set(["-o", "-O", "--rcfile", "--init-file"]);
-var SHELL_OPTION_BUNDLE_WITH_VALUE = /^[-+][a-zA-Z]*[oO]$/;
-var SHELL_COMMAND_WRAPPERS = new Set(["builtin", "command", "exec"]);
-var SHELL_PRECOMMAND_MODIFIERS = new Set(["nocorrect", "noglob", "time"]);
-var POWERSHELL_SETUP_PROGRAMS = new Set(["pop-location", "push-location", "set-location"]);
-var POWERSHELL_PARAMETERS = [
-  ["command", "c"],
-  ["configurationname", "config"],
-  ["encodedcommand", "e", "ec"],
-  ["executionpolicy", "ex", "ep"],
-  ["file", "f"],
-  ["inputformat", "inp", "if"],
-  ["mta", "mta"],
-  ["nologo", "nol"],
-  ["noninteractive", "noni"],
-  ["noprofile", "nop"],
-  ["outputformat", "o", "of"],
-  ["sta", "sta"],
-  ["version", "v"],
-  ["windowstyle", "w"],
-  ["workingdirectory", "wo", "wd"]
-];
-var POWERSHELL_FLAGS = new Set(["mta", "nologo", "noninteractive", "noprofile", "sta"]);
-var POWERSHELL_OPTIONS_WITH_VALUE = new Set([
-  "configurationname",
-  "executionpolicy",
-  "inputformat",
-  "outputformat",
-  "version",
-  "windowstyle",
-  "workingdirectory"
-]);
-function isPwshVersion(shell2, parameter) {
-  return parameter === "version" && shell2.startsWith("pwsh");
-}
-function powerShellParameter(token2) {
-  if (!token2.startsWith("-"))
-    return null;
-  const key5 = token2.slice(1).toLowerCase();
-  for (const [name, shortest, ...aliases] of POWERSHELL_PARAMETERS) {
-    if (aliases.includes(key5))
-      return name;
-    if (key5.length >= shortest.length && name.startsWith(key5))
-      return name;
-  }
-  return null;
-}
-var START_PROCESS_FLAGS = new Set([
-  "-confirm",
-  "-debug",
-  "-loaduserprofile",
-  "-nonewwindow",
-  "-passthru",
-  "-usenewenvironment",
-  "-verbose",
-  "-wait",
-  "-whatif"
-]);
-var START_PROCESS_OPTIONS_WITH_VALUE = new Set([
-  "-argumentlist",
-  "-credential",
-  "-environment",
-  "-erroraction",
-  "-errorvariable",
-  "-informationaction",
-  "-informationvariable",
-  "-outbuffer",
-  "-outvariable",
-  "-pipelinevariable",
-  "-progressaction",
-  "-redirectstandarderror",
-  "-redirectstandardinput",
-  "-redirectstandardoutput",
-  "-verb",
-  "-warningaction",
-  "-warningvariable",
-  "-windowstyle",
-  "-workingdirectory"
-]);
-var SKIPPABLE_SUDO_PROBES = new Set(["[", "[[", "test", "true"]);
-var NON_DESCRIPTIVE_SHELL_PROGRAMS = new Set([
-  "!",
-  "#",
-  ".",
-  ":",
-  "[",
-  "[[",
-  "alias",
-  "and",
-  "autoload",
-  "begin",
-  "bg",
-  "bind",
-  "bindkey",
-  "break",
-  "builtin",
-  "caller",
-  "case",
-  "catch",
-  "cd",
-  "command",
-  "compgen",
-  "complete",
-  "compopt",
-  "continue",
-  "coproc",
-  "declare",
-  "dirs",
-  "disown",
-  "do",
-  "done",
-  "elif",
-  "else",
-  "enable",
-  "end",
-  "esac",
-  "eval",
-  "exec",
-  "exit",
-  "export",
-  "false",
-  "fc",
-  "fg",
-  "fi",
-  "finally",
-  "for",
-  "foreach",
-  "function",
-  "getopts",
-  "history",
-  "if",
-  "in",
-  "jobs",
-  "let",
-  "local",
-  "logout",
-  "mapfile",
-  "nocorrect",
-  "noglob",
-  "not",
-  "or",
-  "popd",
-  "pushd",
-  "read",
-  "readarray",
-  "readonly",
-  "repeat",
-  "return",
-  "select",
-  "set",
-  "setopt",
-  "shift",
-  "shopt",
-  "source",
-  "switch",
-  "suspend",
-  "test",
-  "then",
-  "time",
-  "times",
-  "trap",
-  "try",
-  "true",
-  "type",
-  "typeset",
-  "ulimit",
-  "umask",
-  "unalias",
-  "until",
-  "unset",
-  "unsetopt",
-  "wait",
-  "while"
-]);
-var TERMINAL_SHELL_PROGRAMS = new Set([
-  "and",
-  "begin",
-  "break",
-  "case",
-  "catch",
-  "continue",
-  "coproc",
-  "do",
-  "done",
-  "elif",
-  "else",
-  "end",
-  "esac",
-  "exec",
-  "exit",
-  "false",
-  "fi",
-  "finally",
-  "for",
-  "foreach",
-  "function",
-  "if",
-  "in",
-  "not",
-  "or",
-  "repeat",
-  "return",
-  "select",
-  "switch",
-  "then",
-  "try",
-  "until",
-  "while"
-]);
-function shellCommandArgumentIndex(shell2, tokens, start) {
-  let commandMode = false;
-  for (let index4 = start;index4 < tokens.length; index4 += 1) {
-    const option3 = tokens[index4];
-    if (option3 === "--" || option3 === "-")
-      return commandMode ? index4 + 1 : null;
-    if (!/^[-+]/.test(option3))
-      return commandMode ? index4 : null;
-    const attachesName = shell2 === "zsh" || shell2 === "ksh";
-    const takesValue = attachesName ? /^[-+][a-zA-Z]+$/.test(option3) && option3.indexOf("o") === option3.length - 1 : SHELL_OPTION_BUNDLE_WITH_VALUE.test(option3);
-    const flags = attachesName ? option3.split("o", 1)[0] : option3;
-    const hasShortCommand = (shell2 === "zsh" ? /^[-+][a-zA-Z]*c[a-zA-Z]*$/ : /^-[a-zA-Z]*c[a-zA-Z]*$/).test(flags);
-    if (shell2 === "zsh" && /^[-+][a-zA-Z]*b[a-zA-Z]*$/.test(flags)) {
-      return commandMode || hasShortCommand ? index4 + 1 + Number(takesValue) : null;
-    }
-    if (hasShortCommand && shell2 !== "fish") {
-      index4 += attachesName ? Number(takesValue) : flags.match(/[oO]/g)?.length ?? 0;
-      commandMode = true;
-      continue;
-    }
-    if (SHELL_OPTIONS_WITH_VALUE.has(option3) || takesValue) {
-      index4 += 1;
-      continue;
-    }
-    if (option3 === "--command" || hasShortCommand) {
-      return index4 + (shell2 !== "fish" && tokens[index4 + 1] === "--" ? 2 : 1);
-    }
-  }
-  return commandMode ? tokens.length : null;
-}
-var COMMAND_WRAPPER_OPTIONS_WITH_VALUE = {
-  env: new Set(["-a", "--argv0", "-C", "--chdir", "-S", "--split-string", "-u", "--unset"]),
-  sudo: new Set([
-    "-C",
-    "--close-from",
-    "-D",
-    "--chdir",
-    "-g",
-    "--group",
-    "-h",
-    "--host",
-    "-p",
-    "--prompt",
-    "-R",
-    "--chroot",
-    "-r",
-    "--role",
-    "-T",
-    "--command-timeout",
-    "-t",
-    "--type",
-    "-u",
-    "--user"
-  ])
-};
-var COMMAND_WRAPPER_FLAGS = {
-  env: new Set(["-", "-0", "--null", "-i", "--ignore-environment", "--debug", "-v"]),
-  sudo: new Set([
-    "-A",
-    "--askpass",
-    "-B",
-    "--bell",
-    "-b",
-    "--background",
-    "-E",
-    "-H",
-    "--set-home",
-    "-i",
-    "--login",
-    "-k",
-    "--reset-timestamp",
-    "-N",
-    "--no-update",
-    "-n",
-    "--non-interactive",
-    "-P",
-    "--preserve-groups",
-    "-S",
-    "--stdin",
-    "-s",
-    "--shell"
-  ])
-};
-var ANSI_C_ESCAPES = {
-  a: "\x07",
-  b: "\b",
-  e: "\x1B",
-  E: "\x1B",
-  f: "\f",
-  n: `
-`,
-  r: "\r",
-  t: "\t",
-  v: "\v",
-  "\\": "\\",
-  "'": "'",
-  '"': '"',
-  "?": "?"
-};
-var REDIRECTION_TOKEN_PREFIX = /^(?:(?:\d+|\*|\{[A-Za-z_][A-Za-z0-9_]*\})?[<>]*|&>?)$/u;
-var posixWordRules = false;
-var hasWordSeparator = (text9) => (posixWordRules ? /[\t\n\v\f\r ]/u : /\s/u).test(text9);
-var QUOTED_DEFAULT_PARAM = /(?:[A-Za-z_]\w*(?:\[[^\]${]*\])?|\d+|[*@#?$!-]):?[-=+?]/uy;
-function quotedParamFrame(text9, braceIndex) {
-  QUOTED_DEFAULT_PARAM.lastIndex = braceIndex + 1;
-  return QUOTED_DEFAULT_PARAM.test(text9) ? '"}' : "}";
-}
-function quotedExpansionEnd(text9, start, quote2) {
-  const open3 = quote2 === '"' && text9[start] === "$" ? text9[start + 1] : undefined;
-  if (open3 !== "(" && open3 !== "{")
-    return open3 === "$" ? start + 1 : start;
-  const stack = [];
-  const opens = [];
-  const heredocFrames = [];
-  const arithmetic = [];
-  const settledEnd = new Map;
-  const push3 = (frame, at = -1) => {
-    stack.push(frame);
-    opens.push(at);
-    if (frame === "$)" || frame === "w)")
-      heredocFrames.push([]);
-  };
-  const pushArithmetic = (at) => {
-    push3("A)", at);
-    push3("a)");
-    arithmetic.push({ dirty: false });
-  };
-  if (open3 === "(" && text9[start + 2] === "(")
-    pushArithmetic(start);
-  else
-    push3(open3 === "(" ? "$)" : quotedParamFrame(text9, start + 1));
-  for (let i = start + stack.length + 1, wordStart = true;i < text9.length; i += 1) {
-    const ch = text9[i];
-    const top = stack.at(-1);
-    const inCommand = top === "$)" || top === ")" || top === "w)";
-    const inArithmetic = top === "a)" || top === "A)";
-    const allowSingle = inCommand || top === "}" || inArithmetic;
-    const pair2 = ch === "$" && top !== "'" && top !== "$'" ? text9[i + 1] : undefined;
-    if (inArithmetic && (ch === "#" || ch === "<" && text9[i + 1] === "<")) {
-      arithmetic.at(-1).dirty = true;
-    }
-    if (ch === "\\" && top !== "'" || pair2 === "$")
-      i += 1;
-    else if (ch === top.at(-1)) {
-      stack.pop();
-      const at = opens.pop();
-      if (top === "$)" || top === "w)")
-        heredocFrames.pop();
-      if (top === "A)")
-        arithmetic.pop();
-      else if (at >= 0)
-        settledEnd.set(at, i);
-      if (top === "a)" && stack.at(-1) === "A)" && text9[i + 1] !== ")") {
-        const opening = opens.at(-1);
-        const dollar = text9[opening] === "$";
-        stack.pop();
-        opens.pop();
-        push3(dollar ? "$)" : ")", opening);
-        if (arithmetic.pop().dirty)
-          i = opening + (dollar ? 1 : 0);
-        wordStart = true;
-        continue;
-      }
-    } else if (pair2 === "(" || pair2 === "{" || pair2 === "'" && allowSingle) {
-      const settled = settledEnd.get(i);
-      if (settled !== undefined) {
-        i = settled;
-        wordStart = false;
-        continue;
-      }
-      if (pair2 === "(" && text9[i + 2] === "(") {
-        pushArithmetic(i);
-        i += 2;
-      } else {
-        push3(pair2 === "(" ? "$)" : pair2 === "{" ? top === '"' || top === '"}' ? quotedParamFrame(text9, i + 1) : "}" : "$'");
-        i += 1;
-      }
-    } else if (ch === '"' && (allowSingle || top === '"}'))
-      push3(ch);
-    else if (ch === "'" && allowSingle)
-      push3(ch);
-    else if (ch === "(" && inCommand && wordStart && text9[i + 1] === "(") {
-      const settled = settledEnd.get(i);
-      if (settled !== undefined) {
-        i = settled;
-        continue;
-      }
-      pushArithmetic(i);
-      i += 1;
-    } else if (ch === "(" && (inCommand || inArithmetic)) {
-      push3(inArithmetic ? "a)" : wordStart ? ")" : "w)");
-    } else if (ch === "<" && text9[i + 1] === "<" && inCommand) {
-      if (text9[i + 2] === "<")
-        i += 2;
-      else {
-        const stripTabs = text9[i + 2] === "-";
-        const delimiter = readHeredocDelimiter(text9, i + (stripTabs ? 3 : 2), stripTabs);
-        if (delimiter !== null) {
-          heredocFrames.at(-1).push(delimiter.heredoc);
-          i = delimiter.end - 1;
-        } else {
-          i += 1;
-        }
-      }
-    } else if (ch === `
-` && inCommand && heredocFrames.at(-1).length > 0) {
-      const heredocs = heredocFrames.at(-1);
-      const end3 = heredocBodyEnd(text9, i + 1, heredocs);
-      if (end3 === null)
-        return text9.length;
-      heredocs.length = 0;
-      i = end3 - 1;
-    } else if (ch === "#" && inCommand && wordStart) {
-      const newline = text9.indexOf(`
-`, i + 1);
-      if (newline === -1)
-        return text9.length;
-      i = newline - 1;
-    }
-    if (stack.length === 0)
-      return i;
-    if (ch !== "#" && !(ch === "\\" && text9[i] === `
-`))
-      wordStart = pair2 === "(" || ch === ")" && top === ")" || inCommand && (hasWordSeparator(ch) || ";&|(".includes(ch));
-  }
-  return text9.length;
-}
-function tokenizeShellCommand(command2, redirections) {
-  const input = command2.trim();
-  const tokens = [];
-  let current2 = "";
-  let quote2 = null;
-  let escaping = false;
-  let inBackticks = false;
-  let substitutionDepth = 0;
-  const parameterExpansionSubstitutionDepths = [];
-  let tokenStarted = false;
-  let tokenHasQuotes = false;
-  const pushToken = () => {
-    if (tokenHasQuotes && redirections?.has(tokens.length)) {
-      redirections.set(tokens.length, true);
-    }
-    tokens.push(current2);
-  };
-  for (let index4 = 0;index4 < input.length; index4 += 1) {
-    const character = input[index4];
-    if (escaping) {
-      current2 += character;
-      escaping = false;
-      tokenStarted = true;
-      tokenHasQuotes = true;
-      continue;
-    }
-    if (character === "\\" && quote2 === "$'") {
-      const byte = /^(?:x([\dA-Fa-f]{1,2})|([0-7]{1,3}))/u.exec(input.slice(index4 + 1, index4 + 4));
-      if (byte) {
-        current2 += String.fromCharCode(Number.parseInt(byte[1] ?? byte[2], byte[1] ? 16 : 8) & 255);
-        index4 += byte[0].length;
-        continue;
-      }
-      const nextCharacter = input[index4 + 1];
-      if (nextCharacter === undefined)
-        return null;
-      current2 += ANSI_C_ESCAPES[nextCharacter] ?? `\\${nextCharacter}`;
-      index4 += 1;
-      continue;
-    }
-    if (character === "\\" && quote2 !== "'") {
-      const nextCharacter = input[index4 + 1];
-      const isWindowsPath = quote2 === null && /^(?:[A-Za-z]:|\.{1,2})(?:\\[^\s]*)?$/u.test(current2);
-      if ((quote2 === '"' || isWindowsPath) && nextCharacter !== undefined && nextCharacter !== '"' && nextCharacter !== "\\" && nextCharacter !== "$" && nextCharacter !== "`" && nextCharacter !== `
-`) {
-        current2 += character;
-        tokenStarted = true;
-        continue;
-      }
-      escaping = true;
-      tokenStarted = true;
-      continue;
-    }
-    if (inBackticks) {
-      current2 += character;
-      if (character === "`")
-        inBackticks = false;
-      tokenStarted = true;
-      continue;
-    }
-    if (quote2 !== null) {
-      if (character === (quote2 === "$'" ? "'" : quote2)) {
-        quote2 = null;
-      } else {
-        const end3 = quotedExpansionEnd(input, index4, quote2);
-        current2 += end3 === index4 ? character : input.slice(index4, end3 + 1);
-        index4 = end3;
-      }
-      tokenStarted = true;
-      continue;
-    }
-    if (character === "`") {
-      current2 += character;
-      inBackticks = true;
-      tokenStarted = true;
-      continue;
-    }
-    const inParameterWord = parameterExpansionSubstitutionDepths.at(-1) === substitutionDepth;
-    if (character === "$" && input[index4 + 1] === "{") {
-      current2 += "${";
-      parameterExpansionSubstitutionDepths.push(substitutionDepth);
-      tokenStarted = true;
-      index4 += 1;
-      continue;
-    }
-    if (character === "{" && inParameterWord) {
-      current2 += character;
-      parameterExpansionSubstitutionDepths.push(substitutionDepth);
-      tokenStarted = true;
-      continue;
-    }
-    if (character === "}" && inParameterWord) {
-      current2 += character;
-      parameterExpansionSubstitutionDepths.pop();
-      tokenStarted = true;
-      continue;
-    }
-    if ((character === "$" || inParameterWord && (character === "<" || character === ">")) && input[index4 + 1] === "(") {
-      current2 += `${character}(`;
-      substitutionDepth += 1;
-      tokenStarted = true;
-      index4 += 1;
-      continue;
-    }
-    if (character === "(" && !inParameterWord) {
-      current2 += character;
-      substitutionDepth += 1;
-      tokenStarted = true;
-      continue;
-    }
-    if (character === ")" && !inParameterWord && substitutionDepth > 0) {
-      current2 += character;
-      substitutionDepth -= 1;
-      tokenStarted = true;
-      continue;
-    }
-    if (character === "$" && input[index4 + 1] === "$") {
-      current2 += "$$";
-      tokenStarted = true;
-      index4 += 1;
-      continue;
-    }
-    if (character === "$" && (input[index4 + 1] === "'" || input[index4 + 1] === '"')) {
-      quote2 = input[index4 + 1] === "'" ? "$'" : '"';
-      tokenStarted = true;
-      tokenHasQuotes = true;
-      index4 += 1;
-      continue;
-    }
-    if (character === '"' || character === "'") {
-      quote2 = character;
-      tokenStarted = true;
-      tokenHasQuotes = true;
-      continue;
-    }
-    if (substitutionDepth === 0 && parameterExpansionSubstitutionDepths.length === 0 && tokenStarted && ((character === "<" || character === ">") && (tokenHasQuotes || !REDIRECTION_TOKEN_PREFIX.test(current2)) || character === "&" && input[index4 + 1] === ">")) {
-      pushToken();
-      current2 = "";
-      tokenHasQuotes = false;
-    }
-    if (redirections && (character === "<" || character === ">") && substitutionDepth === 0 && parameterExpansionSubstitutionDepths.length === 0 && !tokenHasQuotes && REDIRECTION_TOKEN_PREFIX.test(current2)) {
-      redirections.set(tokens.length, false);
-    }
-    if (hasWordSeparator(character)) {
-      if (substitutionDepth > 0 || parameterExpansionSubstitutionDepths.length > 0) {
-        current2 += character;
-        tokenStarted = true;
-        continue;
-      }
-      if (tokenStarted) {
-        pushToken();
-        current2 = "";
-        tokenStarted = false;
-        tokenHasQuotes = false;
-      }
-      continue;
-    }
-    current2 += character;
-    tokenStarted = true;
-  }
-  if (quote2 !== null || escaping || inBackticks || substitutionDepth > 0 || parameterExpansionSubstitutionDepths.length > 0) {
-    return null;
-  }
-  if (tokenStarted)
-    pushToken();
-  return tokens;
-}
-function commandWithoutShellComments(command2, end3, comments) {
-  let result3 = "";
-  let cursor = 0;
-  for (const comment of comments) {
-    if (comment.start >= end3)
-      break;
-    result3 += command2.slice(cursor, comment.start);
-    cursor = Math.min(comment.end, end3);
-  }
-  return result3 + command2.slice(cursor, end3);
-}
-function readHeredocDelimiter(command2, start, stripTabs) {
-  let index4 = start;
-  while (command2[index4] === " " || command2[index4] === "\t")
-    index4 += 1;
-  const wordStart = index4;
-  let delimiter = "";
-  let quote2 = null;
-  let escaping = false;
-  let quoted = false;
-  for (;index4 < command2.length; index4 += 1) {
-    const character = command2[index4];
-    if (escaping) {
-      if (quote2 === '"' && !'$`"\\\n'.includes(character))
-        delimiter += "\\";
-      delimiter += character;
-      escaping = false;
-      continue;
-    }
-    if (character === "\\" && quote2 !== "'") {
-      escaping = true;
-      quoted = true;
-      continue;
-    }
-    if (quote2 !== null) {
-      if (character === quote2)
-        quote2 = null;
-      else
-        delimiter += character;
-      continue;
-    }
-    if (character === '"' || character === "'") {
-      quote2 = character;
-      quoted = true;
-      continue;
-    }
-    if (/\s/u.test(character) || ";&|<>()".includes(character))
-      break;
-    delimiter += character;
-  }
-  if (index4 === wordStart || quote2 !== null || escaping)
-    return null;
-  return { heredoc: { delimiter, stripTabs, quoted }, end: index4 };
-}
-function heredocBodyEnd(command2, start, heredocs) {
-  let cursor = start;
-  for (const heredoc of heredocs) {
-    let foundDelimiter = false;
-    let continued = "";
-    while (cursor <= command2.length) {
-      const newlineIndex = command2.indexOf(`
-`, cursor);
-      const lineEnd = newlineIndex === -1 ? command2.length : newlineIndex;
-      const rawLine = command2.slice(cursor, lineEnd);
-      const line = continued + rawLine.replace(/\r$/u, "");
-      const comparableLine = heredoc.stripTabs ? line.replace(/^\t+/u, "") : line;
-      cursor = newlineIndex === -1 ? command2.length : newlineIndex + 1;
-      if (comparableLine === heredoc.delimiter) {
-        if (continued !== "")
-          return null;
-        foundDelimiter = true;
-        break;
-      }
-      continued = !heredoc.quoted && /(?<!\\)(?:\\\\)*\\$/u.test(rawLine) ? line.slice(0, -1) : "";
-      if (newlineIndex === -1)
-        break;
-    }
-    if (!foundDelimiter)
-      return null;
-  }
-  return cursor;
-}
-function commandAfterHeredocs(command2, start, heredocs) {
-  const cursor = heredocBodyEnd(command2, start, heredocs);
-  return cursor === null ? null : command2.slice(cursor).trim() || null;
-}
-function splitFirstShellCommand(command2) {
-  let quote2 = null;
-  let powerShellHereStringQuote = null;
-  let escaping = false;
-  let inBackticks = false;
-  let inComment = false;
-  let substitutionDepth = 0;
-  const parameterExpansionSubstitutionDepths = [];
-  const heredocs = [];
-  const comments = [];
-  let commentStart = 0;
-  let separatorBeforeHeredocs = null;
-  for (let index4 = 0;index4 < command2.length; index4 += 1) {
-    const character = command2[index4];
-    if (powerShellHereStringQuote !== null) {
-      if (character === powerShellHereStringQuote && command2[index4 + 1] === "@" && (index4 === 0 || command2[index4 - 1] === `
-`)) {
-        powerShellHereStringQuote = null;
-        index4 += 1;
-      }
-      continue;
-    }
-    if (inComment) {
-      if (character !== `
-`)
-        continue;
-      inComment = false;
-      comments.push({ start: commentStart, end: index4 });
-    }
-    if (escaping) {
-      escaping = false;
-      continue;
-    }
-    if (character === "\\" && quote2 !== "'") {
-      escaping = true;
-      continue;
-    }
-    if (inBackticks) {
-      if (character === "`")
-        inBackticks = false;
-      continue;
-    }
-    if (quote2 !== null) {
-      index4 = quotedExpansionEnd(command2, index4, quote2);
-      if (character === (quote2 === "$'" ? "'" : quote2))
-        quote2 = null;
-      continue;
-    }
-    if (character === "$" && (command2[index4 + 1] === "$" || command2[index4 + 1] === "'")) {
-      if (command2[index4 + 1] === "'")
-        quote2 = "$'";
-      index4 += 1;
-      continue;
-    }
-    if (character === "@" && (command2[index4 + 1] === '"' || command2[index4 + 1] === "'") && (command2[index4 + 2] === `
-` || command2[index4 + 2] === "\r" && command2[index4 + 3] === `
-`)) {
-      powerShellHereStringQuote = command2[index4 + 1];
-      index4 += 1;
-      continue;
-    }
-    if (character === '"' || character === "'") {
-      quote2 = character;
-      continue;
-    }
-    if (character === "`") {
-      inBackticks = true;
-      continue;
-    }
-    const inParameterWord = parameterExpansionSubstitutionDepths.at(-1) === substitutionDepth;
-    if (character === "#" && !inParameterWord && (index4 === 0 || hasWordSeparator(command2[index4 - 1]) || ";&|(".includes(command2[index4 - 1]))) {
-      inComment = true;
-      commentStart = index4;
-      continue;
-    }
-    if (character === "$" && command2[index4 + 1] === "{") {
-      parameterExpansionSubstitutionDepths.push(substitutionDepth);
-      index4 += 1;
-      continue;
-    }
-    if (character === "{" && inParameterWord) {
-      parameterExpansionSubstitutionDepths.push(substitutionDepth);
-      continue;
-    }
-    if (character === "}" && inParameterWord) {
-      parameterExpansionSubstitutionDepths.pop();
-      continue;
-    }
-    if ((character === "$" || character === "<" || character === ">") && command2[index4 + 1] === "(") {
-      substitutionDepth += 1;
-      index4 += 1;
-      continue;
-    }
-    if (character === "(" && !inParameterWord) {
-      substitutionDepth += 1;
-      continue;
-    }
-    if (character === ")" && !inParameterWord && substitutionDepth > 0) {
-      substitutionDepth -= 1;
-      continue;
-    }
-    if (substitutionDepth > 0 || parameterExpansionSubstitutionDepths.length > 0)
-      continue;
-    if (character === "<" && command2[index4 + 1] === "<") {
-      if (command2[index4 + 2] === "<") {
-        index4 += 2;
-        continue;
-      }
-      const stripTabs = command2[index4 + 2] === "-";
-      const delimiter = readHeredocDelimiter(command2, index4 + (stripTabs ? 3 : 2), stripTabs);
-      if (delimiter === null) {
-        return { firstCommand: command2.trim(), remainingCommand: null, separator: null };
-      }
-      heredocs.push(delimiter.heredoc);
-      index4 = delimiter.end - 1;
-      continue;
-    }
-    if (character === ">" && command2[index4 + 1] === "|") {
-      index4 += 1;
-      continue;
-    }
-    const isDoubleOperator = character === "&" && command2[index4 + 1] === "&" || character === "|" && (command2[index4 + 1] === "|" || command2[index4 + 1] === "&");
-    const isRedirectionAmpersand = character === "&" && (command2[index4 - 1] === ">" || command2[index4 - 1] === "<" || command2[index4 + 1] === ">");
-    if (!isDoubleOperator && !`;&|
-`.includes(character) || isRedirectionAmpersand)
-      continue;
-    if (character === `
-` && heredocs.length > 0) {
-      const separator = separatorBeforeHeredocs;
-      const firstCommand2 = commandWithoutShellComments(command2, separator?.index ?? index4, comments).trimStart();
-      const commandBeforeHeredocs = separator ? command2.slice(separator.index + separator.length, index4).trim() : "";
-      const commandFollowingHeredocs = commandAfterHeredocs(command2, index4 + 1, heredocs);
-      const remainingCommand = [commandBeforeHeredocs, commandFollowingHeredocs].filter((part2) => Boolean(part2)).join(`
-`);
-      return {
-        firstCommand: firstCommand2,
-        remainingCommand: remainingCommand || null,
-        separator: separator ? command2.slice(separator.index, separator.index + separator.length) : `
-`
-      };
-    }
-    if (heredocs.length > 0) {
-      separatorBeforeHeredocs ??= {
-        index: index4,
-        length: isDoubleOperator ? 2 : 1
-      };
-      if (isDoubleOperator)
-        index4 += 1;
-      continue;
-    }
-    const firstCommand = commandWithoutShellComments(command2, index4, comments).trimStart();
-    let nextCommandIndex = index4 + (isDoubleOperator ? 2 : 1);
-    while (/\s/u.test(command2[nextCommandIndex] ?? ""))
-      nextCommandIndex += 1;
-    const nextCommand = command2.slice(nextCommandIndex).trim();
-    return {
-      firstCommand,
-      remainingCommand: nextCommand || null,
-      separator: isDoubleOperator ? command2.slice(index4, index4 + 2) : character
-    };
-  }
-  if (inComment)
-    comments.push({ start: commentStart, end: command2.length });
-  return {
-    firstCommand: commandWithoutShellComments(command2, command2.length, comments).trim(),
-    remainingCommand: null,
-    separator: null
-  };
-}
-function withoutShellLineContinuations(command2, joinCrlf = true) {
-  let normalizedCommand = "";
-  let quote2 = null;
-  let escaping = false;
-  for (let index4 = 0;index4 < command2.length; index4 += 1) {
-    const character = command2[index4];
-    if (escaping) {
-      normalizedCommand += character;
-      escaping = false;
-      continue;
-    }
-    if (character === "\\" && quote2 !== "'") {
-      if (quote2 !== "$'" && command2[index4 + 1] === `
-`) {
-        index4 += 1;
-        continue;
-      }
-      if (joinCrlf && quote2 !== "$'" && command2[index4 + 1] === "\r" && command2[index4 + 2] === `
-`) {
-        index4 += 2;
-        continue;
-      }
-      normalizedCommand += character;
-      escaping = true;
-      continue;
-    }
-    if (quote2 !== null) {
-      if (character === (quote2 === "$'" ? "'" : quote2))
-        quote2 = null;
-    } else if (character === "$" && (command2[index4 + 1] === "$" || command2[index4 + 1] === "'")) {
-      if (command2[index4 + 1] === "'")
-        quote2 = "$'";
-      normalizedCommand += command2.slice(index4, index4 + 2);
-      index4 += 1;
-      continue;
-    } else if (character === '"' || character === "'") {
-      quote2 = character;
-    }
-    normalizedCommand += character;
-  }
-  return normalizedCommand;
-}
-var CONTROL_CHARACTERS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/gu;
-function commandDisplayText(command2) {
-  return withVisibleControlCharacters(withoutShellWrapper(command2));
-}
-function withVisibleControlCharacters(text9) {
-  return text9.replace(CONTROL_CHARACTERS, (character) => character === "\x7F" ? "\u2421" : String.fromCharCode(9216 + character.charCodeAt(0)));
-}
-function withoutShellWrapper(command2) {
-  const trimmed = command2.trim();
-  const split2 = splitFirstShellCommand(trimmed);
-  if (split2.remainingCommand !== null || split2.separator !== null)
-    return trimmed;
-  const joined = trimmed.includes("\\\n") ? withoutShellLineContinuations(trimmed, false) : trimmed;
-  let tokens = tokenizeShellCommand(joined);
-  const executable = tokens?.[0]?.split(/[\\/]/u).at(-1)?.toLowerCase();
-  const program = executable?.replace(/\.exe$/u, "");
-  if (!tokens || !executable || !program)
-    return trimmed;
-  if (joined !== trimmed && WINDOWS_SHELL_PROGRAMS.has(executable)) {
-    tokens = tokenizeShellCommand(trimmed);
-    if (!tokens || tokens[0]?.split(/[\\/]/u).at(-1)?.toLowerCase() !== executable)
-      return trimmed;
-  }
-  const scriptIndex = SHELL_PROGRAMS.has(program) ? shellCommandArgumentIndex(program, tokens, 1) : WINDOWS_SHELL_PROGRAMS.has(executable) ? windowsShellScriptIndex(program, tokens) : null;
-  if (scriptIndex === null || scriptIndex !== tokens.length - 1)
-    return trimmed;
-  return tokens[scriptIndex]?.trim() || trimmed;
-}
-function windowsShellScriptIndex(shell2, tokens) {
-  for (let index4 = 1;index4 < tokens.length; index4 += 1) {
-    const option3 = tokens[index4].toLowerCase();
-    if (shell2 === "cmd") {
-      if (option3 === "/c")
-        return index4 + 1;
-      if (!option3.startsWith("/"))
-        return null;
-      continue;
-    }
-    const parameter = powerShellParameter(option3);
-    if (parameter === "command")
-      return index4 + 1;
-    if (isPwshVersion(shell2, parameter))
-      return null;
-    if (parameter && POWERSHELL_OPTIONS_WITH_VALUE.has(parameter)) {
-      index4 += 1;
-      continue;
-    }
-    if (!parameter || !POWERSHELL_FLAGS.has(parameter))
-      return null;
-  }
-  return null;
-}
-var POWERSHELL_PROGRAMS = new Set(["powershell", "pwsh"]);
-var POWERSHELL_VERBS = new Set(`Add Approve Assert Backup Block Build Checkpoint Clear Close Compare Complete Compress Confirm Connect Convert ConvertFrom ConvertTo Copy Debug Deny Deploy Disable Disconnect Dismount Edit Enable Enter Exit Expand Export Find ForEach Format Get Grant Group Hide Import Initialize Install Invoke Join Limit Lock Measure Merge Mount Move New Open Optimize Out Ping Pop Protect Publish Push Read Receive Redo Register Remove Rename Repair Request Reset Resize Resolve Restart Restore Resume Revoke Save Search Select Send Set Show Skip Sort Split Start Step Stop Submit Suspend Switch Sync Tee Test Trace Unblock Undo Uninstall Unlock Unprotect Unpublish Unregister Update Use Wait Watch Where Write`.split(" "));
-
 // vendor/t3/packages/client-runtime/src/work-log/toolPresentation.ts
 function asRecord4(value4) {
   return value4 !== null && typeof value4 === "object" && !Array.isArray(value4) ? value4 : undefined;
@@ -186072,7 +187029,7 @@ function workMessages(rows, expanded) {
         kind: item.type === "user_message" ? "user" : "assistant",
         timestamp: epochMs(time2) ?? undefined,
         text: [
-          item.text,
+          replaceComposerContextReferences(item.text, (ref) => ref.kind === "response" ? `\u21AA ${ref.label}` : ref.source),
           ...(item.attachments ?? []).map((a) => `![${a.name.replace(/[[\]\n]/g, " ")}](${a.type === "image" ? `t3t-image:${encodeURIComponent(JSON.stringify({ id: a.id, mime: a.mimeType, name: a.name }))}` : fileSourceText({
             id: a.id,
             mime: a.mimeType,
@@ -186107,11 +187064,11 @@ function workMessages(rows, expanded) {
     if (expanded.has(id3))
       unit.forEach(emitItem);
   };
-  let pending = [];
+  let pending2 = [];
   const flush = () => {
-    if (!pending.length)
+    if (!pending2.length)
       return;
-    const rows2 = pending.flat();
+    const rows2 = pending2.flat();
     const id3 = `work/${rows2[0].sourceThreadId}/${rows2[0].sourceItemId}`;
     const summary = groupSummary(rows2);
     result3.push({
@@ -186122,8 +187079,8 @@ function workMessages(rows, expanded) {
       text: ""
     });
     if (expanded.has(id3))
-      pending.forEach(emitUnit);
-    pending = [];
+      pending2.forEach(emitUnit);
+    pending2 = [];
   };
   const units = [];
   for (const row of rows) {
@@ -186135,11 +187092,11 @@ function workMessages(rows, expanded) {
   }
   for (const unit of units) {
     const first = unit[0];
-    const prev = pending.at(-1)?.[0];
+    const prev = pending2.at(-1)?.[0];
     if (prev && (prev.item.runId !== first.item.runId || prev.sourceThreadId !== first.sourceThreadId))
       flush();
     if (unit.every((r) => isGroupable(r.item)))
-      pending.push(unit);
+      pending2.push(unit);
     else {
       flush();
       emitUnit(unit);
@@ -186520,6 +187477,7 @@ function TranscriptViewport({
   bookmarked,
   jumpMessage,
   jumpDone,
+  reply,
   measuredCache,
   activate,
   effects,
@@ -186786,6 +187744,13 @@ function TranscriptViewport({
       setFeedback("Could not save bookmark");
     }
   };
+  const replyAt = () => {
+    const position2 = vim.current.cursor ? posOf(vim.current.cursor) : undefined;
+    const row = position2 ? rows[position2.row] : rows.slice(start, start + viewport).findLast((r) => items.some((m2) => String(m2.id) === rowMessage(r) && m2.kind === "assistant"));
+    const message = row && items.find((item) => String(item.id) === rowMessage(row));
+    if (message?.kind !== "assistant" || !reply?.(message))
+      setFeedback("Select a finished assistant response");
+  };
   const leaveVisual = () => {
     vim.current.mode = undefined;
     vim.current.anchor = undefined;
@@ -186876,6 +187841,11 @@ function TranscriptViewport({
         return;
     }
     const ch = key5.ctrl ? `C-${key5.name}` : /^[\x21-\x7e]$/.test(key5.sequence) ? key5.sequence : key5.name;
+    if (ch === "Q" && reply && !Object.hasOwn(targetActions, ch)) {
+      key5.preventDefault();
+      replyAt();
+      return;
+    }
     if (ch === "*" && bookmark) {
       key5.preventDefault();
       toggleBookmark();
@@ -186910,7 +187880,7 @@ function TranscriptViewport({
       perform("open", imageTarget);
       return;
     }
-    const pending = v.pending;
+    const pending2 = v.pending;
     v.pending = undefined;
     let cur = posOf(v.cursor);
     if (!cur) {
@@ -186921,7 +187891,7 @@ function TranscriptViewport({
       cur = { row: start + last, col: 0 };
       put3(cur);
     }
-    if (pending === "g" && ch === "g") {
+    if (pending2 === "g" && ch === "g") {
       put3({ row: firstText(rows), col: 0 });
       return;
     }
@@ -186930,7 +187900,7 @@ function TranscriptViewport({
       leaveVisual();
       return;
     }
-    if (pending === "y" && ch === "y") {
+    if (pending2 === "y" && ch === "y") {
       const text9 = selectionText(rows, cur, cur, "line");
       if (effects && text9)
         run4("yank line", () => effects.copy(text9));
@@ -187099,6 +188069,11 @@ function TranscriptViewport({
         const choices = [];
         if (text9 && effects)
           choices.push({ label: "Copy", run: () => run4("copy", () => effects.copy(text9)) });
+        if (reply && message?.kind === "assistant")
+          choices.push({ label: "Reply to this response", run: () => {
+            if (!reply(message))
+              setFeedback("Select a finished assistant response");
+          } });
         if (bookmark && message && ["user", "assistant"].includes(message.kind)) {
           try {
             choices.push({ label: bookmarked?.(message) ? "Remove bookmark" : "Add bookmark", run: () => {
@@ -187422,7 +188397,8 @@ function ThreadTranscript({
   openAgent,
   threadId,
   bookmarkJump,
-  jumpDone
+  jumpDone,
+  onReply
 }) {
   const renderer = useRenderer();
   useKeyboard((key5) => {
@@ -187538,6 +188514,14 @@ ${detail.message}` } : message;
         activate,
         jumpMessage: bookmarkJump?.thread === id3 ? bookmarkJump.message : undefined,
         jumpDone,
+        reply: onReply ? (message) => {
+          const item = visibleRows.find((row) => `${row.sourceThreadId}/${row.sourceItemId}` === String(message.id));
+          if (item?.item.type !== "assistant_message" || item.item.streaming || !item.item.text.trim())
+            return false;
+          setReply(client, id3, { messageId: item.item.messageId, itemId: item.sourceItemId, text: item.item.text });
+          onReply();
+          return true;
+        } : undefined,
         bookmarked: (message) => client.boundary.marks?.bookmarks(state2.projection.thread.projectId).some((mark2) => mark2.thread === id3 && mark2.message === String(message.id)) ?? false,
         bookmark: client.boundary.marks ? (message) => {
           const saved = client.boundary.marks.toggle({ project: state2.projection.thread.projectId, thread: id3, message: String(message.id), label: message.text.replace(/\s+/g, " ").trim().slice(0, 160) || message.kind });
@@ -187714,12 +188698,12 @@ function contextDetailOf(input) {
     return null;
   const used = Math.max(0, source.usedTokens);
   const maxRaw = num2(source.maxTokens) ?? num2(snapshot2?.maxTokens);
-  const max5 = maxRaw !== null && maxRaw > 0 ? maxRaw : null;
-  const percent = max5 === null ? null : Math.min(100, used / max5 * 100);
+  const max6 = maxRaw !== null && maxRaw > 0 ? maxRaw : null;
+  const percent = max6 === null ? null : Math.min(100, used / max6 * 100);
   const compactRaw = num2(source.autoCompactThreshold) ?? num2(snapshot2?.autoCompactThreshold);
-  const compactAt = compactRaw !== null && max5 !== null && compactRaw < max5 ? compactRaw : null;
+  const compactAt = compactRaw !== null && max6 !== null && compactRaw < max6 ? compactRaw : null;
   const slices = [];
-  if (max5 !== null) {
+  if (max6 !== null) {
     const input2 = num2(source.inputTokens);
     const cached3 = num2(source.cachedInputTokens);
     const output = num2(source.outputTokens);
@@ -187731,12 +188715,12 @@ function contextDetailOf(input) {
         slices.push({ name: "Other", tokens: rest, kind: "used", color: theme.blue });
     } else
       slices.push({ name: "Used", tokens: used, kind: "used", color: theme.accent });
-    const room = Math.max(used, compactAt ?? max5);
+    const room = Math.max(used, compactAt ?? max6);
     slices.push({ name: "Free", tokens: room - used, kind: "free", color: theme.muted });
     if (compactAt !== null)
       slices.push({
         name: "Compact buffer",
-        tokens: max5 - room,
+        tokens: max6 - room,
         kind: "buffer",
         color: theme.border
       });
@@ -187744,7 +188728,7 @@ function contextDetailOf(input) {
   const expires = live2?.promptCacheExpiresAt ? Date.parse(live2.promptCacheExpiresAt) : NaN;
   return {
     used,
-    max: max5,
+    max: max6,
     percent,
     level: percent === null ? "normal" : percent >= 90 ? "full" : percent >= 70 ? "high" : "normal",
     slices: slices.filter((slice2) => slice2.tokens > 0 || slice2.kind === "free"),
@@ -187844,17 +188828,17 @@ function ContextChip({
     })
   });
 }
-function share(tokens, max5) {
-  if (max5 === null)
+function share(tokens, max6) {
+  if (max6 === null)
     return "";
-  return formatContextFillPercent(tokens / max5 * 100);
+  return formatContextFillPercent(tokens / max6 * 100);
 }
-function relativeMinutes(at, now2) {
-  const minutes2 = Math.round(Math.abs(at - now2) / 60000);
+function relativeMinutes(at, now3) {
+  const minutes2 = Math.round(Math.abs(at - now3) / 60000);
   const text9 = minutes2 >= 60 ? `${Math.floor(minutes2 / 60)}h ${minutes2 % 60}m` : `${minutes2}m`;
-  return at >= now2 ? `in ${text9}` : `${text9} ago`;
+  return at >= now3 ? `in ${text9}` : `${text9} ago`;
 }
-function providerDetailLines(detail, now2) {
+function providerDetailLines(detail, now3) {
   if (detail === null)
     return [
       { text: "No usage reported yet.", color: theme.muted },
@@ -187883,8 +188867,8 @@ function providerDetailLines(detail, now2) {
   });
   if (detail.cacheExpiresAt !== null)
     lines.push({
-      text: detail.cacheExpiresAt > now2 ? `Prompt cache warm, expires ${relativeMinutes(detail.cacheExpiresAt, now2)}.` : `Prompt cache expired ${relativeMinutes(detail.cacheExpiresAt, now2)}.`,
-      color: detail.cacheExpiresAt > now2 ? theme.green : theme.yellow
+      text: detail.cacheExpiresAt > now3 ? `Prompt cache warm, expires ${relativeMinutes(detail.cacheExpiresAt, now3)}.` : `Prompt cache expired ${relativeMinutes(detail.cacheExpiresAt, now3)}.`,
+      color: detail.cacheExpiresAt > now3 ? theme.green : theme.yellow
     });
   const turn = detail.turn;
   if (turn && turn.inputTokens !== undefined && turn.outputTokens !== undefined) {
@@ -187946,8 +188930,8 @@ function transcriptDetailLines(content3) {
   });
   return lines;
 }
-function detailLines(detail, width2, now2, content3 = null) {
-  const lines = providerDetailLines(detail, now2);
+function detailLines(detail, width2, now3, content3 = null) {
+  const lines = providerDetailLines(detail, now3);
   if (content3)
     lines.push(...transcriptDetailLines(content3));
   return lines.flatMap((line) => line.bar || line.swatch || Bun.stringWidth(line.text) <= width2 ? [line] : wrapWords3(line.text, width2).map((text9) => ({ ...line, text: text9 })));
@@ -187982,14 +188966,14 @@ function ContextDropdown({
   now: nowOf,
   close: close2
 }) {
-  const [now2, setNow] = import_react66.useState(nowOf);
+  const [now3, setNow] = import_react66.useState(nowOf);
   import_react66.useEffect(() => {
     const timer = setInterval(() => setNow(nowOf()), 60000);
     return () => clearInterval(timer);
   }, [nowOf]);
   const outer = Math.min(46, width2);
   const inner = Math.max(1, outer - 4);
-  const lines = detailLines(detail, inner, now2, content3);
+  const lines = detailLines(detail, inner, now3, content3);
   const boxHeight = Math.min(Math.max(3, height - 1), lines.length + 3);
   const scroll = import_react66.useRef(null);
   useKeyboard((key5) => {
@@ -188166,19 +189150,19 @@ function limitNotice(thread) {
     scheduled: !!recovery && recovery.runId === thread.latestRunId && recovery.resetAt === resetAt && recovery.autoResume
   };
 }
-function resetText(resetAt, now2 = Date.now()) {
+function resetText(resetAt, now3 = Date.now()) {
   const at = new Date(resetAt);
   const time2 = at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  if (at.toDateString() === new Date(now2).toDateString())
+  if (at.toDateString() === new Date(now3).toDateString())
     return time2;
-  if (Math.abs(at.getTime() - now2) < 6 * 86400000)
+  if (Math.abs(at.getTime() - now3) < 6 * 86400000)
     return `${at.toLocaleDateString(undefined, { weekday: "short" })} ${time2}`;
   return `${at.toLocaleDateString(undefined, { month: "short", day: "numeric" })} ${time2}`;
 }
-function limitText(notice, now2 = Date.now()) {
+function limitText(notice, now3 = Date.now()) {
   if (!notice.resetAt)
     return "Usage limit reached \xB7 reset time unavailable; retry manually";
-  const reset = `resets ${resetText(notice.resetAt, now2)}`;
+  const reset = `resets ${resetText(notice.resetAt, now3)}`;
   if (!notice.canSchedule)
     return `Usage limit reached \xB7 ${reset}`;
   return `Usage limit reached \xB7 ${reset} \xB7 auto-continue ${notice.scheduled ? "on" : "off"}`;
@@ -188196,13 +189180,13 @@ function useProviderUpdateNotice(client) {
   const [run4, setRun] = import_react67.useState(null);
   const store = client.boundary.noticeDismissals;
   import_react67.useEffect(() => {
-    store?.read().then((keys3) => setDismissed((now2) => new Set([...now2, ...keys3]))).catch(() => {});
+    store?.read().then((keys3) => setDismissed((now3) => new Set([...now3, ...keys3]))).catch(() => {});
   }, [store]);
   const dismissKey = (k) => {
     if (!k)
       return;
-    setDismissed((now2) => {
-      const next2 = new Set(now2).add(k);
+    setDismissed((now3) => {
+      const next2 = new Set(now3).add(k);
       store?.write([...next2]).catch(() => {});
       return next2;
     });
@@ -188255,7 +189239,7 @@ function useProviderUpdateNotice(client) {
 }
 function useLimitNotice(client, thread) {
   const limit = limitNotice(thread);
-  const [pending, setPending] = import_react67.useState(false);
+  const [pending2, setPending] = import_react67.useState(false);
   const [error, setError] = import_react67.useState(null);
   const runId = limit?.runId;
   import_react67.useEffect(() => setError(null), [runId]);
@@ -188269,7 +189253,7 @@ function useLimitNotice(client, thread) {
   if (!limit)
     return null;
   const toggle = () => {
-    if (pending || !limit.canSchedule || !limit.resetAt)
+    if (pending2 || !limit.canSchedule || !limit.resetAt)
       return;
     setPending(true);
     setError(null);
@@ -188286,7 +189270,7 @@ function useLimitNotice(client, thread) {
     tone: error ? "error" : "warning",
     buttons: limit.canSchedule ? [
       {
-        label: pending ? "Saving\u2026" : limit.scheduled ? "Turn off auto-continue" : "Auto-continue at reset",
+        label: pending2 ? "Saving\u2026" : limit.scheduled ? "Turn off auto-continue" : "Auto-continue at reset",
         command: "autoContinue",
         run: toggle
       }
@@ -188437,8 +189421,8 @@ function AppFrame({
   const snapshot2 = useClientAtom(client, client.snapshot);
   const visitedThreads = useClientAtom(client, client.visitedThreads);
   const attentionCount = import_react69.useMemo(() => {
-    const now2 = new Date(client.now()).toISOString();
-    return snapshot2?.threads.filter((thread) => attentionReason(thread, visitedThreads.get(thread.id), now2)).length ?? 0;
+    const now3 = new Date(client.now()).toISOString();
+    return snapshot2?.threads.filter((thread) => attentionReason(thread, visitedThreads.get(thread.id), now3)).length ?? 0;
   }, [client, snapshot2, visitedThreads]);
   const attentionLabel = attentionCount ? `[! ${attentionCount}]` : "[!]";
   useClientAtom(client, client.transcripts);
@@ -188759,13 +189743,13 @@ function AppFrame({
         setFocus(target2);
     }
   };
-  const [pending, setPending] = import_react69.useState(null);
+  const [pending2, setPending] = import_react69.useState(null);
   import_react69.useEffect(() => {
-    if (!pending || overlay)
+    if (!pending2 || overlay)
       return;
     setPending(null);
-    dispatch2(pending);
-  }, [pending, overlay]);
+    dispatch2(pending2);
+  }, [pending2, overlay]);
   const runFromSheet = (id3) => {
     setOverlay(null);
     if (id3 === "help")
@@ -189069,6 +190053,7 @@ function AppFrame({
                       effects,
                       bookmarkJump,
                       jumpDone: () => setBookmarkJump(undefined),
+                      onReply: agentId ? undefined : () => setFocus("composer"),
                       threadId: agentId ?? undefined,
                       openAgent,
                       openDiff: agentId ? undefined : (target2) => {
@@ -189773,12 +190758,12 @@ async function runTmux(args2) {
       if (!snapshot2)
         return 0;
       const rows = threadRows(snapshot2, { all: true });
-      const now2 = Date.now();
+      const now3 = Date.now();
       for (const row of rows) {
         if (isActive2(row.state))
           idleSince.delete(row.id);
         else if (!idleSince.has(row.id))
-          idleSince.set(row.id, now2);
+          idleSince.set(row.id, now3);
       }
       const windows = listWindows(tmux, session);
       const present3 = new Set((windows ?? []).map((w) => w.id));
@@ -189794,7 +190779,7 @@ async function runTmux(args2) {
         if (!isActive2(row.state))
           dismissed.delete(row.id);
       const plan = planWindows(rows, windows ?? [], {
-        idleMs: new Map([...idleSince].map(([id3, at]) => [id3, now2 - at])),
+        idleMs: new Map([...idleSince].map(([id3, at]) => [id3, now3 - at])),
         dismissed,
         graceMs: 30000,
         prune: prune && watch
@@ -189870,9 +190855,9 @@ function assetName(platform2 = process.platform, arch = process.arch) {
 function checksumFor(sums, file2) {
   for (const line of sums.split(`
 `)) {
-    const match9 = /^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$/.exec(line);
-    if (match9 && match9[2] === file2)
-      return match9[1].toLowerCase();
+    const match10 = /^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$/.exec(line);
+    if (match10 && match10[2] === file2)
+      return match10[1].toLowerCase();
   }
   return null;
 }

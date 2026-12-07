@@ -11,6 +11,7 @@ import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import { workMessages } from "./work-log";
 import { currentActivity } from "./activity";
 import { ActivityRow } from "./activity-row";
+import { setReply } from "./reply";
 import { MarkdownCache } from "./markdown";
 import { useClientAtom } from "./screen";
 import type { Client } from "./runtime";
@@ -27,11 +28,13 @@ export function ThreadTranscript({
   openFile,
   openDiff,
   openAgent,
-  threadId, bookmarkJump, jumpDone,
+  threadId, bookmarkJump, jumpDone, onReply,
 }: {
   /** Shows this thread instead of the selected one: the agent view's child. */
   bookmarkJump?: import("./thread-marks").Bookmark;
   jumpDone?: () => void;
+  /** Enables "Reply to this response"; called once one is picked. */
+  onReply?: () => void;
   threadId?: import("@t3tools/contracts").ThreadId;
   /** A subagent item with a child thread opens that thread instead of expanding. */
   openAgent?: (threadId: import("@t3tools/contracts").ThreadId) => void;
@@ -183,6 +186,13 @@ export function ThreadTranscript({
         activate={activate}
         jumpMessage={bookmarkJump?.thread === id ? bookmarkJump.message : undefined}
         jumpDone={jumpDone}
+        reply={onReply ? message => {
+          const item = visibleRows.find(row => `${row.sourceThreadId}/${row.sourceItemId}` === String(message.id));
+          if (item?.item.type !== "assistant_message" || item.item.streaming || !item.item.text.trim()) return false;
+          setReply(client, id, {messageId:item.item.messageId, itemId:item.sourceItemId, text:item.item.text});
+          onReply();
+          return true;
+        } : undefined}
         bookmarked={message => client.boundary.marks?.bookmarks(state.projection!.thread.projectId).some(mark => mark.thread === id && mark.message === String(message.id)) ?? false}
         bookmark={client.boundary.marks ? message => {
           const saved = client.boundary.marks!.toggle({project:state.projection!.thread.projectId, thread:id, message:String(message.id), label:message.text.replace(/\s+/g," ").trim().slice(0,160) || message.kind});

@@ -929,6 +929,7 @@ export function AppFrame({
                     effects={effects}
                     bookmarkJump={bookmarkJump}
                     jumpDone={() => setBookmarkJump(undefined)}
+                    onReply={agentId ? undefined : () => setFocus("composer")}
                     threadId={agentId ?? undefined}
                     openAgent={openAgent}
                     openDiff={

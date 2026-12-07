@@ -7,10 +7,16 @@ import {
   type ClientSettings,
 } from "@t3tools/contracts";
 import { resolveComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
+import {
+  canResumeThread,
+  deriveResumableRunId,
+  deriveThreadStructureRuntime,
+} from "@t3tools/client-runtime/state/thread-execution";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import { validateClipboardPng, type PendingImage } from "./image";
 import { Atom } from "effect/reactivity";
 import type { Client } from "./runtime";
+import { repliesAtom, replyMessage, setReply } from "./reply";
 import { isUnnamedThread } from "./thread-actions";
 
 export interface DraftStore {
@@ -93,8 +99,44 @@ export function createComposer(client: Client, storage?: DraftStore) {
     runs(id).findLast((run) =>
       ["preparing", "starting", "running", "waiting"].includes(run.status),
     );
+  /** What Resume would do for a stopped thread (web's empty-composer button), if anything. */
+  function resumable(id: string) {
+    const projection = client.getThread(id).projection;
+    if (!projection || active(id)) return undefined;
+    const held = projection.runs.some((run) => run.status === "queued" && run.queueHeld === true);
+    // Only a usage-limit failure needs the derived runtime to tell it from other failures.
+    const failed = projection.runs.some((run) => run.status === "failed");
+    const runId = deriveResumableRunId(
+      projection,
+      failed ? deriveThreadStructureRuntime(projection) : null,
+    );
+    if (runId === null && !held) return undefined;
+    return canResumeThread(projection, runId, held) ? { runId, held } : undefined;
+  }
   return {
     images,
+    resumable,
+    /** Continues the stopped run without a new message, then releases the queue it held. */
+    async resume(id: ThreadId) {
+      const target = resumable(id);
+      if (!target) return false;
+      const base = () => ({ commandId: CommandId.make(crypto.randomUUID()), threadId: id });
+      if (target.runId !== null) {
+        const continued = await command({
+          ...base(),
+          type: "message.dispatch",
+          messageId: MessageId.make(crypto.randomUUID()),
+          manualContinuationOfRunId: target.runId,
+          text: "",
+          attachments: [],
+          createdBy: "user",
+          creationSource: "server",
+          dispatchMode: { type: "start_immediately" },
+        });
+        if (!continued || !target.held) return continued;
+      }
+      return command({ ...base(), type: "queue.resume" });
+    },
     attach(id: string, bytes: Uint8Array) {
       validateClipboardPng(bytes);
       if ((client.registry.get(images)[id]?.length ?? 0) >= 8)
@@ -169,17 +211,21 @@ export function createComposer(client: Client, storage?: DraftStore) {
       // A thread left unnamed takes its title from the first message, as on web. The server ignores
       // the seed once the thread has messages, and a thread the user named never sends one.
       const unnamed = isUnnamedThread(client, id);
+      const reply = edit ? undefined : client.registry.get(repliesAtom(client))[id];
       const ok = await command(
         edit
           ? { ...base, type: "queued-run.edit", runId: edit, text }
           : async () => {
               // Looked up now, not at startup: the machine you type on can change between messages.
               const tag = await client.boundary.messageTag?.().catch(() => undefined);
+              const body = tagMessage(tag, text);
               return {
                 ...base,
                 type: "message.dispatch" as const,
                 messageId: MessageId.make(crypto.randomUUID()),
-                text: tagMessage(tag, text),
+                ...(reply
+                  ? replyMessage(client.registry.get(client.environment), id, reply, body)
+                  : { text: body }),
                 attachments,
                 // The title comes from what you wrote, not from the tag.
                 ...(unnamed
@@ -214,6 +260,8 @@ export function createComposer(client: Client, storage?: DraftStore) {
           [id]: (client.registry.get(images)[id] ?? []).filter((image) => !pending.includes(image)),
         });
       if (ok && client.registry.get(drafts)[id] === text) setDraft(id, "");
+      if (ok && reply && client.registry.get(repliesAtom(client))[id] === reply)
+        setReply(client, id, undefined);
       return ok;
     },
     stop(id: ThreadId) {

@@ -156,7 +156,7 @@ export function TranscriptViewport({
   keyboardEnabled = true,
   history,
   loadEarlier,
-  anchorState, bookmark, bookmarked, jumpMessage, jumpDone,
+  anchorState, bookmark, bookmarked, jumpMessage, jumpDone, reply,
   measuredCache,
   activate,
   effects,
@@ -177,6 +177,8 @@ export function TranscriptViewport({
   measuredCache?: MarkdownCache;
   bookmarked?: (message: Message) => boolean;
   bookmark?: (message: Message) => string;
+  /** Replies to an assistant response; false when it cannot be replied to yet. */
+  reply?: (message: Message) => boolean;
   jumpMessage?: string;
   jumpDone?: () => void;
   anchorState?: { value: string | null; set: (value: string | null) => void };
@@ -441,6 +443,12 @@ export function TranscriptViewport({
     if (!message || !bookmark || !["assistant","user"].includes(message.kind)) { setFeedback("Select a user or assistant message"); return; }
     try { setFeedback(bookmark(message)); } catch { setFeedback("Could not save bookmark"); }
   };
+  const replyAt = () => {
+    const position = vim.current.cursor ? posOf(vim.current.cursor) : undefined;
+    const row = position ? rows[position.row] : rows.slice(start,start+viewport).findLast(r => items.some(m=>String(m.id)===rowMessage(r) && m.kind==="assistant"));
+    const message = row && items.find(item=>String(item.id)===rowMessage(row));
+    if (message?.kind !== "assistant" || !reply?.(message)) setFeedback("Select a finished assistant response");
+  };
   const leaveVisual = () => {
     vim.current.mode = undefined;
     vim.current.anchor = undefined;
@@ -524,6 +532,7 @@ export function TranscriptViewport({
       : /^[\x21-\x7e]$/.test(key.sequence)
         ? key.sequence
         : key.name;
+    if (ch === "Q" && reply && !Object.hasOwn(targetActions, ch)) { key.preventDefault(); replyAt(); return; }
     if (ch === "*" && bookmark) { key.preventDefault(); toggleBookmark(); return; }
     if (ch === "/" || ((ch === "n" || ch === "N") && query)) {
       key.preventDefault();
@@ -750,6 +759,10 @@ export function TranscriptViewport({
           const message = row && items.find(item => String(item.id) === rowMessage(row));
           const choices: TextMenu["items"] = [];
           if (text && effects) choices.push({label:"Copy",run:()=>run("copy",()=>effects.copy(text))});
+          if (reply && message?.kind === "assistant")
+            choices.push({label:"Reply to this response",run:()=>{
+              if (!reply(message)) setFeedback("Select a finished assistant response");
+            }});
           if (bookmark && message && ["user","assistant"].includes(message.kind)) {
             try {
               choices.push({label:bookmarked?.(message) ? "Remove bookmark" : "Add bookmark",run:()=>{

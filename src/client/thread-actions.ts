@@ -4,6 +4,7 @@ import {
   type OrchestrationV2Command,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
+import { DateTime } from "effect";
 import type { Client } from "./runtime";
 
 import { defaultSelection, runtimeModeFor, selectionFor } from "./model-defaults";
@@ -25,6 +26,8 @@ export const threadActions = [
   "unsettle",
   "pin",
   "unpin",
+  "snooze",
+  "unsnooze",
   "rename",
   "archive",
   "unarchive",
@@ -33,6 +36,8 @@ export const threadActions = [
   "delete",
 ] as const;
 export type ThreadAction = (typeof threadActions)[number];
+/** Web's "Indefinitely" wake time: the thread stays snoozed until woken by hand. */
+export const INDEFINITE_SNOOZE_UNTIL = "9999-12-31T23:59:59.000Z";
 export function allThreads(client: Client) {
   const snapshot = client.registry.get(client.snapshot);
   return [
@@ -164,6 +169,14 @@ export function createThreadActions(client: Client) {
         if (!title?.trim()) throw new Error("Enter a title");
         command = { ...base, type: "thread.metadata.update", title: title.trim() };
         reverse = { ...base, type: "thread.metadata.update", title: thread!.title };
+      } else if (action === "snooze") {
+        command = { ...base, type: "thread.snooze", snoozedUntil: INDEFINITE_SNOOZE_UNTIL };
+        reverse = { ...base, type: "thread.unsnooze", reason: "user" };
+      } else if (action === "unsnooze") {
+        command = { ...base, type: "thread.unsnooze", reason: "user" };
+        const until = thread!.snoozedUntil;
+        if (until)
+          reverse = { ...base, type: "thread.snooze", snoozedUntil: DateTime.formatIso(until) };
       } else {
         command =
           action === "unsettle"

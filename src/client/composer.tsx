@@ -10,6 +10,7 @@ import { useSpellCheck } from "./spell-ui";
 import { decodePasteBytes, type BoxRenderable, type TextareaRenderable } from "@opentui/core";
 import type { RunId, ThreadId } from "@t3tools/contracts";
 import { createComposer, completionTrigger, requiresModifier } from "./composer-state";
+import { repliesAtom, replyLabel, setReply } from "./reply";
 import { emojiChoices } from "./emoji";
 import { fileIcon } from "./icons";
 import { useClientAtom } from "./screen";
@@ -43,9 +44,9 @@ export function compactMediaLabels(
   ];
 }
 /** Tap buttons under the draft: send, steer, stop, and leaving a queued edit. */
-export function compactActionLabels(busy: boolean, edit: boolean): string[] {
+export function compactActionLabels(busy: boolean, edit: boolean, resume = false): string[] {
   return [
-    busy ? "[sending…]" : edit ? "[save edit]" : "[send]",
+    busy ? "[sending…]" : edit ? "[save edit]" : resume ? "[resume]" : "[send]",
     "[steer]",
     "[stop]",
     ...(edit ? ["[leave edit]"] : []),
@@ -67,6 +68,7 @@ export function compactComposerRows(
     actions?: readonly string[];
     queued?: number;
     images?: number;
+    reply?: boolean;
     choices?: boolean;
     notes?: readonly string[];
     draftRows?: number;
@@ -77,6 +79,7 @@ export function compactComposerRows(
   return (
     (o.queued ? 1 + wrapRows(width, compactQueueLabels(o.queued)) : 0) +
     (o.images ? 3 : 0) +
+    (o.reply ? 1 : 0) +
     wrapRows(width, o.media ?? []) +
     (o.draftRows ?? 1) +
     (o.choices ? 2 : 0) +
@@ -276,6 +279,7 @@ function Editor({
     }
   }
   const drafts = useClientAtom(client, composer.drafts);
+  const reply = useClientAtom(client, repliesAtom(client))[id];
   const error = useClientAtom(client, composer.error);
   const busy = useClientAtom(client, composer.busy);
   const shortcut = useClientAtom(client, composer.shortcut);
@@ -426,6 +430,17 @@ function Editor({
     if (onMcp && !edit && !images.length && text.trim() === "/mcp") {
       publish(""); editor.current?.setText(""); setChoices([]); onMcp(); return;
     }
+    // An empty composer on a stopped thread resumes it, as web's Resume button does. Read the
+    // store, not render state, as in `steer`.
+    const empty =
+      !edit &&
+      !client.registry.get(composer.drafts)[id]?.trim() &&
+      !client.registry.get(composer.images)[id]?.length &&
+      !client.registry.get(repliesAtom(client))[id];
+    if (empty && composer.resumable(id)) {
+      if (await composer.resume(id)) onSent?.();
+      return;
+    }
     if (await composer.send(id, alternate, edit)) {
       setEdit(undefined);
       onSent?.();
@@ -511,6 +526,7 @@ function Editor({
       if (key.name === "backspace") {
         const image = images.at(-1);
         if (image) composer.removeImage(id, image.key);
+        else setReply(client, id, undefined);
       } else void media(key.name === "p" ? "paste" : "mic");
       return;
     }
@@ -570,7 +586,9 @@ function Editor({
   const columns = width ?? terminal.width;
   const status = mediaBusy ? "…" : mediaStatus || micMessage;
   const mediaLabels = compactMediaLabels(effects, micLabel);
-  const actionLabels = compactActionLabels(busy, !!edit);
+  const canResume =
+    !edit && !text.trim() && !images.length && !reply && !!composer.resumable(id);
+  const actionLabels = compactActionLabels(busy, !!edit, canResume);
   const notes = [status, error || completionError || spell.notice || ""].filter(Boolean);
   const compactRows = compactComposerRows(columns, {
     collapsed,
@@ -578,6 +596,7 @@ function Editor({
     actions: actionLabels,
     queued: queued.length,
     images: images.length,
+    reply: !!reply,
     choices: choices.length > 0,
     notes,
   });
@@ -821,6 +840,20 @@ function Editor({
           <text fg={theme.plain}>{mediaBusy ? " …" : mediaStatus || micMessage}</text>
         </box>
       )}
+      {!collapsed && reply && (
+        <box height={1} flexShrink={0} flexDirection="row">
+          <text
+            fg={theme.accent}
+            flexShrink={0}
+            onMouseUp={tap(() => setReply(client, id, undefined))}
+          >
+            [×]{" "}
+          </text>
+          <text fg={theme.muted} flexGrow={1} wrapMode="none" truncate>
+            ↪ Replying to: {replyLabel(reply.text)}
+          </text>
+        </box>
+      )}
       {preview && (
         <text height={1} flexShrink={0} marginRight={1} wrapMode="none" truncate fg={theme.input}>
           {text.replace(/\s+/g, " ").trim()}
@@ -842,7 +875,9 @@ function Editor({
         // The default caret is white: invisible on the light presets.
         cursorColor={theme.strong}
         placeholderColor={theme.muted}
-        placeholder="Message · @file · /skill · :emoji"
+        placeholder={
+          canResume ? "Enter resumes the stopped thread, or type" : "Message · @file · /skill · :emoji"
+        }
         keyBindings={[{ name: "return", shift: true, action: "newline" }]}
         onContentChange={() => {
           if (editor.current) {
@@ -914,7 +949,7 @@ function Editor({
               ? "[sending…]"
               : edit
                 ? "[save queued edit]"
-                : `[${requiresModifier(shortcut, text) ? "Ctrl+Enter" : "Enter"} send / queue]`}
+                : `[${requiresModifier(shortcut, text) ? "Ctrl+Enter" : "Enter"} ${canResume ? "resume" : "send / queue"}]`}
           </text>
           <text
             fg={theme.plain}

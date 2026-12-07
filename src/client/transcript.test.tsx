@@ -765,3 +765,38 @@ test("transcript right-click Copy preserves exact drag text, scrolling and dismi
     await act(async () => view.renderer.destroy());
   }
 });
+
+test("an assistant response offers Reply by right-click and by Q", async () => {
+  const replied: string[] = [];
+  const view = await testRender(
+    <TranscriptViewport
+      items={[{ id: "thread/answer", kind: "assistant", text: "the answer" }]}
+      width={60}
+      height={10}
+      enabled
+      reply={(message) => {
+        replied.push(String(message.id));
+        return true;
+      }}
+    />,
+    { width: 60, height: 10, kittyKeyboard: true },
+  );
+  await view.flush();
+  const row = view.captureCharFrame().split("\n").findIndex((line) => line.includes("the answer"));
+  await act(async () => {
+    await view.mockMouse.click(3, row, 2);
+  });
+  await view.flush();
+  expect(view.captureCharFrame()).toContain("Reply to this response");
+  await act(async () => {
+    view.mockInput.pressEnter();
+  });
+  await view.flush();
+  expect(replied).toEqual(["thread/answer"]);
+  await act(async () => {
+    view.mockInput.pressKey("q", { shift: true });
+  });
+  await view.flush();
+  expect(replied).toEqual(["thread/answer", "thread/answer"]);
+  act(() => view.renderer.destroy());
+});

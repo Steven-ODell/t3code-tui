@@ -74,6 +74,7 @@ export function ThreadPalette({
 }) {
   const compact = useLayout().compact;
   useClientAtom(client, client.snapshot);
+  const environment = useClientAtom(client, client.environment);
   useClientAtom(client, client.archives);
   const visited = useClientAtom(client, client.visitedThreads);
   const [query, setQuery] = useState("");
@@ -171,12 +172,15 @@ export function ThreadPalette({
           ...(openTools && mode === "palette" ? (["mcp", "bookmarks"] as const).map(page => ({
             key: page, toolPage:page,label:toolTitles[page],
           })) : []),
-          ...[...threadActions, "undo" as const].map((action) => ({
+          ...[...threadActions, "undo" as const].filter((action) =>
+            (action !== "snooze" && action !== "unsnooze") || environment?.capabilities.threadSnooze,
+          ).map((action) => ({
             key: action,
             action,
             label:
               action === "undo"
                 ? "Undo last action"
+                : action === "snooze" ? "Snooze indefinitely"
                 : `${action === "delete" ? "Delete permanently…" : action[0]!.toUpperCase() + action.slice(1)}${action === "new" ? " thread" : ""}`,
           })),
           ...(mode === "palette" && attention

@@ -7,7 +7,11 @@ import * as Effect from "effect/Effect";
 import {
   ThreadId,
   RunId,
+  MessageId,
+  TurnItemId,
+  OrchestrationMessageContext,
   ProviderInstanceId,
+  type ExecutionEnvironmentDescriptor,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2Command,
   type OrchestrationV2ThreadProjection,
@@ -28,6 +32,9 @@ import { parseSettings } from "./settings";
 import { ThreadComposer } from "./composer";
 import { AppFrame } from "./frame";
 import { setTheme } from "./theme";
+import * as Schema from "effect/Schema";
+import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
+import { repliesAtom, setReply } from "./reply";
 
 const id = ThreadId.make("composer");
 test("a long draft wraps inside the composer and keeps the caret beside the text", async () => {
@@ -1185,4 +1192,108 @@ test("region capture preserves text on cancel and stages a late PNG in its origi
     await act(async () => view.renderer.destroy());
     await h.client.dispose();
   }
+});
+
+test("Resume continues a stopped run with no message, then releases the queue it held", async () => {
+  const { client, commands } = await composerFixture();
+  const composer = createComposer(client);
+  const stopped = (held: boolean, pending = false) =>
+    client.registry.set(
+      client.transcripts,
+      new Map([
+        [
+          id,
+          {
+            ...emptyTranscript,
+            projection: {
+              thread: { id },
+              visibleTurnItems: [],
+              turnItems: [],
+              attempts: [],
+              providerTurns: [],
+              providerThreads: [],
+              providerSessions: [],
+              runtimeRequests: pending ? [{ status: "pending" }] : [],
+              messages: [],
+              runs: [
+                { id: RunId.make("stopped"), ordinal: 1, status: "interrupted" },
+                ...(held
+                  ? [{ id: RunId.make("held"), ordinal: 2, status: "queued", queueHeld: true }]
+                  : []),
+              ],
+            } as unknown as OrchestrationV2ThreadProjection,
+          },
+        ],
+      ]),
+    );
+  // A running thread has nothing to resume.
+  expect(await composer.resume(id)).toBe(false);
+  stopped(false, true);
+  expect(composer.resumable(id)).toBeUndefined();
+  stopped(true);
+  expect(await composer.resume(id)).toBe(true);
+  expect(commands).toMatchObject([
+    {
+      type: "message.dispatch",
+      manualContinuationOfRunId: "stopped",
+      text: "",
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+    },
+    { type: "queue.resume", threadId: id },
+  ]);
+  commands.length = 0;
+  stopped(false);
+  const view = await testRender(<ThreadComposer client={client} enabled />, {
+    width: 100,
+    height: 12,
+    kittyKeyboard: true,
+  });
+  await view.renderOnce();
+  expect(view.captureCharFrame()).toContain("[Enter resume]");
+  await act(async () => {
+    view.mockInput.pressEnter();
+    await Bun.sleep(20);
+  });
+  expect(commands).toMatchObject([{ manualContinuationOfRunId: "stopped" }]);
+  act(() => view.renderer.destroy());
+  await client.dispose();
+});
+
+test("a reply sends web's response record to 0.1.14 and a quote to older servers", async () => {
+  const { client, commands } = await composerFixture();
+  const composer = createComposer(client);
+  const reply = {
+    messageId: MessageId.make("answer"),
+    itemId: TurnItemId.make("item"),
+    text: "Use the second\napproach.",
+  };
+  const send = async (serverVersion: string) => {
+    client.registry.set(client.environment, {
+      environmentId: "env",
+      serverVersion,
+      capabilities: {},
+    } as unknown as ExecutionEnvironmentDescriptor);
+    setReply(client, id, reply);
+    composer.setDraft(id, "why?");
+    expect(await composer.send(id)).toBe(true);
+    expect(client.registry.get(repliesAtom(client))[id]).toBeUndefined();
+    return commands.at(-1) as Extract<OrchestrationV2Command, { type: "message.dispatch" }>;
+  };
+  const modern = await send("0.1.14");
+  expect(modern.text).toMatch(/^\[Use the second approach\.\]\(t3-context:[^)]*\)\n\nwhy\?$/);
+  const decoded = Schema.decodeUnknownSync(OrchestrationMessageContext)(
+    Schema.encodeSync(OrchestrationMessageContext)(modern.context!),
+  );
+  expect(decoded.records).toMatchObject([
+    { kind: "response", itemId: "item", citation: { messageId: "answer", threadId: id } },
+  ]);
+  expect(projectComposerContextForProvider({ text: modern.text, records: decoded.records }))
+    .toContain('t3_thread_read({"threadId":');
+  for (const version of ["0.1.9", "0.1.0+sao.abc"]) {
+    const older = await send(version);
+    expect(older.text).toBe("> Replying to your earlier response: Use the second approach.\n\nwhy?");
+    expect(older.context).toBeUndefined();
+  }
+  await client.dispose();
 });
