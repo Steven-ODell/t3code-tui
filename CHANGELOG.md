@@ -1,5 +1,13 @@
 # Changelog
 
+## t3t 0.2.2 (2026-12-07)
+
+Works with T3 Code servers >=0.1.9 <0.2.0, tested on 0.1.14.
+
+Changes since v0.2.1:
+
+- Your messages sit in a bubble on the right, as in web; "messages": "labels" restores the old layout (370bcc4)
+
 ## t3t 0.2.1 (2026-12-07)
 
 Works with T3 Code servers >=0.1.9 <0.2.0, tested on 0.1.14.
