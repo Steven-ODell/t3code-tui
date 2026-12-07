@@ -112,7 +112,7 @@ test("each message names what was found, what is supported and what to do, in AS
   expect(unsupported.title).toBe("Incompatible server protocol");
   const text = unsupported.lines.join("\n");
   expect(text).toContain("runs T3 0.3.0, orchestration protocol 3");
-  expect(text).toContain("tercet speaks protocol 2");
+  expect(text).toContain("t3t speaks protocol 2");
   expect(text).toContain("--ignore-version");
   expect(text).toContain("What to do");
   const missing = compatMessage(checkDescriptor({}), url);
@@ -148,7 +148,7 @@ test("the gate draws full screen, quits on q, and opens the app once the server 
   try {
     await unsupported.flush();
     const frame = unsupported.captureCharFrame();
-    expect(frame).toContain("tercet: Incompatible server protocol");
+    expect(frame).toContain("t3t: Incompatible server protocol");
     expect(frame).toContain("runs T3 0.3.0");
     expect(frame).toContain("[ Quit (q) ]");
     expect(frame).not.toContain("Retry");

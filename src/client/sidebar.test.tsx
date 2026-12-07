@@ -105,7 +105,7 @@ function fakeClient() {
 }
 const shelves = (...names: SidebarShelf[]) => new Set(names);
 const presented = (snapshot: OrchestrationV2ShellSnapshot) =>
-  snapshot.threads.map((thread) => presentThreadShell(EnvironmentId.make("tercet"), thread));
+  snapshot.threads.map((thread) => presentThreadShell(EnvironmentId.make("t3t"), thread));
 const flat = (shelf: ReadonlySet<SidebarShelf> = shelves()) =>
   sidebarEntries(flatFixture(), { now: fixtureNow, expanded: shelf });
 
@@ -719,7 +719,7 @@ test("keyboard walks the flat list, opens threads, toggles shelves and shows mor
     await client.dispose();
   }
 });
-const integration = process.env.TERCET_SANDBOX_TEST === "1" ? test : test.skip;
+const integration = process.env.T3T_SANDBOX_TEST === "1" ? test : test.skip;
 integration(
   "sandbox snapshot lists, wraps, collapses and opens real threads",
   async () => {

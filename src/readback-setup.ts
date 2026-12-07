@@ -31,8 +31,8 @@ export const KOKORO_FILES: readonly ModelFile[] = [
 /** kokoro-onnx 0.6.1 asks for numpy>=2.0.2; the cap keeps a numpy 3 from arriving unreviewed. */
 export const KOKORO_PACKAGES = ["kokoro-onnx==0.6.1", "numpy>=2.0.2,<3"] as const;
 
-export const READBACK_USAGE = `Usage: tercet readback setup [--yes] [--dry-run] [--force] [--home DIR]
-       tercet readback status [--home DIR]
+export const READBACK_USAGE = `Usage: t3t readback setup [--yes] [--dry-run] [--force] [--home DIR]
+       t3t readback status [--home DIR]
 
 setup makes read aloud work: it creates a Python venv in the Kokoro home, installs
 kokoro-onnx and numpy there, and downloads the Kokoro model files (about 354 MB) from the
@@ -42,7 +42,7 @@ release is never replaced without --force.
   --yes       Do not ask first
   --dry-run   Print the plan and change nothing
   --force     Replace a model file that differs from the release
-  --home DIR  Kokoro home (default: KOKORO_HOME, then readback.home, then tercet's data directory)
+  --home DIR  Kokoro home (default: KOKORO_HOME, then readback.home, then t3t's data directory)
 
 status prints ready, or what is missing, and exits 1 when read aloud is not ready.`;
 
@@ -71,7 +71,7 @@ export interface SetupDeps {
 
 export interface SetupOptions {
   home: string;
-  /** Where tercet reads from when no --home is given; a different `home` earns a note. */
+  /** Where t3t reads from when no --home is given; a different `home` earns a note. */
   usualHome: string;
   yes: boolean;
   dryRun: boolean;
@@ -89,7 +89,7 @@ export async function runSetup(options: SetupOptions, deps: SetupDeps, signal: A
   const ownVenv = !deps.env.KOKORO_PYTHON;
   const python = deps.env.KOKORO_PYTHON || venvPython(home, deps.platform);
   const fail = (message: string) => {
-    deps.error(`tercet readback setup: ${message}`);
+    deps.error(`t3t readback setup: ${message}`);
     return 1;
   };
 
@@ -108,7 +108,7 @@ export async function runSetup(options: SetupOptions, deps: SetupDeps, signal: A
   const pythonThere = deps.size(python) !== undefined;
   if (!ownVenv && !pythonThere) return fail(`KOKORO_PYTHON points at ${python}, which does not exist`);
   if (ownVenv && !pythonThere && deps.exists(venvDir))
-    return fail(`${venvDir} exists but has no Python. Remove it and run setup again; tercet never deletes a venv it did not create.`);
+    return fail(`${venvDir} exists but has no Python. Remove it and run setup again; t3t never deletes a venv it did not create.`);
   const packagesReady = pythonThere && (await deps.run([python, "-c", "import kokoro_onnx, numpy"], signal, true)) === 0;
   if (!ownVenv && !packagesReady)
     return fail(`KOKORO_PYTHON (${python}) cannot import kokoro_onnx and numpy. Install them there, or unset KOKORO_PYTHON.`);
@@ -139,7 +139,7 @@ export async function runSetup(options: SetupOptions, deps: SetupDeps, signal: A
   for (const line of plan) deps.log(line);
   if (blocker) return fail(blocker);
   if (refused.length && !options.force) {
-    deps.error("tercet readback setup: refusing to overwrite a file that differs from the release; run it with --force, or pick another --home. Nothing was changed.");
+    deps.error("t3t readback setup: refusing to overwrite a file that differs from the release; run it with --force, or pick another --home. Nothing was changed.");
     return 1;
   }
   if (options.dryRun) {
@@ -181,14 +181,14 @@ export async function runSetup(options: SetupOptions, deps: SetupDeps, signal: A
     for (const part of parts) await deps.remove(part).catch(() => {});
     if (createdVenv) await deps.remove(venvDir).catch(() => {});
     if (signal.aborted) {
-      deps.error("tercet readback setup: interrupted; partial files were removed.");
+      deps.error("t3t readback setup: interrupted; partial files were removed.");
       return 130;
     }
     return fail(error instanceof Error ? error.message : String(error));
   }
   deps.log(`Read aloud is set up in ${home}.`);
   if (home !== options.usualHome)
-    deps.log(`tercet reads ${options.usualHome} right now. To use ${home}, set readback.home to it or export KOKORO_HOME.`);
+    deps.log(`t3t reads ${options.usualHome} right now. To use ${home}, set readback.home to it or export KOKORO_HOME.`);
   return 0;
 }
 
@@ -253,7 +253,7 @@ export function systemDeps(overrides: Partial<SetupDeps> = {}): SetupDeps {
 /** Streams `url` to `dest` (a temp name the caller cleans up). A generic client name only. */
 export async function downloadTo(url: string, dest: string, signal: AbortSignal): Promise<void> {
   const response = await fetch(url, {
-    headers: { "User-Agent": "tercet-readback-setup" },
+    headers: { "User-Agent": "t3t-readback-setup" },
     signal: AbortSignal.any([signal, AbortSignal.timeout(30 * 60_000)]),
   });
   if (!response.ok || !response.body) throw new Error(`download answered ${response.status} for ${url}`);
@@ -287,12 +287,12 @@ function parseFlags(args: string[]) {
       const value = arg === "--home" ? args[++i] : arg.slice("--home=".length);
       if (!value || value.startsWith("--")) throw new Error("missing value for --home");
       home = value;
-    } else throw new Error(`unknown option ${arg}; see tercet readback --help`);
+    } else throw new Error(`unknown option ${arg}; see t3t readback --help`);
   }
   return { bools, home };
 }
 
-/** `tercet readback setup|status`. */
+/** `t3t readback setup|status`. */
 export async function runReadback(args: string[], deps: SetupDeps = systemDeps()): Promise<number> {
   const [sub, ...rest] = args;
   if (!sub || sub === "--help" || sub === "-h" || rest.includes("--help") || rest.includes("-h")) {
@@ -300,15 +300,15 @@ export async function runReadback(args: string[], deps: SetupDeps = systemDeps()
     return sub || rest.length ? 0 : 2;
   }
   if (sub !== "setup" && sub !== "status") {
-    deps.error(`tercet readback: unknown command ${sub}; see tercet readback --help`);
+    deps.error(`t3t readback: unknown command ${sub}; see t3t readback --help`);
     return 2;
   }
   let flags: ReturnType<typeof parseFlags>;
   try {
     flags = parseFlags(rest);
-    if (sub === "status" && [...flags.bools].length) throw new Error(`unknown option ${[...flags.bools][0]}; see tercet readback --help`);
+    if (sub === "status" && [...flags.bools].length) throw new Error(`unknown option ${[...flags.bools][0]}; see t3t readback --help`);
   } catch (error) {
-    deps.error(`tercet readback ${sub}: ${(error as Error).message}`);
+    deps.error(`t3t readback ${sub}: ${(error as Error).message}`);
     return 2;
   }
   const user = homedir();
@@ -320,7 +320,7 @@ export async function runReadback(args: string[], deps: SetupDeps = systemDeps()
     engine = settings.readback.engine;
   } catch (error) {
     if (!(error instanceof SettingsError)) throw error;
-    deps.error(`tercet readback ${sub}: ${error.message}`);
+    deps.error(`t3t readback ${sub}: ${error.message}`);
     return 1;
   }
   const usualHome = readbackHome(deps.env, settingsHome, deps.platform, user);
@@ -334,7 +334,7 @@ export async function runReadback(args: string[], deps: SetupDeps = systemDeps()
       if (engine === "http") deps.log("  readback.engine is http, so Read uses readback.endpoint, not this setup.");
       return 0;
     }
-    deps.log(`Read aloud is not set up. Missing: ${status.missing.join(", ")}\n  home: ${status.home}\nRun \`tercet readback setup\`.`);
+    deps.log(`Read aloud is not set up. Missing: ${status.missing.join(", ")}\n  home: ${status.home}\nRun \`t3t readback setup\`.`);
     return 1;
   }
   const controller = new AbortController();

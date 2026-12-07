@@ -11,7 +11,7 @@ import json, os, pathlib, socket, subprocess, sys, tempfile, threading, time
 demo = pathlib.Path(__file__).resolve().parent
 rig = str(demo / "preview-rig")
 media = demo.parent.parent / "docs" / "media"
-keys = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "tercet-preview", "keys.sock")
+keys = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "t3t-preview", "keys.sock")
 FPS = 15
 
 
@@ -34,7 +34,7 @@ def write(text, pause, each=0.06):
 
 def window():
     clients = json.loads(run("hyprctl", "clients", "-j", capture_output=True).stdout)
-    return next(str(c["stableId"]) for c in clients if c["class"] == "dev.tercet.preview")
+    return next(str(c["stableId"]) for c in clients if c["class"] == "dev.t3t.preview")
 
 
 def scenes():

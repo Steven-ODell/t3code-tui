@@ -11,7 +11,7 @@ export interface Chord {
 
 /**
  * Every global command and its default key. Dispatch, the clickable status hints, the `?` overlay
- * and `tercet keys` all read this table (through `resolveKeymap`). `fixed` ones cannot be rebound;
+ * and `t3t keys` all read this table (through `resolveKeymap`). `fixed` ones cannot be rebound;
  * `needs` names the optional action without which the binding is not drawn or dispatched.
  */
 export const COMMANDS = [

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Typecheck, unit tests, the dist/tercet.js freshness check and the vanilla-server acceptance run
+# Typecheck, unit tests, the dist/t3t.js freshness check and the vanilla-server acceptance run
 # (when `bgrun` is installed).
 # Each step's output goes to a log; a failing step prints its tail. The last line is the summary
 # with the real exit status.
 set -uo pipefail
 root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
-logs=$(mktemp -d /tmp/tercet-check.XXXXXX)
+logs=$(mktemp -d /tmp/t3t-check.XXXXXX)
 summary=()
 status=0
 step() {

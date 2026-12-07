@@ -18,7 +18,7 @@ test("measured blocks retain exact commands and distinct inline/link targets thr
     {
       id: "a",
       kind: "assistant",
-      text: "```sh\n  echo hi\n pwd\n```\n`ls -al` [source](src/main.ts) **[page](https://example.com)**\n[open](tercet-page:page%2Fid)",
+      text: "```sh\n  echo hi\n pwd\n```\n`ls -al` [source](src/main.ts) **[page](https://example.com)**\n[open](t3t-page:page%2Fid)",
     },
     12,
   );
@@ -86,7 +86,7 @@ test("OpenTUI buttons and focused keys call fake Actions exactly; drag copies an
         {
           id: "a",
           kind: "assistant",
-          text: "hello world\n```sh\necho hi\n```\n`pwd`\n[file](src/main.ts)\n**[page](https://example.com)**\n[open](tercet-page:page%2Fid)",
+          text: "hello world\n```sh\necho hi\n```\n`pwd`\n[file](src/main.ts)\n**[page](https://example.com)**\n[open](t3t-page:page%2Fid)",
         },
       ]}
       width={100}
@@ -130,13 +130,13 @@ test("OpenTUI buttons and focused keys call fake Actions exactly; drag copies an
     await key("Y");
     expect(calls.at(-1)).toEqual([
       "copy",
-      "hello world\n```sh\necho hi\n```\n`pwd`\n[file](src/main.ts)\n**[page](https://example.com)**\n[open](tercet-page:page%2Fid)",
+      "hello world\n```sh\necho hi\n```\n`pwd`\n[file](src/main.ts)\n**[page](https://example.com)**\n[open](t3t-page:page%2Fid)",
     ]);
     await click("hello world");
     await click("[copy]");
     expect(calls.at(-1)).toEqual([
       "copy",
-      "hello world\n```sh\necho hi\n```\n`pwd`\n[file](src/main.ts)\n**[page](https://example.com)**\n[open](tercet-page:page%2Fid)",
+      "hello world\n```sh\necho hi\n```\n`pwd`\n[file](src/main.ts)\n**[page](https://example.com)**\n[open](t3t-page:page%2Fid)",
     ]);
     await click("echo hi");
     await click("[copy]");
@@ -182,7 +182,7 @@ test("OpenTUI buttons and focused keys call fake Actions exactly; drag copies an
     await click("[open]");
     expect(await frameWith("X open failed; retry")).toContain("X open failed; retry");
     expect(view.captureCharFrame()).not.toContain("private detail");
-    await click("open (tercet-page:page%2Fid)");
+    await click("open (t3t-page:page%2Fid)");
     expect(calls.at(-1)).toEqual(["page", "page/id"]);
     // A re-render can make opentui resend "over" with the pointer still on the link; the
     // link must stay the target (this raced under full-suite load before).

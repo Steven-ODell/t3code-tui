@@ -22,14 +22,14 @@ ROOT = Path(__file__).resolve().parents[1]
 MODE = "acceptance"
 # acceptance.sh passes the sandbox's screens dir, or acceptance/ itself with --record.
 EXPECTED = ROOT / "acceptance"
-ARTIFACTS = Path(os.environ.get("TERCET_ACCEPTANCE_OUT", EXPECTED))
-RECORD = os.environ.get("TERCET_ACCEPTANCE_RECORD") == "1"
+ARTIFACTS = Path(os.environ.get("T3T_ACCEPTANCE_OUT", EXPECTED))
+RECORD = os.environ.get("T3T_ACCEPTANCE_RECORD") == "1"
 ARTIFACTS.mkdir(parents=True, exist_ok=True)
-CONTROL = Path(tempfile.mkdtemp(prefix="control-", dir=os.environ.get("TERCET_SANDBOX_DIR")))
+CONTROL = Path(tempfile.mkdtemp(prefix="control-", dir=os.environ.get("T3T_SANDBOX_DIR")))
 SESSION = MODE + "-" + uuid.uuid4().hex[:10]
 # A private socket per run, so acceptance.sh can kill exactly this tmux server.
-TMUX = ["tmux", "-L", os.environ.get("TERCET_ACCEPTANCE_TMUX", "tercet-test")]
-SANDBOX_PATH = re.compile(r"/tmp/tercet-sandbox\.[A-Za-z0-9]{6}")
+TMUX = ["tmux", "-L", os.environ.get("T3T_ACCEPTANCE_TMUX", "t3t-test")]
+SANDBOX_PATH = re.compile(r"/tmp/t3t-sandbox\.[A-Za-z0-9]{6}")
 SPINNER = re.compile("[\u2800-\u28ff](?= )")
 SIDEBAR_AGE = re.compile(r" *(?:now|\d{1,2}m)(?=││)")
 MESSAGE_TIME = re.compile(r"(?<=│)[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2}:\d{2} [AP]M *(?=│)")
@@ -77,7 +77,7 @@ def normalized(text):
     percentage, bar width and limit still have to match."""
     # Real host pressure varies independently of the deterministic transcript fixture.
     text = text.replace("[PC load]", "")
-    text = SANDBOX_PATH.sub("/tmp/tercet-sandbox.XXXXXX", text)
+    text = SANDBOX_PATH.sub("/tmp/t3t-sandbox.XXXXXX", text)
     text = SPINNER.sub("\u280b", text)
     text = SIDEBAR_AGE.sub(lambda m: "now".rjust(len(m.group(0))), text)
     text = MESSAGE_TIME.sub(lambda m: "<local time>".ljust(len(m.group(0))), text)
@@ -130,7 +130,7 @@ def key(*keys):
 
 
 try:
-    command = "TERCET_ACCEPTANCE_CONTROL=" + shlex.quote(str(CONTROL)) + " exec bun " + shlex.quote(str(ROOT / "scripts/acceptance-app.tsx"))
+    command = "T3T_ACCEPTANCE_CONTROL=" + shlex.quote(str(CONTROL)) + " exec bun " + shlex.quote(str(ROOT / "scripts/acceptance-app.tsx"))
     tmux("-f", "/dev/null", "new-session", "-d", "-s", SESSION, "-x", "120", "-y", "40", command)
     tmux("set-option", "-t", SESSION, "status", "off")
     tmux("set-option", "-t", SESSION, "mouse", "on")
@@ -139,7 +139,7 @@ try:
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
     client = subprocess.Popen(TMUX + ["attach-session", "-t", SESSION], stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
     os.close(slave)
-    screen("01-thread", "tercet acceptance sandbox")
+    screen("01-thread", "t3t acceptance sandbox")
     key("M-m")
     screen("02-model", "Model · Favorites first")
     tmux("send-keys", "-t", SESSION, "-l", "flint-40b-free")

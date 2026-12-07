@@ -26,11 +26,11 @@ export function layoutFor({
   return { narrow, short, compact: mode === "compact" || narrow || short };
 }
 
-/** TERCET_LAYOUT=auto|compact|full wins over the `layout` setting; anything else is ignored. */
+/** T3T_LAYOUT=auto|compact|full wins over the `layout` setting; anything else is ignored. */
 export const layoutModeFromEnv = (
   env: Record<string, string | undefined>,
   setting: LayoutMode = "auto",
 ): LayoutMode => {
-  const value = env.TERCET_LAYOUT;
+  const value = env.T3T_LAYOUT;
   return LAYOUT_MODES.find((mode) => mode === value) ?? setting;
 };

@@ -67,7 +67,7 @@ export function findT3(setting: string | undefined, host: T3Host): T3Found {
   return {
     found: false,
     message:
-      `tercet could not find the t3 command, which it uses to issue a token. Install T3 (npm i -g t3), ` +
+      `t3t could not find the t3 command, which it uses to issue a token. Install T3 (npm i -g t3), ` +
       `or set server.t3Command in your settings file to the full path of t3` +
       `${host.platform === "win32" ? " (t3.cmd)" : ""}. Looked on PATH and in ${t3Folders(host).join(", ")}.` +
       ` To skip this, issue a token yourself and set server.tokenFile.`,

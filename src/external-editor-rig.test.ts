@@ -10,10 +10,10 @@ const nvim = Bun.which("nvim");
 const { TMUX: _tmux, TMUX_PANE: _pane, ...isolated } = process.env;
 
 test.skipIf(!tmux || !nvim)(
-  "external tmux editor saves the selected file and returns the same client to Tercet's session",
+  "external tmux editor saves the selected file and returns the same client to t3t's session",
   async () => {
-    const dir = await mkdtemp(join(tmpdir(), "tercet-external-rig-"));
-    const socket = "tercet-external-" + process.pid;
+    const dir = await mkdtemp(join(tmpdir(), "t3t-external-rig-"));
+    const socket = "t3t-external-" + process.pid;
     const path = join(dir, "space ' $ file.txt");
     const run = async (...args: string[]) => {
       const child = Bun.spawn([tmux!, "-L", socket, ...args], { env: isolated, stdout: "pipe", stderr: "pipe" });

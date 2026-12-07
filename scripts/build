@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
-// Bundles src/main.tsx into dist/tercet.js, the file `bun install -g github:...` runs.
+// Bundles src/main.tsx into dist/t3t.js, the file `bun install -g github:...` runs.
 //
-//   scripts/build           rebuild dist/tercet.js
-//   scripts/build --check   rebuild into a temp dir and exit 1 if dist/tercet.js differs
+//   scripts/build           rebuild dist/t3t.js
+//   scripts/build --check   rebuild into a temp dir and exit 1 if dist/t3t.js differs
 //
-// dist/tercet.js is committed because a global git install runs no lifecycle scripts (Bun blocks
+// dist/t3t.js is committed because a global git install runs no lifecycle scripts (Bun blocks
 // them) and cannot resolve the workspace:* vendored packages, so it cannot build anything
 // itself. Everything is inlined except @opentui/core, which loads its platform's native library
 // and parser worker from its own package at runtime; it is the one runtime dependency.
@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
-const outfile = join(root, "dist/tercet.js");
+const outfile = join(root, "dist/t3t.js");
 const check = process.argv.includes("--check");
 const unknown = process.argv.slice(2).filter((arg) => arg !== "--check");
 if (unknown.length > 0) {
@@ -25,11 +25,11 @@ if (unknown.length > 0) {
   process.exit(2);
 }
 
-const outdir = check ? mkdtempSync(join(tmpdir(), "tercet-build.")) : join(root, "dist");
+const outdir = check ? mkdtempSync(join(tmpdir(), "t3t-build.")) : join(root, "dist");
 const result = await Bun.build({
   entrypoints: [join(root, "src/main.tsx")],
   outdir,
-  naming: "tercet.js",
+  naming: "t3t.js",
   target: "bun",
   define: { "process.env.NODE_ENV": '"production"' },
   external: ["@opentui/core", "@opentui/core/*"],
@@ -39,14 +39,14 @@ if (!result.success) {
   for (const log of result.logs) console.error(log);
   process.exit(1);
 }
-const built = join(outdir, "tercet.js");
+const built = join(outdir, "t3t.js");
 if (check) {
   const generated = readFileSync(built);
   const committed = existsSync(outfile) ? readFileSync(outfile) : undefined;
   const same = committed?.equals(generated);
   rmSync(outdir, { recursive: true, force: true });
   if (!same) {
-    console.error("build: dist/tercet.js is stale; run `bun run build` and commit it");
+    console.error("build: dist/t3t.js is stale; run `bun run build` and commit it");
     if (committed) {
       const expected = committed.toString().split("\n");
       const actual = generated.toString().split("\n");
@@ -55,8 +55,8 @@ if (check) {
     }
     process.exit(1);
   }
-  console.log("build: dist/tercet.js is up to date");
+  console.log("build: dist/t3t.js is up to date");
 } else {
   if (process.platform !== "win32") chmodSync(built, 0o755);
-  console.log(`build: wrote dist/tercet.js (${(Bun.file(built).size / 1e6).toFixed(2)} MB)`);
+  console.log(`build: wrote dist/t3t.js (${(Bun.file(built).size / 1e6).toFixed(2)} MB)`);
 }

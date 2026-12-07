@@ -77,7 +77,7 @@ export function ImagePreview({
       active = false;
     };
   }, [image.source, load, inspect, cwd]);
-  const cells = image.source.startsWith("tercet-page:")
+  const cells = image.source.startsWith("t3t-page:")
     ? width
     : Math.min(width, Math.max(34, image.height * 4));
   const left = image.right ? width - cells : 0;

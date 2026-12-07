@@ -25,7 +25,7 @@ export interface Actions {
   pickFiles?(cwd?: string): Promise<{ name: string; mimeType: string; bytes: Uint8Array }[]>;
   /**
    * Dictation run by an external command (settings `commands.dictation`): the command toggles
-   * its own recording and types its own text, so tercet only learns whether it is recording.
+   * its own recording and types its own text, so t3t only learns whether it is recording.
    */
   toggleDictation?(): Promise<{ recording: boolean }>;
   /**
@@ -78,7 +78,7 @@ export interface Actions {
     source: string,
     cwd?: string,
   ): Promise<import("./client/media").MediaProbe & { size?: number }>;
-  /** Opens a video, audio or other file source outside tercet (player or opener). */
+  /** Opens a video, audio or other file source outside t3t (player or opener). */
   openMedia?(source: string, cwd?: string): Promise<unknown>;
 }
 

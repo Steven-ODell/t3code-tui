@@ -328,7 +328,7 @@ async function render(
 ) {
   W = width;
   H = height;
-  // A mode stands in for the frame's layout (the `layout` setting or TERCET_LAYOUT).
+  // A mode stands in for the frame's layout (the `layout` setting or T3T_LAYOUT).
   const picker = pickers[name]!(h);
   const node = mode ? (
     <LayoutContext.Provider value={layoutFor({ width, height, mode })}>

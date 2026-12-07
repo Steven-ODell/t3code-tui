@@ -28,14 +28,14 @@ export class ConfigError extends Error {}
 export const isLoopback = (hostname: string) =>
   hostname === "localhost" || hostname === "[::1]" || /^127(\.\d{1,3}){3}$/.test(hostname);
 
-export const USAGE = `Usage: tercet [options]
-       tercet doctor [--json] [options]
-       tercet keys
-       tercet list [--json] [--all] [options]
-       tercet attach THREAD [options]
-       tercet tmux [--watch] [--session NAME] [options]
-       tercet upgrade [--check]
-       tercet readback setup|status [--yes] [--dry-run] [--home DIR]
+export const USAGE = `Usage: t3t [options]
+       t3t doctor [--json] [options]
+       t3t keys
+       t3t list [--json] [--all] [options]
+       t3t attach THREAD [options]
+       t3t tmux [--watch] [--session NAME] [options]
+       t3t upgrade [--check]
+       t3t readback setup|status [--yes] [--dry-run] [--home DIR]
 
 Options:
   --url ORIGIN        The T3 server, e.g. http://127.0.0.1:3773
@@ -45,7 +45,7 @@ Options:
   --ignore-version    Start on a server with another protocol or no version
   --dump-status       Connect, print "live threads=N" and exit
   --hello             A server-free demo screen for checking the terminal
-  --version           Print tercet's version and the supported T3 versions
+  --version           Print t3t's version and the supported T3 versions
   -h, --help          Print this help`;
 
 /**
@@ -75,7 +75,7 @@ export async function connectionConfig(
       const value = args[++i];
       if (!value || value.startsWith("--")) throw new ConfigError(`missing value for ${flag}`);
       flags.set(flag, value);
-    } else throw new ConfigError(`unknown option ${flag}; see tercet --help`);
+    } else throw new ConfigError(`unknown option ${flag}; see t3t --help`);
   }
   const { settings, dir, path, found } =
     loaded ?? (await loadSettings(settingsDir(env, home), read, home));
@@ -138,7 +138,7 @@ export async function connectionConfig(
     tokenFile: resolve(
       flags.get("--token-file") ?? settings.server.tokenFile ?? join(dir, "token"),
     ),
-    // A token file the user named is theirs: tercet reads it but never rewrites or chmods it.
+    // A token file the user named is theirs: t3t reads it but never rewrites or chmods it.
     managedToken: !readOnly && !explicitToken,
     autostart: !readOnly && url.origin === "http://127.0.0.1:3773",
     dumpStatus,

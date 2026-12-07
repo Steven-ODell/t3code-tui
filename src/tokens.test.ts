@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // A canary token in a token file, and a hostile fake server that echoes whatever credential it
-// receives into every error body and header. Nothing tercet prints, on any path, may contain it.
-const CANARY = "tercet-canary-7f3a9c2e5b1d4a60";
+// receives into every error body and header. Nothing t3t prints, on any path, may contain it.
+const CANARY = "t3t-canary-7f3a9c2e5b1d4a60";
 const root = join(import.meta.dir, "..");
 const tmux = Bun.which("tmux");
-const socket = `tercet-p7-tok-${process.pid}`;
+const socket = `t3t-p7-tok-${process.pid}`;
 let dir = "";
 let seen: string[] = [];
 let version: string | undefined = "0.1.9";
@@ -16,9 +16,9 @@ let protocol = 2;
 let server: ReturnType<typeof Bun.serve>;
 
 beforeAll(async () => {
-  dir = await mkdtemp(join(tmpdir(), "tercet-p7-tok-"));
-  await mkdir(join(dir, "xdg/tercet"), { recursive: true });
-  await writeFile(join(dir, "xdg/tercet/settings.json"), "{}\n");
+  dir = await mkdtemp(join(tmpdir(), "t3t-p7-tok-"));
+  await mkdir(join(dir, "xdg/t3t"), { recursive: true });
+  await writeFile(join(dir, "xdg/t3t/settings.json"), "{}\n");
   await writeFile(join(dir, "token"), `${CANARY}\n`, { mode: 0o600 });
   server = Bun.serve({
     port: 0,
@@ -63,7 +63,7 @@ afterAll(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-async function tercet(...args: string[]) {
+async function t3t(...args: string[]) {
   const child = Bun.spawn(["bun", join(root, "src/main.tsx"), ...args], {
     cwd: root,
     stdin: "ignore",
@@ -85,7 +85,7 @@ const tokenFile = () => join(dir, "token");
 test("--dump-status against a server that echoes the token: rejected, and the token never printed", async () => {
   version = "0.1.9";
   seen = [];
-  const result = await tercet(
+  const result = await t3t(
     "--dump-status",
     "--url",
     server.url.origin,
@@ -106,7 +106,7 @@ test("version gate, version-less and unreachable paths never print the token", a
   ] as const) {
     version = v;
     protocol = p;
-    const result = await tercet(
+    const result = await t3t(
       "--dump-status",
       "--url",
       server.url.origin,
@@ -118,7 +118,7 @@ test("version gate, version-less and unreachable paths never print the token", a
     expect(result.all).not.toContain(CANARY);
   }
   protocol = 2;
-  const down = await tercet(
+  const down = await t3t(
     "--dump-status",
     "--url",
     "http://127.0.0.1:1",
@@ -133,7 +133,7 @@ test("version gate, version-less and unreachable paths never print the token", a
     ["--token-file", tokenFile(), "--url", `http://x/?token=${"q"}`],
     ["--token-file", tokenFile(), "--bogus"],
   ]) {
-    const bad = await tercet(...args);
+    const bad = await t3t(...args);
     expect(bad.code).toBe(1);
     expect(bad.all).not.toContain(CANARY);
   }
@@ -142,7 +142,7 @@ test("version gate, version-less and unreachable paths never print the token", a
 test("doctor, plain and --json, names the token file but never the token", async () => {
   version = "0.1.9";
   for (const json of [[], ["--json"]]) {
-    const result = await tercet(
+    const result = await t3t(
       "doctor",
       ...json,
       "--url",

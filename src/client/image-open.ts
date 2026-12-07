@@ -43,7 +43,7 @@ export function imageOpenAction(
   load: (source: string, cwd?: string) => Promise<Uint8Array>,
   attachmentsDir: string | undefined,
   openPath: (path: string) => Promise<unknown>,
-  tmp = "/tmp/tercet-images",
+  tmp = "/tmp/t3t-images",
 ) {
   return async (source: string, cwd?: string) => {
     const attachment = attachmentSource(source);

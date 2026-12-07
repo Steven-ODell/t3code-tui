@@ -193,7 +193,7 @@ export function mediaFellBack() {
 
 export type MediaKind = "image" | "video" | "audio" | "file";
 
-/** A chat attachment that is not an image: `tercet-file:` plus its JSON, like `tercet-image:`. */
+/** A chat attachment that is not an image: `t3t-file:` plus its JSON, like `t3t-image:`. */
 export interface FileSource {
   id: string;
   mime: string;
@@ -201,10 +201,10 @@ export interface FileSource {
   size?: number;
 }
 export const fileSourceText = (file: FileSource) =>
-  `tercet-file:${encodeURIComponent(JSON.stringify(file))}`;
+  `t3t-file:${encodeURIComponent(JSON.stringify(file))}`;
 export function fileSource(source: string): FileSource | null {
-  if (!source.startsWith("tercet-file:")) return null;
-  const value: unknown = JSON.parse(decodeURIComponent(source.slice("tercet-file:".length)));
+  if (!source.startsWith("t3t-file:")) return null;
+  const value: unknown = JSON.parse(decodeURIComponent(source.slice("t3t-file:".length)));
   if (
     !value ||
     typeof value !== "object" ||
@@ -236,7 +236,7 @@ const kindOfMime = (mime: string): MediaKind | null =>
 
 /** What a preview source is, by attachment MIME type or the path's extension (web's tables). */
 export function mediaKind(source: string): MediaKind {
-  if (source.startsWith("tercet-image:") || source.startsWith("tercet-page:")) return "image";
+  if (source.startsWith("t3t-image:") || source.startsWith("t3t-page:")) return "image";
   const file = fileSource(source);
   if (file)
     return (

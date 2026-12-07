@@ -1,6 +1,6 @@
 // Kokoro synthesis is independent of T3's dictation service. Never send T3 credentials here.
 import { spawn, type ChildProcess } from "node:child_process";
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, win32 } from "node:path";
@@ -20,7 +20,7 @@ export function spokenText(text: string) {
     .trim();
 }
 
-// One resident Python worker per tercet, using kokoro-onnx from the Kokoro home's venv. It reads one
+// One resident Python worker per t3t, using kokoro-onnx from the Kokoro home's venv. It reads one
 // JSON request per stdin line and answers each with one JSON header line, then that many WAV bytes:
 //   {"ok": true, "bytes": N}\n<N bytes>      or      {"ok": false, "error": "..."}\n
 // No HTTP service or credentials. The voice prefix picks the language. Stray prints go to stderr.
@@ -56,7 +56,7 @@ export const KOKORO_VOICES_FILE = "voices-v1.0.bin";
 
 /**
  * Where the Kokoro model files and venv live: `KOKORO_HOME`, then `readback.home` (already
- * expanded by the settings parser), then tercet's own data directory for the platform.
+ * expanded by the settings parser), then t3t's own data directory for the platform.
  */
 export function readbackHome(
   env: NodeJS.ProcessEnv = process.env,
@@ -67,11 +67,18 @@ export function readbackHome(
   if (env.KOKORO_HOME) return env.KOKORO_HOME;
   if (settingsHome) return settingsHome;
   if (platform === "win32")
-    return win32.join(env.LOCALAPPDATA || win32.join(home, "AppData", "Local"), "tercet", "kokoro");
-  if (platform === "darwin") return join(home, "Library", "Application Support", "tercet", "kokoro");
+    return installed(win32.join, env.LOCALAPPDATA || win32.join(home, "AppData", "Local"));
+  if (platform === "darwin") return installed(join, join(home, "Library", "Application Support"));
   // A relative XDG_DATA_HOME is ignored (XDG spec).
   const data = env.XDG_DATA_HOME?.startsWith("/") ? env.XDG_DATA_HOME : join(home, ".local", "share");
-  return join(data, "tercet", "kokoro");
+  return installed(join, data);
+}
+
+/** `<base>/t3t/kokoro`, or the copy already set up under the old name (it is a large download). */
+function installed(joinPath: typeof join, base: string) {
+  const current = joinPath(base, "t3t", "kokoro");
+  const old = joinPath(base, "tercet", "kokoro");
+  return !existsSync(current) && existsSync(old) ? old : current;
 }
 
 export function venvPython(modelHome: string, platform: NodeJS.Platform) {
@@ -93,8 +100,8 @@ export function localReadbackCommand(
 
 const isFile = (path: string) => { try { return statSync(path).isFile(); } catch { return false; } };
 
-/** What a Read click and `tercet doctor` say while local read aloud has not been set up. */
-export const READBACK_NOT_SET_UP = "Read aloud is not set up. Run `tercet readback setup`.";
+/** What a Read click and `t3t doctor` say while local read aloud has not been set up. */
+export const READBACK_NOT_SET_UP = "Read aloud is not set up. Run `t3t readback setup`.";
 
 /** The pieces local Read aloud needs: the Python that runs Kokoro and the two model files. */
 export function readbackPieces(
@@ -134,8 +141,8 @@ export function readbackStatus(
 
 const MAX_AUDIO = 64 * 1024 * 1024;
 const WORKER_IDLE = 2 * 60_000;
-const CANNOT_START = "Cannot start local Kokoro Python. Run `tercet readback setup`, or check KOKORO_HOME, readback.home and KOKORO_PYTHON.";
-const GENERATION_FAILED = "Local Kokoro generation failed. Run `tercet readback setup` to repair the install, and check readback.voice.";
+const CANNOT_START = "Cannot start local Kokoro Python. Run `t3t readback setup`, or check KOKORO_HOME, readback.home and KOKORO_PYTHON.";
+const GENERATION_FAILED = "Local Kokoro generation failed. Run `t3t readback setup` to repair the install, and check readback.voice.";
 
 type LocalCommand = ReturnType<typeof localReadbackCommand>;
 interface LiveWorker {
@@ -275,8 +282,8 @@ export function createLocalWorker(options: { spawnProcess?: typeof spawn; idleMs
 const sharedWorker = createLocalWorker();
 
 /**
- * Checked on every Read, not once at startup, so a `tercet readback setup` run in another terminal
- * works without restarting tercet. Nothing is spawned until it passes.
+ * Checked on every Read, not once at startup, so a `t3t readback setup` run in another terminal
+ * works without restarting t3t. Nothing is spawned until it passes.
  */
 export async function synthesizeLocalReadback(text: string, settings: Settings["readback"], signal: AbortSignal, env: NodeJS.ProcessEnv = process.env, worker = sharedWorker) {
   const input = spokenText(text);
@@ -343,7 +350,7 @@ export async function playReadback(audio: Uint8Array, signal: AbortSignal, host:
     ["afplay"],
   ].find(([name]) => host.which(name!));
   if (!choice) throw new Error("Readback needs mpv, ffplay or afplay installed on this device.");
-  const dir = await mkdtemp(join(tmpdir(), "tercet-readback-"));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-readback-"));
   try {
     const path = join(dir, "speech.wav");
     await writeFile(path, audio, { mode: 0o600 });
@@ -362,9 +369,9 @@ export async function playReadback(audio: Uint8Array, signal: AbortSignal, host:
 }
 
 /**
- * Plays the WAV on the machine you type from, for a tercet running over SSH. It runs on that machine
+ * Plays the WAV on the machine you type from, for a t3t running over SSH. It runs on that machine
  * (non-interactive ssh has no XDG_RUNTIME_DIR, which PipeWire and PulseAudio sockets live under):
- * the first `head -c N` bytes of stdin are the audio, and the rest of stdin is a leash. Tercet keeps
+ * the first `head -c N` bytes of stdin are the audio, and the rest of stdin is a leash. t3t keeps
  * it open while playing, so closing it (Stop, Esc, a dropped connection) EOFs the watcher, which
  * kills the player.
  */

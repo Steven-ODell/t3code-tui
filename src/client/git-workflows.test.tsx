@@ -90,11 +90,11 @@ test("narrow branch panel supports keyboard selection, mouse create, refresh, er
 });
 
 // This opt-in fixture uses POSIX Git/server processes; renderer/controller tests above are portable.
-test.skipIf(process.platform === "win32" || process.env.TERCET_GIT_LIVE !== "1")("actual pinned server creates/switches branches and refuses a destructive dirty checkout", async () => {
+test.skipIf(process.platform === "win32" || process.env.T3T_GIT_LIVE !== "1")("actual pinned server creates/switches branches and refuses a destructive dirty checkout", async () => {
   const { gitMethods } = await import("./connection");
   const Effect = await import("effect/Effect");
   const fs = await import("node:fs/promises");
-  const dir = process.env.TERCET_SANDBOX_DIR!;
+  const dir = process.env.T3T_SANDBOX_DIR!;
   const cwd = `${dir}/work/demo-app`;
   const token = (await fs.readFile(`${dir}/token`, "utf8")).trim();
   const url = "http://127.0.0.1:3776";
@@ -211,7 +211,7 @@ test("narrow worktree panel keyboard and mouse expose selection and creation", a
   } finally { view.renderer.destroy(); }
 });
 
-test.skipIf(process.platform === "win32" || process.env.TERCET_GIT_LIVE !== "1")("actual server worktree setup, metadata binding and new-thread workspace are durable", async () => {
+test.skipIf(process.platform === "win32" || process.env.T3T_GIT_LIVE !== "1")("actual server worktree setup, metadata binding and new-thread workspace are durable", async () => {
   const { connectionConfig } = await import("./config");
   const { platform } = await import("./platform");
   const { createClient, waitForLive } = await import("./runtime");
@@ -221,7 +221,7 @@ test.skipIf(process.platform === "win32" || process.env.TERCET_GIT_LIVE !== "1")
   const Effect = await import("effect/Effect");
   const Stream = await import("effect/Stream");
   const fs = await import("node:fs/promises");
-  const dir = process.env.TERCET_SANDBOX_DIR!;
+  const dir = process.env.T3T_SANDBOX_DIR!;
   const cwd = `${dir}/work/demo-app`;
   const config = await connectionConfig(["--url", "http://127.0.0.1:3776", "--token-file", `${dir}/token`], async () => undefined, "/unused", {});
   const client = createClient({ ...platform(config), drafts: undefined }, false);

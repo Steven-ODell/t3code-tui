@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { layoutFor, layoutModeFromEnv } from "./layout";
 import { defaultSettings, parseSettings, SettingsError } from "./settings";
 
-const where = { home: "/home/u", dir: "/home/u/.config/tercet" };
+const where = { home: "/home/u", dir: "/home/u/.config/t3t" };
 const at = (width: number, height: number, mode?: "auto" | "compact" | "full") =>
   layoutFor({ width, height, mode });
 
@@ -29,14 +29,14 @@ test("mode compact and full override the size", () => {
   expect(at(50, 10, "auto").compact).toBe(true);
 });
 
-test("TERCET_LAYOUT beats the file", () => {
+test("T3T_LAYOUT beats the file", () => {
   expect(layoutModeFromEnv({}, "full")).toBe("full");
   expect(layoutModeFromEnv({})).toBe("auto");
-  expect(layoutModeFromEnv({ TERCET_LAYOUT: "compact" }, "full")).toBe("compact");
-  expect(layoutModeFromEnv({ TERCET_LAYOUT: "full" }, "compact")).toBe("full");
-  expect(layoutModeFromEnv({ TERCET_LAYOUT: "auto" }, "compact")).toBe("auto");
-  expect(layoutModeFromEnv({ TERCET_LAYOUT: "" }, "compact")).toBe("compact");
-  expect(layoutModeFromEnv({ TERCET_LAYOUT: "bogus" }, "compact")).toBe("compact");
+  expect(layoutModeFromEnv({ T3T_LAYOUT: "compact" }, "full")).toBe("compact");
+  expect(layoutModeFromEnv({ T3T_LAYOUT: "full" }, "compact")).toBe("full");
+  expect(layoutModeFromEnv({ T3T_LAYOUT: "auto" }, "compact")).toBe("auto");
+  expect(layoutModeFromEnv({ T3T_LAYOUT: "" }, "compact")).toBe("compact");
+  expect(layoutModeFromEnv({ T3T_LAYOUT: "bogus" }, "compact")).toBe("compact");
 });
 
 test("a bad layout setting is a SettingsError naming layout", () => {

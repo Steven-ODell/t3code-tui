@@ -38,12 +38,12 @@ real integrated-terminal, embedded-Neovim and external-tmux-editor operations.
 Record the appended segment and assemble a candidate off-screen:
 
 ```bash
-bgrun -t 8m -C /path/to/tercet tercet-demo -- scripts/demo/record-extended
+bgrun -t 8m -C /path/to/t3t t3t-demo -- scripts/demo/record-extended
 ```
 
 The log prints a fresh output directory under /tmp. Requires VHS, ttyd, Chromium,
 Bun, Neovim, tmux and Python 3. No T3 server, provider, token, network turn or real
-workspace is used. The fixture enables real I/O only when TERCET_DEMO_WORKSPACE
+workspace is used. The fixture enables real I/O only when T3T_DEMO_WORKSPACE
 is supplied by editor-session. Each take has a private tmux socket and a disposable
 forecast.ts; the recorder checks that both Neovim edits were saved.
 

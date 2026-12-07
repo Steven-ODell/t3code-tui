@@ -80,19 +80,19 @@ test("Markdown cleanup preserves code and labels; missing player fails explicitl
   await expect(playReadback(wav, new AbortController().signal, {env: {}, platform: "linux", which: () => null})).rejects.toThrow("needs mpv");
 });
 
-test("the default Kokoro home is tercet's own data directory on each OS", () => {
-  expect(readbackHome({}, "", "linux", "/home/example")).toBe("/home/example/.local/share/tercet/kokoro");
-  expect(readbackHome({ XDG_DATA_HOME: "/data" }, "", "linux", "/home/example")).toBe("/data/tercet/kokoro");
-  expect(readbackHome({ XDG_DATA_HOME: "relative" }, "", "linux", "/home/example")).toBe("/home/example/.local/share/tercet/kokoro");
-  expect(readbackHome({}, "", "darwin", "/Users/example")).toBe("/Users/example/Library/Application Support/tercet/kokoro");
-  expect(readbackHome({ LOCALAPPDATA: String.raw`C:\Users\Jane Doe\AppData\Local` }, "", "win32", "ignored")).toBe(String.raw`C:\Users\Jane Doe\AppData\Local\tercet\kokoro`);
-  expect(readbackHome({}, "", "win32", String.raw`C:\Users\Jane Doe`)).toBe(String.raw`C:\Users\Jane Doe\AppData\Local\tercet\kokoro`);
+test("the default Kokoro home is t3t's own data directory on each OS", () => {
+  expect(readbackHome({}, "", "linux", "/home/example")).toBe("/home/example/.local/share/t3t/kokoro");
+  expect(readbackHome({ XDG_DATA_HOME: "/data" }, "", "linux", "/home/example")).toBe("/data/t3t/kokoro");
+  expect(readbackHome({ XDG_DATA_HOME: "relative" }, "", "linux", "/home/example")).toBe("/home/example/.local/share/t3t/kokoro");
+  expect(readbackHome({}, "", "darwin", "/Users/example")).toBe("/Users/example/Library/Application Support/t3t/kokoro");
+  expect(readbackHome({ LOCALAPPDATA: String.raw`C:\Users\Jane Doe\AppData\Local` }, "", "win32", "ignored")).toBe(String.raw`C:\Users\Jane Doe\AppData\Local\t3t\kokoro`);
+  expect(readbackHome({}, "", "win32", String.raw`C:\Users\Jane Doe`)).toBe(String.raw`C:\Users\Jane Doe\AppData\Local\t3t\kokoro`);
 });
 
 test("Kokoro home precedence: KOKORO_HOME, then readback.home, then the default", () => {
   expect(readbackHome({ KOKORO_HOME: "/env", XDG_DATA_HOME: "/data" }, "/settings", "linux", "/h")).toBe("/env");
   expect(readbackHome({ XDG_DATA_HOME: "/data" }, "/settings", "linux", "/h")).toBe("/settings");
-  expect(readbackHome({ XDG_DATA_HOME: "/data" }, "", "linux", "/h")).toBe("/data/tercet/kokoro");
+  expect(readbackHome({ XDG_DATA_HOME: "/data" }, "", "linux", "/h")).toBe("/data/t3t/kokoro");
   expect(readbackHome({ KOKORO_HOME: "" }, "/settings", "darwin", "/h")).toBe("/settings");
 });
 
@@ -100,8 +100,8 @@ test("local Kokoro command uses the resolved home and per-OS venv Python, and ne
   expect(defaultSettings().readback.engine).toBe("local");
   expect(defaultSettings().readback.home).toBe("");
   const command = localReadbackCommand({}, "", "linux", "/home/example");
-  expect(command.python).toBe("/home/example/.local/share/tercet/kokoro/.venv/bin/python");
-  expect(command.args.at(-1)).toBe("/home/example/.local/share/tercet/kokoro");
+  expect(command.python).toBe("/home/example/.local/share/t3t/kokoro/.venv/bin/python");
+  expect(command.args.at(-1)).toBe("/home/example/.local/share/t3t/kokoro");
   expect(command.args[1]).toContain('"en-gb"');
   expect(command.args.join(" ")).not.toContain("Projects/Side");
   const fromSettings = localReadbackCommand({}, "/models/kokoro", "linux", "/home/example");
@@ -116,7 +116,7 @@ test("local Kokoro command uses the resolved home and per-OS venv Python, and ne
 });
 
 test("readbackStatus reports what is missing: nothing, some, then all files", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "tercet-readback-status-"));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-readback-status-"));
   try {
     const home = join(dir, "kokoro");
     const none = readbackStatus({}, home, "linux", "/unused");
@@ -160,7 +160,7 @@ for await (const line of console) {
 }
 
 async function workerRig(idleMs?: number) {
-  const dir = await mkdtemp(join(tmpdir(), "tercet-local-readback-"));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-local-readback-"));
   await writeFile(join(dir, "kokoro-v1.0.onnx"), "model"); await writeFile(join(dir, "voices-v1.0.bin"), "voices");
   const python = join(dir, "fake-python"); const recorded = join(dir, "requests.jsonl");
   await writeFile(python, fakeWorkerSource(recorded), { mode: 0o700 });
@@ -264,7 +264,7 @@ test.skipIf(process.platform === "win32")("a missing Python says how to fix it, 
 });
 
 test.skipIf(process.platform === "win32")("a Read without a ready local setup fails fast with the hint and spawns nothing; setup while open fixes it", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "tercet-not-set-up-"));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-not-set-up-"));
   const warm = createLocalWorker();
   try {
     const home = join(dir, "kokoro"); const spawned = join(dir, "spawned");
@@ -275,7 +275,7 @@ test.skipIf(process.platform === "win32")("a Read without a ready local setup fa
     const local = { ...settings, engine: "local" as const, home };
     const played: number[] = [];
     const controller = createReadback(local, (text, s, signal) => synthesizeLocalReadback(text, s, signal, env, warm), async (audio) => { played.push(audio.length); });
-    await expect(controller.readback("hello there")).rejects.toThrow("Read aloud is not set up. Run `tercet readback setup`.");
+    await expect(controller.readback("hello there")).rejects.toThrow("Read aloud is not set up. Run `t3t readback setup`.");
     expect(await access(spawned).then(() => true, () => false)).toBe(false);
     expect(played).toEqual([]);
     // Another terminal finishes setup while this controller stays alive: the next Read works.
@@ -289,7 +289,7 @@ test.skipIf(process.platform === "win32")("a Read without a ready local setup fa
 
 // A fake ssh that runs the remote command on this machine, and a fake mpv that records what it was given.
 async function fakeSshRig(mpv: string) {
-  const dir = await mkdtemp(join(tmpdir(), "tercet-remote-play-"));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-remote-play-"));
   const script = async (name: string, body: string) => { const path = join(dir, name); await writeFile(path, `#!/bin/sh\n${body}\n`); await chmod(path, 0o755); };
   await script("ssh", 'while [ "$1" = -o ]; do shift 2; done; echo "$1" > "$RIG/host"; shift; exec sh -c "$1"');
   await script("mpv", mpv);

@@ -58,8 +58,8 @@ number to trust for memory.
   count changed. Appended messages now keep the measured rows before the old tail and measure only
   the tail and the new messages: 11 ms to 4.6 ms at 20,000.
 - React's development build holds much more memory while a huge thread streams (535 MB against
-  379 MB). Bun fixes `process.env.NODE_ENV` when it transpiles, so tercet cannot switch builds at
-  runtime. Since P8 the installed bundle (`dist/tercet.js`, built by `scripts/build`) defines
+  379 MB). Bun fixes `process.env.NODE_ENV` when it transpiles, so t3t cannot switch builds at
+  runtime. Since P8 the installed bundle (`dist/t3t.js`, built by `scripts/build`) defines
   `NODE_ENV=production`. A checkout run with `bun src/main.tsx` stays on the development build.
 
 Still O(n) per update: building the work-log message list (one pass, cheap per item) and the

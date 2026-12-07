@@ -18,9 +18,9 @@ import { defaultSettings } from "./settings";
 
 // Phone screens on fixture data, no server: the real frame at 50x40 (portrait), 50x20 (portrait with
 // the keyboard up) and 110x20 (landscape). Each screen is compared with acceptance/phone/<name>-<w>x<h>.txt;
-// `TERCET_RECORD=1 bun test src/client/phone-screens.test.tsx` rewrites them.
+// `T3T_RECORD=1 bun test src/client/phone-screens.test.tsx` rewrites them.
 
-const RECORD = process.env.TERCET_RECORD === "1";
+const RECORD = process.env.T3T_RECORD === "1";
 const DIR = new URL("../../acceptance/phone/", import.meta.url).pathname;
 const longTitle =
   "Make the phone terminal layout usable in portrait and landscape: wrap every thread name, keep the composer above the keyboard and never cut a label";
@@ -93,7 +93,7 @@ async function fixtureClient() {
         read: () =>
           Effect.succeed({
             relativePath: "README.md",
-            contents: "# Tercet\n\nA terminal client for T3.\n",
+            contents: "# t3t\n\nA terminal client for T3.\n",
             byteLength: 36,
             truncated: false,
           }),

@@ -23,15 +23,15 @@ describe("page sources", () => {
     expect(isPageSource(source)).toBe(true);
     expect(pageId(source)).toBe("a b/c");
     expect(mediaKind(source)).toBe("image");
-    expect(isPageSource("tercet-image:x")).toBe(false);
+    expect(isPageSource("t3t-image:x")).toBe(false);
   });
-  test("shots are on unless TERCET_PAGE_SHOTS=0 or media.pageShots is false", () => {
+  test("shots are on unless T3T_PAGE_SHOTS=0 or media.pageShots is false", () => {
     expect(pageShotsFromEnv({})).toBe(true);
-    expect(pageShotsFromEnv({ TERCET_PAGE_SHOTS: "" })).toBe(true);
-    expect(pageShotsFromEnv({ TERCET_PAGE_SHOTS: "0" })).toBe(false);
+    expect(pageShotsFromEnv({ T3T_PAGE_SHOTS: "" })).toBe(true);
+    expect(pageShotsFromEnv({ T3T_PAGE_SHOTS: "0" })).toBe(false);
     expect(pageShotsFromEnv({}, false)).toBe(false);
-    expect(pageShotsFromEnv({ TERCET_PAGE_SHOTS: "1" }, false)).toBe(true);
-    expect(pageShotsFromEnv({ TERCET_PAGE_SHOTS: "0" }, true)).toBe(false);
+    expect(pageShotsFromEnv({ T3T_PAGE_SHOTS: "1" }, false)).toBe(true);
+    expect(pageShotsFromEnv({ T3T_PAGE_SHOTS: "0" }, true)).toBe(false);
   });
 });
 
@@ -88,7 +88,7 @@ describe("transcript row", () => {
     measureMarkdown({ id: "m", kind: "Rendered page", text } as Message, 100);
   test("a page image card is taller than a photo's", () => {
     const page = rows(`[open](x)\n![p](${pageSource("id")})`).filter((r) => r.image);
-    const photo = rows("x\n![p](tercet-image:%7B%7D)").filter((r) => r.image);
+    const photo = rows("x\n![p](t3t-image:%7B%7D)").filter((r) => r.image);
     expect(page.length).toBe(24);
     expect(photo.length).toBe(12);
   });

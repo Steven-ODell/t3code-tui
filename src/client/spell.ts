@@ -18,7 +18,7 @@ export interface SpellChecker {
   suggest(word: string): string[];
   /** Teaches the dictionary a word for good (written to the personal dictionary file). */
   add(word: string): Promise<void>;
-  /** Teaches it a word until tercet exits. */
+  /** Teaches it a word until t3t exits. */
   ignore(word: string): void;
   /** Called when the dictionary loads or a word is added; returns the unsubscribe. */
   subscribe(listener: () => void): () => void;
@@ -125,7 +125,7 @@ export function createSpellChecker(options: SpellOptions = {}): SpellChecker {
     if (speller) speller.add(word);
     else added.push(word);
   };
-  // The dictionary loads on first use, so `tercet keys` and `doctor` never pay for it.
+  // The dictionary loads on first use, so `t3t keys` and `doctor` never pay for it.
   let started = false;
   const start = () => {
     if (started) return;

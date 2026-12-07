@@ -6,7 +6,7 @@ import { readOptional } from "./client/platform";
 import { loadSettings, SettingsError, settingsDir } from "./client/settings";
 import { hostActions, systemHost } from "./portable";
 
-/** `tercet keys`: the cheat sheet for this settings file and machine, the same one `?` shows. */
+/** `t3t keys`: the cheat sheet for this settings file and machine, the same one `?` shows. */
 export async function runKeys(env = process.env, home = homedir()) {
   try {
     const { settings } = await loadSettings(settingsDir(env, home), readOptional, home);
@@ -28,7 +28,7 @@ export async function runKeys(env = process.env, home = homedir()) {
     return 0;
   } catch (error) {
     if (!(error instanceof SettingsError)) throw error;
-    console.error(`tercet: ${error.message}`);
+    console.error(`t3t: ${error.message}`);
     return 1;
   }
 }

@@ -57,7 +57,7 @@ test("bad recorder arguments fail at startup", async () => {
 });
 
 test("cancel releases the operating-system recorder process", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "tercet-capture-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "t3t-capture-test-"));
   const file = join(dir, "pid");
   let recording: Awaited<ReturnType<typeof startRecording>> | undefined;
   try {

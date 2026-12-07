@@ -2,13 +2,13 @@
 # Records the README demo: drives scripts/demo/app.tsx (made-up threads, no server) in a private
 # tmux server, saves `capture-pane -e` after every step, then render.py draws the frames and the
 # GIF. Nothing appears on screen. Needs tmux, bun and uv (render.py uses pyte and Pillow).
-#   scripts/demo/record [OUT_DIR]   default /tmp/tercet-demo; writes demo.gif and png/*.png there
+#   scripts/demo/record [OUT_DIR]   default /tmp/t3t-demo; writes demo.gif and png/*.png there
 set -euo pipefail
 R=$(cd "$(dirname "$0")/../.." && pwd)
-DIR=${1:-/tmp/tercet-demo}
+DIR=${1:-/tmp/t3t-demo}
 OUT=$DIR/frames
 XDG=$(mktemp -d)
-T() { tmux -L tercet-demo "$@"; }
+T() { tmux -L t3t-demo "$@"; }
 T kill-server 2>/dev/null || true
 rm -rf "$DIR"; mkdir -p "$OUT"; : > $DIR/durations
 T -f /dev/null new -d -s demo -x 120 -y 38 -c "$R" \

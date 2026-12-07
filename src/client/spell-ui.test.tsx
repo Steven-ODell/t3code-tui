@@ -142,7 +142,7 @@ test("a left-click in the textarea closes the menu; a left-click on a row still 
 });
 
 test("Add to dictionary clears the underline and survives a restart; Ignore does too", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "tercet-spell-ui."));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-spell-ui."));
   const file = join(dir, "dictionary.txt");
   const { view, checker } = await typed("zorp and blarg ", spell(file));
   try {
@@ -164,7 +164,7 @@ test("Add to dictionary clears the underline and survives a restart; Ignore does
 });
 
 test("Add to dictionary that cannot save says so and keeps the word for the session", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "tercet-spell-ui."));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-spell-ui."));
   const blocker = join(dir, "blocker");
   await writeFile(blocker, "");
   const { view } = await typed("zorp ", spell(join(blocker, "dictionary.txt")));

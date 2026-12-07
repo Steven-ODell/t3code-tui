@@ -31,7 +31,7 @@ const nowIso = "2026-11-12T17:30:00.000Z";
 const at = DateTime.makeUnsafe(nowIso);
 const image = resolve(import.meta.dir, "night-sky.png");
 // Only the appended feature recording enables real I/O, inside its disposable workspace.
-const workspace = process.env.TERCET_DEMO_WORKSPACE;
+const workspace = process.env.T3T_DEMO_WORKSPACE;
 
 const project = (id: string, title: string) => ({
   id: ProjectId.make(id),

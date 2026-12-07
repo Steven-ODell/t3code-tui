@@ -3,9 +3,9 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 if (process.platform !== "win32" || !process.env.CI) throw new Error("Windows CI only");
-const binary = process.env.TERCET_TEST_T3;
-if (!binary) throw new Error("Set TERCET_TEST_T3 to the pinned t3.exe");
-const root = await mkdtemp(join(tmpdir(), "tercet server 界 "));
+const binary = process.env.T3T_TEST_T3;
+if (!binary) throw new Error("Set T3T_TEST_T3 to the pinned t3.exe");
+const root = await mkdtemp(join(tmpdir(), "t3t server 界 "));
 const base = join(root, ".t3");
 const project = join(root, "repo with spaces");
 const url = "http://127.0.0.1:3776";
@@ -22,7 +22,7 @@ try {
   await writeFile(join(project, "README.md"), "# Windows fixture\n");
   await run(["git", "-C", project, "init", "-b", "main"]);
   await run(["git", "-C", project, "add", "."]);
-  await run(["git", "-C", project, "-c", "user.name=Tercet CI", "-c", "user.email=ci@example.invalid", "commit", "-m", "fixture"]);
+  await run(["git", "-C", project, "-c", "user.name=t3t CI", "-c", "user.email=ci@example.invalid", "commit", "-m", "fixture"]);
   await run([binary, "project", "add", "--base-dir", base, "--title", "Windows fixture", project]);
   // An occupied port must fail rather than connect this test to an unrelated server.
   try { await fetch(`${url}/.well-known/t3/environment`, { signal: AbortSignal.timeout(500) }); throw new Error("Test port occupied"); }
@@ -35,10 +35,10 @@ try {
     if (Date.now() > deadline) throw new Error("T3 server did not start");
     await Bun.sleep(250);
   }
-  const token = await run([binary, "auth", "session", "issue", "--base-dir", base, "--token-only", "--scope", "orchestration:read", "--label", "tercet-windows-ci"]);
+  const token = await run([binary, "auth", "session", "issue", "--base-dir", base, "--token-only", "--scope", "orchestration:read", "--label", "t3t-windows-ci"]);
   const tokenFile = join(root, "token");
   await writeFile(tokenFile, token, { mode: 0o600 });
-  const out = await run([process.execPath, resolve("dist/tercet.js"), "--url", url, "--base-dir", base, "--token-file", tokenFile, "--read-only", "--dump-status"]);
+  const out = await run([process.execPath, resolve("dist/t3t.js"), "--url", url, "--base-dir", base, "--token-file", tokenFile, "--read-only", "--dump-status"]);
   if (!out.includes("live threads=")) throw new Error("Client did not reach a live authenticated session");
   console.log("Windows pinned-server authentication and live snapshot: passed");
 } finally {

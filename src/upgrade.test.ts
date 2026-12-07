@@ -2,11 +2,11 @@ import { expect, test } from "bun:test";
 import { assetName, checksumFor, isNewer, runUpgrade } from "./upgrade";
 
 test("assetName matches the files the release workflow uploads", () => {
-  expect(assetName("linux", "x64")).toBe("tercet-linux-x64");
-  expect(assetName("linux", "arm64")).toBe("tercet-linux-arm64");
-  expect(assetName("darwin", "arm64")).toBe("tercet-darwin-arm64");
-  expect(assetName("darwin", "x64")).toBe("tercet-darwin-x64");
-  expect(assetName("win32", "x64")).toBe("tercet-windows-x64.exe");
+  expect(assetName("linux", "x64")).toBe("t3t-linux-x64");
+  expect(assetName("linux", "arm64")).toBe("t3t-linux-arm64");
+  expect(assetName("darwin", "arm64")).toBe("t3t-darwin-arm64");
+  expect(assetName("darwin", "x64")).toBe("t3t-darwin-x64");
+  expect(assetName("win32", "x64")).toBe("t3t-windows-x64.exe");
   expect(assetName("freebsd", "x64")).toBeNull();
   expect(assetName("linux", "riscv64")).toBeNull();
 });
@@ -14,11 +14,11 @@ test("assetName matches the files the release workflow uploads", () => {
 test("checksumFor reads sha256sum output, text and binary mode, lowercasing the hash", () => {
   const a = "a".repeat(64);
   const b = "B".repeat(64);
-  const sums = `${a}  tercet-linux-x64\n${b} *tercet-windows-x64.exe\n`;
-  expect(checksumFor(sums, "tercet-linux-x64")).toBe(a);
-  expect(checksumFor(sums, "tercet-windows-x64.exe")).toBe("b".repeat(64));
-  expect(checksumFor(sums, "tercet-darwin-x64")).toBeNull();
-  expect(checksumFor("not a checksum line\n", "tercet-linux-x64")).toBeNull();
+  const sums = `${a}  t3t-linux-x64\n${b} *t3t-windows-x64.exe\n`;
+  expect(checksumFor(sums, "t3t-linux-x64")).toBe(a);
+  expect(checksumFor(sums, "t3t-windows-x64.exe")).toBe("b".repeat(64));
+  expect(checksumFor(sums, "t3t-darwin-x64")).toBeNull();
+  expect(checksumFor("not a checksum line\n", "t3t-linux-x64")).toBeNull();
 });
 
 test("isNewer compares release tags with Bun's semver and never throws", () => {

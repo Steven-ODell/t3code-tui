@@ -74,7 +74,7 @@ test("a sentence-initial capital is not a misspelling of the lowercase word", as
 });
 
 test("add teaches the word for good, its possessive too, and reads it back next time", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "tercet-spell."));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-spell."));
   const personalFile = join(dir, "sub", "dictionary.txt");
   const first = createSpellChecker({ load, personalFile });
   await ready(first);
@@ -92,7 +92,7 @@ test("add teaches the word for good, its possessive too, and reads it back next 
 });
 
 test("ignore lasts for the session and writes nothing", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "tercet-spell."));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-spell."));
   const personalFile = join(dir, "dictionary.txt");
   await writeFile(personalFile, "");
   const checker = createSpellChecker({ load, personalFile });
@@ -103,7 +103,7 @@ test("ignore lasts for the session and writes nothing", async () => {
 });
 
 test("a word typed with a curly apostrophe is ignored and added like a straight one", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "tercet-spell."));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-spell."));
   const personalFile = join(dir, "dictionary.txt");
   const checker = createSpellChecker({ load, personalFile });
   await ready(checker);
@@ -116,7 +116,7 @@ test("a word typed with a curly apostrophe is ignored and added like a straight 
 });
 
 test("add still teaches the word for the session when the file cannot be written", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "tercet-spell."));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-spell."));
   const blocker = join(dir, "blocker");
   await writeFile(blocker, "");
   const checker = createSpellChecker({ load, personalFile: join(blocker, "dictionary.txt") });

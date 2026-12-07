@@ -7,8 +7,8 @@
 #   preview-rig stop           close it
 set -euo pipefail
 root=$(git -C "$(dirname "$(readlink -f "$0")")" rev-parse --show-toplevel)
-name=tercet-preview
-run=${XDG_RUNTIME_DIR:-/tmp}/tercet-preview
+name=t3t-preview
+run=${XDG_RUNTIME_DIR:-/tmp}/t3t-preview
 socket=$run/keys.sock
 
 case "${1:-}" in
@@ -19,11 +19,11 @@ case "${1:-}" in
     rm -f "$socket"
     extra=()
     [[ ${2:-} == phone ]] && extra=(--config-file="$root/scripts/demo/preview-phone.conf")
-    bgrun -t "${TERCET_PREVIEW_TIMEOUT:-5m}" -C "$root" "$name" -- \
+    bgrun -t "${T3T_PREVIEW_TIMEOUT:-5m}" -C "$root" "$name" -- \
       ghostty --config-default-files=false \
       --config-file="$root/scripts/demo/preview-ghostty.conf" "${extra[@]}" \
-      --gtk-single-instance=false --class=dev.tercet.preview --fullscreen=true \
-      -e env XDG_CONFIG_HOME="$run/config" TERCET_PREVIEW_SOCKET="$socket" COLORTERM=truecolor TMPDIR="$run/tmp" \
+      --gtk-single-instance=false --class=dev.t3t.preview --fullscreen=true \
+      -e env XDG_CONFIG_HOME="$run/config" T3T_PREVIEW_SOCKET="$socket" COLORTERM=truecolor TMPDIR="$run/tmp" \
       "$(command -v bun)" "$root/scripts/demo/preview.tsx"
     for _ in $(seq 100); do [[ -S $socket ]] && break; sleep 0.1; done
     [[ -S $socket ]] || { echo "preview did not start; see: bgrun log $name" >&2; exit 1; }
@@ -42,7 +42,7 @@ PY
   shot)
     # Only the preview window's own surface, never the monitor: this still works, and shows
     # nothing else, when the screen is locked.
-    id=$(hyprctl clients -j | jq -r '[.[] | select(.class == "dev.tercet.preview")][0].stableId // empty')
+    id=$(hyprctl clients -j | jq -r '[.[] | select(.class == "dev.t3t.preview")][0].stableId // empty')
     [[ -n $id ]] || { echo "no preview window" >&2; exit 1; }
     timeout 10 grim -T "$id" "${2:?usage: preview-rig shot FILE.png}"
     ;;

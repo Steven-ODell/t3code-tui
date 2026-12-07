@@ -9,7 +9,7 @@ import { platform } from "./platform";
 import { createClient, waitForLive } from "./runtime";
 import { sandboxUrl, tokenPath } from "../sandbox";
 
-test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
+test.skipIf(process.env.T3T_SANDBOX_TEST !== "1")(
   "sandbox shell: typed command runs on the server and its output reaches the emulator",
   async () => {
     const config = await connectionConfig(
@@ -20,7 +20,7 @@ test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
     const client = createClient(platform(config), false);
     client.start();
     await waitForLive(client);
-    const cwd = await realpath(await mkdtemp(join(tmpdir(), "tercet-terminal-")));
+    const cwd = await realpath(await mkdtemp(join(tmpdir(), "t3t-terminal-")));
     const term = new Terminal({ cols: 80, rows: 24, allowProposedApi: true });
     const seen = () =>
       Array.from({ length: term.buffer.active.length }, (_, y) =>
@@ -35,13 +35,13 @@ test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
         let typed = false;
         const check = () => {
           // The echoed command line holds "6*7"; only the shell's own output holds 42.
-          if (!seen().includes("tercet-42-ok")) return;
+          if (!seen().includes("t3t-42-ok")) return;
           clearTimeout(timer);
           resolve();
         };
         session = client.terminal(
           {
-            threadId: `tercet-terminal-${crypto.randomUUID()}`,
+            threadId: `t3t-terminal-${crypto.randomUUID()}`,
             terminalId: "term-1",
             cwd,
             cols: 80,
@@ -52,7 +52,7 @@ test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
             if (event.type === "snapshot" && !typed) {
               typed = true;
               session!.send({ kind: "resize", cols: 80, rows: 24 });
-              session!.send({ kind: "write", data: "echo tercet-$((6*7))-ok; pwd\r" });
+              session!.send({ kind: "write", data: "echo t3t-$((6*7))-ok; pwd\r" });
             }
             if (event.type === "snapshot") term.write(event.snapshot.history, check);
             if (event.type === "output") term.write(event.data, check);
@@ -62,7 +62,7 @@ test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
           (error) => reject(new Error(`Terminal stream ended: ${String(error)}`)),
         );
       });
-      expect(seen()).toContain("tercet-42-ok");
+      expect(seen()).toContain("t3t-42-ok");
       expect(seen()).toContain(cwd);
       session!.send({ kind: "write", data: "exit\r" });
       await closed;

@@ -1,6 +1,6 @@
 // The README preview: the real frame on made-up threads, in a real terminal so images draw.
 // No server, provider, token or real workspace; nothing here is real data. scripts/demo/preview-rig
-// runs it in an off-screen Ghostty and types into it through TERCET_PREVIEW_SOCKET.
+// runs it in an off-screen Ghostty and types into it through T3T_PREVIEW_SOCKET.
 //   bun scripts/demo/preview.tsx
 import { createCliRenderer } from "@opentui/core";
 import { createRoot } from "@opentui/react";
@@ -40,7 +40,7 @@ const at = DateTime.makeUnsafe(base);
 const image = resolve(import.meta.dir, "night-sky.png");
 
 // The integrated terminal is a real shell, in a throwaway repository made for this run.
-const temp = mkdtempSync(join(tmpdir(), "tercet-preview-"));
+const temp = mkdtempSync(join(tmpdir(), "t3t-preview-"));
 const repo = join(temp, "trailhead");
 const files: Record<string, string> = {
   "src/forecast.ts": [
@@ -510,7 +510,7 @@ const renderer = await createCliRenderer({
 renderer.setBackgroundColor(theme.canvas);
 
 // An off-screen window never has focus, so the recorder types through a private socket.
-const socket = process.env.TERCET_PREVIEW_SOCKET;
+const socket = process.env.T3T_PREVIEW_SOCKET;
 const keys = socket
   ? Bun.listen({
       unix: socket,

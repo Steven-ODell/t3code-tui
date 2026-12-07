@@ -380,7 +380,7 @@ test("html_render structured and MCP content outputs expose page open targets wi
       new Set(),
     );
     expect(messages.find((m) => m.kind === "Rendered page")?.text).toBe(
-      "[open](tercet-page:page%2Fid)",
+      "[open](t3t-page:page%2Fid)",
     );
   }
 });

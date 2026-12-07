@@ -6,7 +6,7 @@ const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 } as const;
 
 /**
  * Restore terminal modes on quit, crash and SIGINT/SIGTERM/SIGHUP; never print raw provider
- * errors. `extraReset` is written with the last-resort reset (tercet passes the Kitty image delete
+ * errors. `extraReset` is written with the last-resort reset (t3t passes the Kitty image delete
  * when images are on). A signal or crash exits once drafts are flushed: 128+signal, or 1.
  */
 export function terminalLifecycle(

@@ -1,10 +1,10 @@
-tercet · live · threads=1 · Supervised                                                             Context unknown ▾ [!]
+t3t · live · threads=1 · Supervised                                                                Context unknown ▾ [!]
 › opencode/flint-40b-free · effort default
-↱ branch unknown · /tmp/tercet-sandbox.XXXXXX/work/demo-app
+↱ branch unknown · /tmp/t3t-sandbox.XXXXXX/work/demo-app
 ╭─● ≡ Threads────────────────╮╭─¶ Transcript───────────────────────────────────────────────────────────────────────────╮
 │[h] All threads             ││No messages yet                                                                         │
 │                            ││                                                                                        │
-│  tercet acceptance sandbox ││                                                                                        │
+│  t3t acceptance sandbox    ││                                                                                        │
 │  › · ■ demo-app       ✓ now││                                                                                        │
 │  ▸ Settled (0)             ││                                                                                        │
 │                            ││                                                                                        │

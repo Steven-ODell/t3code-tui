@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "tercet",
+      "name": "t3code-tui",
       "dependencies": {
         "@opentui/core": "0.8.3",
       },

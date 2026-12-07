@@ -217,9 +217,9 @@ export function inlineTarget(text: string): Target {
     : { kind: "inline", text };
 }
 export function linkTarget(text: string): Target {
-  if (text.startsWith("tercet-image:")) return { kind: "url", text };
-  if (text.startsWith("tercet-page:"))
-    return { kind: "page", text: decodeURIComponent(text.slice("tercet-page:".length)) };
+  if (text.startsWith("t3t-image:")) return { kind: "url", text };
+  if (text.startsWith("t3t-page:"))
+    return { kind: "page", text: decodeURIComponent(text.slice("t3t-page:".length)) };
   return { kind: /^https?:\/\//.test(text) ? "url" : "file", text };
 }
 export function code(text: string): Span[] {
@@ -439,7 +439,7 @@ export function measureMarkdown(
       const alt = image[1] || "image";
       const target: Target = { kind: "image", text: source };
       // A rendered page gets a bigger card than a photo thumbnail.
-      const height = Math.max(1, Math.min(source.startsWith("tercet-page:") ? 24 : 12, imageHeight * (source.startsWith("tercet-page:") ? 2 : 1)));
+      const height = Math.max(1, Math.min(source.startsWith("t3t-page:") ? 24 : 12, imageHeight * (source.startsWith("t3t-page:") ? 2 : 1)));
       for (let offset = 0; offset < height; offset++)
         rows.push({
           id: `${item.id}:${lineIndex}:${offset}`,

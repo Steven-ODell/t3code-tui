@@ -196,10 +196,10 @@ test("files j/k/l/h navigate, and opening a folder keeps the cursor and lists on
   }
 });
 
-test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
+test.skipIf(process.env.T3T_SANDBOX_TEST !== "1")(
   "sandbox fixture files browse, preview and search through real RPC by keys and mouse",
   async () => {
-    const cwd = await NodeFSP.mkdtemp(`${NodeOS.tmpdir()}/tercet-files-`);
+    const cwd = await NodeFSP.mkdtemp(`${NodeOS.tmpdir()}/t3t-files-`);
     try {
       await NodeFSP.mkdir(`${cwd}/src`);
       await NodeFSP.writeFile(`${cwd}/src/hello.ts`, 'const greeting = "hello";\n// needle\n');

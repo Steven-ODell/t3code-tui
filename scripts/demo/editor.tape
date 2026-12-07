@@ -1,6 +1,6 @@
 # Appended feature segment. The archived demo.gif supplies the unchanged opening sequence.
 # Use scripts/demo/record-extended; do not overwrite the original demo.tape or demo.gif.
-Output "/tmp/tercet-editor-segment.gif"
+Output "/tmp/t3t-editor-segment.gif"
 
 Set Shell bash
 Set FontSize 16

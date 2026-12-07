@@ -78,7 +78,7 @@ export interface Settings {
     endpoint: string;
     voice: string;
     speed: number;
-    /** Kokoro home for `engine: "local"`; empty means tercet's own data directory. `KOKORO_HOME` wins. */
+    /** Kokoro home for `engine: "local"`; empty means t3t's own data directory. `KOKORO_HOME` wins. */
     home: string;
   };
   server: {
@@ -95,7 +95,7 @@ export interface Settings {
   /** Command name to key, e.g. `"palette": "Ctrl+k"`; `"none"` unbinds. */
   keys: Record<string, string>;
   icons: IconMode;
-  /** `auto` picks compact on a small terminal; `compact` / `full` force it. TERCET_LAYOUT wins. */
+  /** `auto` picks compact on a small terminal; `compact` / `full` force it. T3T_LAYOUT wins. */
   layout: LayoutMode;
   defaults: {
     /** Provider instance id, e.g. "codex"; narrows `model` when two providers share a slug. */
@@ -154,7 +154,7 @@ export interface Settings {
    * (no `local` and no `ssh`) by default; see `messageTagFor`.
    */
   messageTag: {
-    /** Used when you type on the machine tercet runs on. */
+    /** Used when you type on the machine t3t runs on. */
     local?: string;
     /** Used when you type over SSH; `{client}` is the client's name from `clients`, else its address. */
     ssh?: string;
@@ -194,16 +194,16 @@ export class SettingsError extends Error {
   override name = "SettingsError";
 }
 
-/** `$XDG_CONFIG_HOME/tercet`, or `~/.config/tercet`. A relative XDG_CONFIG_HOME is ignored (XDG spec). */
+/** `$XDG_CONFIG_HOME/t3t`, or `~/.config/t3t`. A relative XDG_CONFIG_HOME is ignored (XDG spec). */
 export function settingsDir(env: Record<string, string | undefined>, home: string) {
   const xdg = env.XDG_CONFIG_HOME;
-  return join(xdg && isAbsolute(xdg) ? xdg : join(home, ".config"), "tercet");
+  return join(xdg && isAbsolute(xdg) ? xdg : join(home, ".config"), "t3t");
 }
 
 export const settingsFile = (dir: string) => join(dir, "settings.json");
 
-/** The settings directory's name before the project was renamed from `t3t` (P9). */
-export const LEGACY_DIR_NAME = "t3t";
+/** The settings directory's name before the command was renamed from `tercet`. */
+export const LEGACY_DIR_NAME = "tercet";
 
 const present = (path: string) => {
   try {
@@ -215,7 +215,7 @@ const present = (path: string) => {
 };
 
 /**
- * Moves a pre-rename `<config>/t3t` to `<config>/tercet` when only the old one exists, and leaves
+ * Moves a pre-rename `<config>/tercet` to `<config>/t3t` when only the old one exists, and leaves
  * a symlink at the old path so an older install sharing the token keeps working. Returns the
  * one-line notice to print, or undefined when there was nothing to move.
  */
@@ -227,14 +227,14 @@ export function migrateLegacyDir(env: Record<string, string | undefined>, home: 
     renameSync(legacy, dir);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    return `tercet: could not move ${legacy} to ${dir} (${reason}); move it by hand.`;
+    return `t3t: could not move ${legacy} to ${dir} (${reason}); move it by hand.`;
   }
   try {
     symlinkSync(dir, legacy);
   } catch {
-    return `tercet: moved ${legacy} to ${dir}.`;
+    return `t3t: moved ${legacy} to ${dir}.`;
   }
-  return `tercet: moved ${legacy} to ${dir} and left a symlink at the old path.`;
+  return `t3t: moved ${legacy} to ${dir} and left a symlink at the old path.`;
 }
 
 export interface LoadedSettings {
@@ -385,7 +385,7 @@ const describe = (value: unknown) => {
 
 /**
  * Reports a bad value by throwing. `warn`, when set, takes a key the schema does not know instead:
- * a settings file written for a newer tercet must not stop an older one from starting.
+ * a settings file written for a newer t3t must not stop an older one from starting.
  */
 type Problem = ((path: string, message: string) => never) & {
   warn?: (path: string, message: string) => void;
@@ -632,7 +632,7 @@ const expandPath = (path: string, home: string, dir: string) =>
 
 /**
  * Parses and validates a settings file's text; missing keys take their defaults. Unknown keys are
- * ignored and described in `warnings` when given (a typo shows up in `tercet doctor`).
+ * ignored and described in `warnings` when given (a typo shows up in `t3t doctor`).
  */
 export function parseSettings(
   source: string,

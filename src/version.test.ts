@@ -15,19 +15,19 @@ const rangeLine = `T3 server: ${supportedRange}, tested on ${PINNED_SERVER_VERSI
 test("--version from source prints the version, the T3 range and the development build", () => {
   const { code, out } = run([process.execPath, "src/main.tsx", "--version"]);
   expect(code).toBe(0);
-  expect(out).toBe(`tercet ${version} (development build)\n${rangeLine}\n`);
+  expect(out).toBe(`t3t ${version} (development build)\n${rangeLine}\n`);
 });
 
-test.skipIf(!existsSync(join(root, "dist/tercet.js")))("the bundle is the production build", () => {
-  const { code, out } = run([process.execPath, "dist/tercet.js", "--version"]);
+test.skipIf(!existsSync(join(root, "dist/t3t.js")))("the bundle is the production build", () => {
+  const { code, out } = run([process.execPath, "dist/t3t.js", "--version"]);
   expect(code).toBe(0);
-  expect(out).toBe(`tercet ${version}\n${rangeLine}\n`);
+  expect(out).toBe(`t3t ${version}\n${rangeLine}\n`);
 });
 
 test("--help prints usage and exits 0; an unknown option says what was wrong", () => {
   const help = run([process.execPath, "src/main.tsx", "--help"]);
   expect(help.code).toBe(0);
-  expect(help.out).toContain("Usage: tercet [options]");
+  expect(help.out).toContain("Usage: t3t [options]");
   expect(help.out).toContain("--token-file PATH");
   const bad = Bun.spawnSync([process.execPath, "src/main.tsx", "--wat"], {
     cwd: root,
@@ -35,5 +35,5 @@ test("--help prints usage and exits 0; an unknown option says what was wrong", (
     stderr: "pipe",
   });
   expect(bad.exitCode).toBe(1);
-  expect(bad.stderr.toString()).toContain("tercet: unknown option --wat; see tercet --help");
+  expect(bad.stderr.toString()).toContain("t3t: unknown option --wat; see t3t --help");
 });

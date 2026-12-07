@@ -15,7 +15,7 @@ import { useAgentRows } from "./agents";
 import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
 import { ModelPicker } from "./model-picker";
 
-/** How often tercet asks the server to re-read model catalogs while it is open. */
+/** How often t3t asks the server to re-read model catalogs while it is open. */
 const MODEL_WATCH_MS = 5 * 60 * 1000;
 import { attentionReason, ThreadPalette } from "./thread-palette";
 import { createDictation } from "./dictation";
@@ -81,7 +81,7 @@ export function AppFrame({
   effects: configured,
   attached = false,
 }: {
-  /** `tercet attach`: one thread, so no thread list and the composer has focus. */
+  /** `t3t attach`: one thread, so no thread list and the composer has focus. */
   attached?: boolean;
   effects?: import("../actions").Actions;
   client: Client;
@@ -156,7 +156,7 @@ export function AppFrame({
     ["reasoningEffort", "effort", "variant"].includes(option.id),
   )?.value;
   // The top row: status on the left, the context chip on the right in whatever room is left.
-  const statusText = `tercet · ${status} · threads=${count}${selected ? ` · ${runtimeModeLabels[selected.runtimeMode] ?? selected.runtimeMode}` : ""}`;
+  const statusText = `t3t · ${status} · threads=${count}${selected ? ` · ${runtimeModeLabels[selected.runtimeMode] ?? selected.runtimeMode}` : ""}`;
   const agentsText =
     runningAgents > 0 ? `${runningAgents} ${runningAgents === 1 ? "agent" : "agents"} running` : "";
   // Narrow terminals (a phone) show one view at a time: Threads, Chat or the side panel.
@@ -199,7 +199,7 @@ export function AppFrame({
     : [];
   const infoToggle = compact && height < 30 && allHeaderRows.length > 0;
   const headerRows = !compact || height >= 30 || infoOpen ? allHeaderRows : [];
-  // A server tercet was not built for (client/compat.ts) gets a banner above the header rows.
+  // A server t3t was not built for (client/compat.ts) gets a banner above the header rows.
   const notice = useContext(ServerNotice);
   const noticeRows = notice
     ? wrapName(
@@ -426,7 +426,7 @@ export function AppFrame({
   const dispatch = (command: Command) => {
     if (command === "quit") {
       if (editorSession?.running) {
-        setActionError("Quit the editor with :wq (save) or :q! (discard) before quitting Tercet.");
+        setActionError("Quit the editor with :wq (save) or :q! (discard) before quitting t3t.");
         setRight("editor");
         setFocus("right");
         return;

@@ -54,7 +54,7 @@ function withConnection<A, E>(
         target: new BearerConnectionTarget({
           environmentId: descriptor.environmentId,
           label: descriptor.label,
-          connectionId: "tercet",
+          connectionId: "t3t",
         }),
       });
       yield* session.ready;
@@ -67,7 +67,7 @@ function withConnection<A, E>(
   );
 }
 
-/** What tercet keeps of archived threads: a snapshot, then per-thread moves in and out. */
+/** What t3t keeps of archived threads: a snapshot, then per-thread moves in and out. */
 export function listThreadTools(url: string, token: string, threadId: ThreadId) {
   return withConnection(url, token, session => session.client[WS_METHODS.toolsList]({ threadId }))
     .pipe(Effect.map(({ mcpServers }) => ({

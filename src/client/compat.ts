@@ -1,9 +1,9 @@
 import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";
 
-/** The T3 server release tercet is built and tested against (`vendor/t3/UPSTREAM`; a test checks). */
+/** The T3 server release t3t is built and tested against (`vendor/t3/UPSTREAM`; a test checks). */
 export const PINNED_SERVER_VERSION = "0.1.9";
 /**
- * Server versions tercet treats as tested (Bun.semver syntax): patch releases of the pinned minor
+ * Server versions t3t treats as tested (Bun.semver syntax): patch releases of the pinned minor
  * keep the wire format. A version outside it still starts, under a warning banner; only another
  * orchestration protocol stops startup.
  */
@@ -83,7 +83,7 @@ export function blocksStart(check: ServerCheck, ignoreVersion: boolean) {
 }
 
 /**
- * The one-line warning for a server tercet opens on but was not built for, or null. The frame
+ * The one-line warning for a server t3t opens on but was not built for, or null. The frame
  * shows it as a dismissable banner; `--dump-status` prints it on stderr.
  */
 export function compatWarning(check: ServerCheck): string | null {
@@ -108,9 +108,9 @@ export function compatMessage(check: ServerCheck, url: string): { title: string;
         title: "Incompatible server protocol",
         lines: [
           `Server: ${url} runs T3 ${check.version}, orchestration protocol ${check.protocol}.`,
-          `tercet speaks protocol ${ORCHESTRATION_PROTOCOL_VERSION} (built for T3 ${PINNED_SERVER_VERSION}).`,
-          "What to do: update tercet, or run a server on its protocol",
-          `(\`npx t3@${PINNED_SERVER_VERSION}\`). \`tercet --ignore-version\` continues at your own risk:`,
+          `t3t speaks protocol ${ORCHESTRATION_PROTOCOL_VERSION} (built for T3 ${PINNED_SERVER_VERSION}).`,
+          "What to do: update t3t, or run a server on its protocol",
+          `(\`npx t3@${PINNED_SERVER_VERSION}\`). \`t3t --ignore-version\` continues at your own risk:`,
           "the connection will most likely be refused or screens will break.",
         ],
       };
@@ -119,9 +119,9 @@ export function compatMessage(check: ServerCheck, url: string): { title: string;
         title: "The server did not report a version",
         lines: [
           `Server: ${url} answered without a serverVersion (protocol ${check.protocol}).`,
-          `tercet is built for T3 ${PINNED_SERVER_VERSION}.`,
-          "It may be a T3 build older than tercet knows, or not a T3 server at all.",
-          "What to do: check --url, or run `tercet doctor`. `tercet --ignore-version` continues at",
+          `t3t is built for T3 ${PINNED_SERVER_VERSION}.`,
+          "It may be a T3 build older than t3t knows, or not a T3 server at all.",
+          "What to do: check --url, or run `t3t doctor`. `t3t --ignore-version` continues at",
           "your own risk.",
         ],
       };
@@ -131,9 +131,9 @@ export function compatMessage(check: ServerCheck, url: string): { title: string;
         lines: [
           `Server: ${url}: ${check.error}.`,
           local
-            ? "What to do: start the server (`t3`), or point tercet at it with --url."
-            : "What to do: check --url and the network; for a remote machine, SSH there and run tercet.",
-          "tercet checks again every 2 s and opens once the server answers.",
+            ? "What to do: start the server (`t3`), or point t3t at it with --url."
+            : "What to do: check --url and the network; for a remote machine, SSH there and run t3t.",
+          "t3t checks again every 2 s and opens once the server answers.",
         ],
       };
     case "out-of-range":

@@ -16,7 +16,7 @@ import { createComposer } from "./composer-state";
 import { createThreadActions } from "./thread-actions";
 import { workspaceChoices } from "./workspace";
 
-test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
+test.skipIf(process.env.T3T_SANDBOX_TEST !== "1")(
   "sandbox PNG upload/send persists bytes and chosen worktree without provider dispatch",
   async () => {
     const config = await connectionConfig(
@@ -45,18 +45,18 @@ test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
     let id: ThreadId | undefined;
     try {
       const snapshot = client.registry.get(client.snapshot)!;
-      // TERCET_SANDBOX_PROJECT and TERCET_SANDBOX_WORKTREE pick a project root and one of its
+      // T3T_SANDBOX_PROJECT and T3T_SANDBOX_WORKTREE pick a project root and one of its
       // worktrees; otherwise the first project and its first worktree are used.
       const project =
-        snapshot.projects.find((p) => p.workspaceRoot === process.env.TERCET_SANDBOX_PROJECT) ??
+        snapshot.projects.find((p) => p.workspaceRoot === process.env.T3T_SANDBOX_PROJECT) ??
         snapshot.projects[0];
       if (!project) throw new Error("Sandbox has no project");
       const refs = await client.workspaceRefs(project.workspaceRoot);
       const chosen = workspaceChoices(project.workspaceRoot, refs).find(
         (row) =>
           row.worktreePath != null &&
-          (process.env.TERCET_SANDBOX_WORKTREE === undefined ||
-            row.worktreePath === process.env.TERCET_SANDBOX_WORKTREE),
+          (process.env.T3T_SANDBOX_WORKTREE === undefined ||
+            row.worktreePath === process.env.T3T_SANDBOX_WORKTREE),
       );
       if (!chosen) throw new Error("Sandbox project has no worktree returned by VCS");
       client.registry.set(client.snapshot, {

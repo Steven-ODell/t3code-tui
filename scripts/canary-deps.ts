@@ -1,5 +1,5 @@
 // CI canary only: after `scripts/sync-upstream main`, installs the versions upstream itself uses
-// for every package the vendored sources depend on. tercet's lockfile only knows the pinned tag.
+// for every package the vendored sources depend on. t3t's lockfile only knows the pinned tag.
 //   bun scripts/canary-deps.ts <upstream checkout>
 const upstream = process.argv[2];
 if (!upstream) throw new Error("usage: bun scripts/canary-deps.ts <upstream checkout>");

@@ -45,7 +45,7 @@ function rig(
 ) {
   const platform = settings.platform ?? "linux";
   const at = platform === "win32" ? win32.join : join;
-  const home = platform === "win32" ? "C:\\Users\\Jo Doe\\AppData\\Local\\tercet\\kokoro" : "/data/tercet/kokoro";
+  const home = platform === "win32" ? "C:\\Users\\Jo Doe\\AppData\\Local\\t3t\\kokoro" : "/data/t3t/kokoro";
   const files = new Map<string, Entry>();
   const put = (path: string, text: string) => files.set(path, { bytes: text.length, hash: sha(text) });
   for (const [name, text] of Object.entries(settings.files ?? {})) put(at(home, name), text);
@@ -187,17 +187,17 @@ test("without uv or python it says so before changing anything", async () => {
 
 test("on Windows the venv Python is in Scripts and `py -3` is the fallback", async () => {
   const r = rig({ platform: "win32", installed: ["py"] });
-  const scripts = "C:\\Users\\Jo Doe\\AppData\\Local\\tercet\\kokoro\\.venv\\Scripts\\python.exe";
+  const scripts = "C:\\Users\\Jo Doe\\AppData\\Local\\t3t\\kokoro\\.venv\\Scripts\\python.exe";
   expect(await r.run({ yes: true })).toBe(0);
   expect(r.commands).toEqual([
-    ["py", "-3", "-m", "venv", "C:\\Users\\Jo Doe\\AppData\\Local\\tercet\\kokoro\\.venv"],
+    ["py", "-3", "-m", "venv", "C:\\Users\\Jo Doe\\AppData\\Local\\t3t\\kokoro\\.venv"],
     [scripts, "-m", "pip", "install", ...KOKORO_PACKAGES],
   ]);
   expect(r.files.has(scripts)).toBe(true);
-  expect(r.files.has("C:\\Users\\Jo Doe\\AppData\\Local\\tercet\\kokoro\\model.onnx")).toBe(true);
+  expect(r.files.has("C:\\Users\\Jo Doe\\AppData\\Local\\t3t\\kokoro\\model.onnx")).toBe(true);
   const uv = rig({ platform: "win32" });
   await uv.run({ dryRun: true });
-  expect(uv.lines.join("\n")).toContain("create the Python venv C:\\Users\\Jo Doe\\AppData\\Local\\tercet\\kokoro\\.venv with uv");
+  expect(uv.lines.join("\n")).toContain("create the Python venv C:\\Users\\Jo Doe\\AppData\\Local\\t3t\\kokoro\\.venv with uv");
 });
 
 test("an existing file that differs from the release is refused without --force", async () => {
@@ -309,16 +309,16 @@ test("KOKORO_PYTHON is used as is and never installed into", async () => {
   expect(fine.downloads).toHaveLength(2);
 });
 
-test("a --home that tercet does not read yet earns a note", async () => {
+test("a --home that t3t does not read yet earns a note", async () => {
   const r = rig();
   expect(await r.run({ yes: true, usualHome: "/elsewhere" })).toBe(0);
-  expect(r.lines.at(-1)).toContain("tercet reads /elsewhere right now");
+  expect(r.lines.at(-1)).toContain("t3t reads /elsewhere right now");
   expect(r.lines.at(-1)).toContain("readback.home");
 });
 
 test("real file system and HTTP: download, verify, rename, then a second run does nothing", async () => {
   const body = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (req) => new Response(BODY[new URL(req.url).pathname.slice(1)] ?? "", { status: BODY[new URL(req.url).pathname.slice(1)] ? 200 : 404 }) });
-  const dir = mkdtempSync(join(tmpdir(), "tercet-setup-"));
+  const dir = mkdtempSync(join(tmpdir(), "t3t-setup-"));
   const lines: string[] = [];
   try {
     const home = join(dir, "kokoro home");
@@ -354,7 +354,7 @@ test("real file system and HTTP: download, verify, rename, then a second run doe
 test("a truncated or failed real download leaves no part file", async () => {
   const short = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("mod") });
   const missing = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("no", { status: 404 }) });
-  const dir = mkdtempSync(join(tmpdir(), "tercet-setup-"));
+  const dir = mkdtempSync(join(tmpdir(), "t3t-setup-"));
   try {
     for (const server of [short, missing]) {
       const home = join(dir, String(server.port));
@@ -381,7 +381,7 @@ test("a truncated or failed real download leaves no part file", async () => {
 
 /** `runReadback` with a throwaway config dir so the developer's real settings are never read. */
 function cli(args: string[], env: NodeJS.ProcessEnv = {}) {
-  const config = mkdtempSync(join(tmpdir(), "tercet-config-"));
+  const config = mkdtempSync(join(tmpdir(), "t3t-config-"));
   const out: string[] = [];
   const err: string[] = [];
   const deps = systemDeps({ env: { XDG_CONFIG_HOME: config, ...env }, log: (line) => void out.push(line), error: (line) => void err.push(line) });
@@ -389,13 +389,13 @@ function cli(args: string[], env: NodeJS.ProcessEnv = {}) {
 }
 
 test("status lists what is missing and exits nonzero, then reports ready", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "tercet-status-"));
+  const dir = mkdtempSync(join(tmpdir(), "t3t-status-"));
   try {
     const none = cli(["status", "--home", dir]);
     expect(await none.done).toBe(1);
     expect(none.out.join("\n")).toContain("Read aloud is not set up. Missing: .venv, kokoro-v1.0.onnx, voices-v1.0.bin");
     expect(none.out.join("\n")).toContain(`home: ${dir}`);
-    expect(none.out.join("\n")).toContain("Run `tercet readback setup`.");
+    expect(none.out.join("\n")).toContain("Run `t3t readback setup`.");
     for (const file of ["kokoro-v1.0.onnx", "voices-v1.0.bin"]) await Bun.write(join(dir, file), "x");
     await Bun.write(python(dir), "python");
     const some = cli(["status", "--home", dir]);
@@ -407,7 +407,7 @@ test("status lists what is missing and exits nonzero, then reports ready", async
 });
 
 test("setup through the command: dry run on a home that does not exist creates nothing", async () => {
-  const dir = join(mkdtempSync(join(tmpdir(), "tercet-dry-")), "kokoro");
+  const dir = join(mkdtempSync(join(tmpdir(), "t3t-dry-")), "kokoro");
   try {
     const dry = cli(["setup", "--dry-run", "--home", dir]);
     expect(await dry.done).toBe(0);
@@ -421,7 +421,7 @@ test("setup through the command: dry run on a home that does not exist creates n
 test("help, unknown commands and unknown options", async () => {
   const help = cli(["--help"]);
   expect(await help.done).toBe(0);
-  expect(help.out.join("\n")).toContain("tercet readback setup");
+  expect(help.out.join("\n")).toContain("t3t readback setup");
   const bare = cli([]);
   expect(await bare.done).toBe(2);
   const unknown = cli(["speak"]);

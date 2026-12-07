@@ -82,7 +82,7 @@ export function tokenIssueArgs(config: Config) {
     config.baseDir,
     "--token-only",
     "--label",
-    "tercet",
+    "t3t",
     ...AuthStandardClientScopes.flatMap((scope) => ["--scope", scope]),
   ];
 }

@@ -61,10 +61,10 @@ test("config discovers origin, flags override and base-dir selects runtime state
   };
   const config = await connectionConfig([], read, "/fake", {});
   expect(config.url).toBe(sandboxUrl);
-  expect(config.tokenFile).toBe("/fake/.config/tercet/token");
+  expect(config.tokenFile).toBe("/fake/.config/t3t/token");
   expect(config.settingsFound).toBe(false);
   expect(paths).toEqual([
-    "/fake/.config/tercet/settings.json",
+    "/fake/.config/t3t/settings.json",
     "/fake/.t3/userdata/server-runtime.json",
   ]);
   const fallback = await connectionConfig([], async () => undefined, "/fake", {});
@@ -79,7 +79,7 @@ test("config discovers origin, flags override and base-dir selects runtime state
     "/fake",
     {},
   );
-  expect(paths).toEqual(["/fake/.config/tercet/settings.json"]);
+  expect(paths).toEqual(["/fake/.config/t3t/settings.json"]);
   expect(explicit).toMatchObject({
     managedToken: false,
     autostart: false,
@@ -263,7 +263,7 @@ test("disconnect after live keeps cached shell, then reconnects with fresh snaps
   }
 });
 
-const integration = process.env.TERCET_SANDBOX_TEST === "1" ? test : test.skip;
+const integration = process.env.T3T_SANDBOX_TEST === "1" ? test : test.skip;
 integration("client runtime connects to sandbox and exposes seeded thread count", async () => {
   const config = await connectionConfig(
     ["--url", sandboxUrl, "--token-file", tokenPath],
@@ -386,7 +386,7 @@ test("a server on another machine needs https and its own token file", async () 
     (error: Error) => expect(error.message).not.toContain("hunter2"),
   );
   await reject(["--url", "not a url"]).toThrow("--url is not a valid URL");
-  await reject(["--help-me"]).toThrow("unknown option --help-me; see tercet --help");
+  await reject(["--help-me"]).toThrow("unknown option --help-me; see t3t --help");
   const remote = await connectionConfig(
     ["--url", "https://box:3773", "--token-file", "/t"],
     read,
@@ -397,6 +397,6 @@ test("a server on another machine needs https and its own token file", async () 
   for (const url of ["http://localhost:4000", "http://127.0.0.2:4000", "http://[::1]:4000"]) {
     const local = await connectionConfig(["--url", url], read, "/fake", {});
     expect(local.managedToken).toBe(true);
-    expect(local.tokenFile).toBe("/fake/.config/tercet/token");
+    expect(local.tokenFile).toBe("/fake/.config/t3t/token");
   }
 });

@@ -42,7 +42,7 @@ import { hostActions, systemHost } from "./portable";
 import { Hello } from "./hello";
 import { ConfigError, USAGE, connectionConfig, isLoopback } from "./client/config";
 import { SettingsError, migrateLegacyDir, settingsDir } from "./client/settings";
-import { TERCET_VERSION, runDoctor } from "./doctor";
+import { T3T_VERSION, runDoctor } from "./doctor";
 import { platform, readOptional } from "./client/platform";
 import {
   PINNED_SERVER_VERSION,
@@ -71,6 +71,9 @@ if ((args.includes("--help") || args.includes("-h")) && !["list", "tmux", "upgra
   process.exit(0);
 }
 // Before anything reads the settings directory, so doctor and keys see the moved one too.
+// Environment variables set under the old name keep working.
+for (const [key, value] of Object.entries(process.env))
+  if (key.startsWith("TERCET_")) process.env[`T3T_${key.slice(7)}`] ??= value;
 const migrated = args.includes("--version") ? undefined : migrateLegacyDir(process.env, homedir());
 if (migrated) process.stderr.write(`${migrated}\n`);
 
@@ -80,17 +83,17 @@ if (process.argv[2] === "upgrade") process.exit(await runUpgrade(process.argv.sl
 if (process.argv[2] === "list") process.exit(await runList(process.argv.slice(3)));
 if (process.argv[2] === "tmux") process.exit(await runTmux(process.argv.slice(3)));
 if (process.argv[2] === "readback") process.exit(await runReadback(process.argv.slice(3)));
-// `tercet attach THREAD [options]`: the app on one thread, without the thread list.
+// `t3t attach THREAD [options]`: the app on one thread, without the thread list.
 const attachTo = process.argv[2] === "attach" ? process.argv[3] : undefined;
 if (process.argv[2] === "attach" && (!attachTo || attachTo.startsWith("-"))) {
-  console.error("usage: tercet attach THREAD [options]   (THREAD: id, short id or part of the title)");
+  console.error("usage: t3t attach THREAD [options]   (THREAD: id, short id or part of the title)");
   process.exit(2);
 }
 const appArgs = process.argv.slice(attachTo ? 4 : 2);
 if (process.argv.includes("--version")) {
-  // Bun fixes NODE_ENV when it transpiles: dist/tercet.js is built as production, a checkout is not.
+  // Bun fixes NODE_ENV when it transpiles: dist/t3t.js is built as production, a checkout is not.
   const build = process.env.NODE_ENV === "production" ? "" : " (development build)";
-  console.log(`tercet ${TERCET_VERSION}${build}`);
+  console.log(`t3t ${T3T_VERSION}${build}`);
   console.log(`T3 server: ${supportedRange}, tested on ${PINNED_SERVER_VERSION}`);
   process.exit(0);
 }
@@ -101,7 +104,7 @@ try {
   // Printed before the TUI takes the screen, so it is there in scrollback after quitting.
   if (!config.settingsFound && !config.dumpStatus)
     process.stderr.write(
-      `tercet: no settings file at ${config.settingsPath}; using defaults. Run \`tercet doctor\` to check your setup.\n`,
+      `t3t: no settings file at ${config.settingsPath}; using defaults. Run \`t3t doctor\` to check your setup.\n`,
     );
   // `auto` asks the terminal whether its background is light or dark; nothing else does.
   const appearance =
@@ -129,11 +132,11 @@ try {
   const firstCheck = client ? await check() : undefined;
   if (config.dumpStatus && client && firstCheck && blocksStart(firstCheck, config.ignoreVersion)) {
     const { title, lines } = compatMessage(firstCheck, config.url);
-    console.error(`tercet: ${title}\n${lines.join("\n")}`);
+    console.error(`t3t: ${title}\n${lines.join("\n")}`);
     process.exitCode = 1;
   } else if (config.dumpStatus && client) {
     const warning = firstCheck && compatWarning(firstCheck);
-    if (warning) console.error(`tercet: warning: ${warning}`);
+    if (warning) console.error(`t3t: warning: ${warning}`);
     try {
       client.start();
       // A rejected token will not turn live by waiting; report it now instead of after 30 s.
@@ -147,7 +150,7 @@ try {
         await Promise.race([waitForLive(client), rejected]);
       } catch {
         console.error(
-          `tercet: ${client.registry.get(client.status)}: ${client.registry.get(client.message)}`,
+          `t3t: ${client.registry.get(client.status)}: ${client.registry.get(client.message)}`,
         );
         process.exit(1);
       } finally {
@@ -374,7 +377,7 @@ try {
             if (attachTo)
               attachWhenReady(client, attachTo, (message) => {
                 renderer.destroy();
-                console.error(`tercet: ${message}`);
+                console.error(`t3t: ${message}`);
                 process.exitCode = 1;
               });
           }}
@@ -391,8 +394,8 @@ try {
   activeRenderer?.destroy();
   console.error(
     error instanceof SettingsError || error instanceof ConfigError
-      ? `tercet: ${error.message}`
-      : "tercet: connection/configuration failed; check --url, --base-dir and --token-file.",
+      ? `t3t: ${error.message}`
+      : "t3t: connection/configuration failed; check --url, --base-dir and --token-file.",
   );
   process.exitCode = 1;
 }

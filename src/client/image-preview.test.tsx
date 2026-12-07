@@ -92,7 +92,7 @@ test("only visible images load; failed loads keep clickable fallback and scrolli
   view.renderer.destroy();
 });
 test("image byte loader handles absolute and file paths and signed attachment URLs", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "tercet-image-"));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-image-"));
   try {
     const file = join(dir, "shore.jpg");
     const bytes = Uint8Array.from([1, 2, 3]);
@@ -105,7 +105,7 @@ test("image byte loader handles absolute and file paths and signed attachment UR
     await expect(loadPreviewImage(join(dir, "missing.png"), undefined, mint)).rejects.toThrow();
     expect(
       attachmentSource(
-        `tercet-image:${encodeURIComponent(JSON.stringify({ id: "a", mime: "image/png" }))}`,
+        `t3t-image:${encodeURIComponent(JSON.stringify({ id: "a", mime: "image/png" }))}`,
       ),
     ).toEqual({ id: "a", mime: "image/png" });
     await expect(loadPreviewImage("javascript:alert(1)", undefined, mint)).rejects.toThrow();

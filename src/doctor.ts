@@ -35,7 +35,7 @@ import { resolvePreset } from "./client/theme";
 import { version } from "../package.json";
 
 /** From package.json, so `scripts/release` bumps it in one place. The bundle inlines it. */
-export const TERCET_VERSION: string = version;
+export const T3T_VERSION: string = version;
 export { PINNED_SERVER_VERSION } from "./client/compat";
 
 /** Everything doctor looks at. Tests replace all of it; nothing here may start or stop a server. */
@@ -62,7 +62,7 @@ export interface DoctorProbes {
 type Found = string | null;
 
 export interface DoctorReport {
-  tercet: string;
+  t3t: string;
   os: { platform: string; name: string | null; release: string; arch: string };
   settings: { path: string; status: "found" | "missing" | "invalid"; error?: string; warnings?: string[] };
   terminal: {
@@ -89,21 +89,21 @@ export interface DoctorReport {
     detail: string;
     tokenFile: string;
     token: "present" | "missing" | "issued on first start";
-    /** Only when tercet must run `t3` to issue the token: where it found it, or why it cannot. */
+    /** Only when t3t must run `t3` to issue the token: where it found it, or why it cannot. */
     t3?: { ok: boolean; detail: string };
   };
   actions: { name: string; available: boolean | null; detail: string }[];
   look: {
     theme: string;
     icons: "nerd" | "unicode" | "ascii";
-    /** With `nerd`: false when the glyphs likely won't render, null when tercet can't tell. */
+    /** With `nerd`: false when the glyphs likely won't render, null when t3t can't tell. */
     glyphs: boolean | null;
     hint?: string;
   };
 }
 
 /**
- * Whether Nerd Font glyphs will likely draw. tercet can't see the terminal's font, so this reads the
+ * Whether Nerd Font glyphs will likely draw. t3t can't see the terminal's font, so this reads the
  * signs: the Linux console has no such font, over SSH the font is on the other machine, and
  * locally fc-list shows whether any Nerd Font is installed.
  */
@@ -188,7 +188,7 @@ const imagesReport = (
   setting: string,
 ): DoctorReport["images"] => ({ protocol: rung, setting, ...decision });
 
-/** Can tercet run `t3` to issue its first token? Checked through the probes, nothing is run. */
+/** Can t3t run `t3` to issue its first token? Checked through the probes, nothing is run. */
 async function t3Row(config: Config, probes: DoctorProbes): Promise<{ ok: boolean; detail: string }> {
   const base = {
     platform: probes.platform,
@@ -252,14 +252,14 @@ async function serverReport(config: Config, probes: DoctorProbes): Promise<Docto
     supported,
     detail:
       check.kind === "protocol"
-        ? `this server speaks orchestration protocol ${check.protocol} and tercet speaks ${ORCHESTRATION_PROTOCOL_VERSION}; tercet stops here unless \`--ignore-version\``
+        ? `this server speaks orchestration protocol ${check.protocol} and t3t speaks ${ORCHESTRATION_PROTOCOL_VERSION}; t3t stops here unless \`--ignore-version\``
         : check.kind === "no-version"
-          ? `no version reported; tercet stops unless \`--ignore-version\``
+          ? `no version reported; t3t stops unless \`--ignore-version\``
           : check.kind === "out-of-range"
-            ? `outside ${supportedRange}, tested on ${PINNED_SERVER_VERSION}; tercet starts with a warning banner and some things may not work`
+            ? `outside ${supportedRange}, tested on ${PINNED_SERVER_VERSION}; t3t starts with a warning banner and some things may not work`
             : check.kind === "ok" && check.tested
-              ? `tercet is tested against ${PINNED_SERVER_VERSION}`
-              : `within ${supportedRange}, but tercet is tested against ${PINNED_SERVER_VERSION}`,
+              ? `t3t is tested against ${PINNED_SERVER_VERSION}`
+              : `within ${supportedRange}, but t3t is tested against ${PINNED_SERVER_VERSION}`,
   };
 }
 
@@ -288,7 +288,7 @@ async function readbackRow(
   add("read aloud", false, READBACK_NOT_SET_UP);
 }
 
-/** What each action will use on this machine, by the same chains and settings tercet runs with. */
+/** What each action will use on this machine, by the same chains and settings t3t runs with. */
 async function actionsReport(
   settings: Settings,
   host: Host,
@@ -378,7 +378,7 @@ async function actionsReport(
           : !host.which(name)
             ? `Editor "${name}" not found on PATH; set launchers.editor to its full executable path.`
             : choice
-              ? `${choice.mode}: ${name}${choice.mode === "tmux" && !host.env.TMUX ? " (run Tercet inside tmux)" : ""}`
+              ? `${choice.mode}: ${name}${choice.mode === "tmux" && !host.env.TMUX ? " (run t3t inside tmux)" : ""}`
               : "No terminal launcher found; configure launchers.terminal or editorMode.",
       );
     }
@@ -462,7 +462,7 @@ export async function doctorReport(args: string[], probes: DoctorProbes): Promis
   const program = env.TERM_PROGRAM === "tmux" && !tmux.inside ? undefined : env.TERM_PROGRAM;
   const outer = tmux.inside ? client : (program ?? env.TERM ?? null);
   return {
-    tercet: TERCET_VERSION,
+    t3t: T3T_VERSION,
     os: { platform: probes.platform, name, release: probes.release, arch: probes.arch },
     settings,
     terminal: {
@@ -512,7 +512,7 @@ export function formatReport(report: DoctorReport) {
   const rows: [boolean | null, string, string][] = [];
   const row = (ok: boolean | null, label: string, value: string) => rows.push([ok, label, value]);
   const { os, settings, terminal, tmux, images, server } = report;
-  row(null, "tercet", report.tercet);
+  row(null, "t3t", report.t3t);
   row(null, "os", [os.name, `${os.platform} ${os.release} ${os.arch}`].filter(Boolean).join(", "));
   row(
     settings.status !== "invalid",
@@ -524,7 +524,7 @@ export function formatReport(report: DoctorReport) {
         : `${settings.error} (using defaults)`,
   );
   for (const warning of settings.warnings ?? [])
-    row(false, "settings", `ignored ${warning} (a newer tercet may know it; a typo is ignored until fixed)`);
+    row(false, "settings", `ignored ${warning} (a newer t3t may know it; a typo is ignored until fixed)`);
   if (settings.status !== "invalid" && settings.error) row(false, "arguments", settings.error);
   row(
     null,
@@ -543,7 +543,7 @@ export function formatReport(report: DoctorReport) {
     "icons",
     [report.look.icons, report.look.hint].filter(Boolean).join("; "),
   );
-  // tmux is optional: the row only shows when tercet runs inside it.
+  // tmux is optional: the row only shows when t3t runs inside it.
   if (tmux.inside)
     row(
       tmux.allowPassthrough !== "off",
@@ -600,7 +600,7 @@ export function formatReport(report: DoctorReport) {
     .join("\n");
 }
 
-/** Real probes for `tercet doctor`. Each command gets a 3 second limit; failures become "not found". */
+/** Real probes for `t3t doctor`. Each command gets a 3 second limit; failures become "not found". */
 export function systemProbes(): DoctorProbes {
   return {
     env: process.env,
@@ -641,14 +641,14 @@ export function systemProbes(): DoctorProbes {
   };
 }
 
-/** `tercet doctor [--json] [--url ...] [--base-dir ...] [--token-file ...]`. Always exits 0. */
+/** `t3t doctor [--json] [--url ...] [--base-dir ...] [--token-file ...]`. Always exits 0. */
 export async function runDoctor(args: string[], probes = systemProbes()) {
   try {
     const report = await doctorReport(args, probes);
     console.log(args.includes("--json") ? JSON.stringify(report, null, 2) : formatReport(report));
   } catch (error) {
     console.log(
-      `tercet doctor: could not finish the report: ${error instanceof Error ? error.message : String(error)}`,
+      `t3t doctor: could not finish the report: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
   return 0;

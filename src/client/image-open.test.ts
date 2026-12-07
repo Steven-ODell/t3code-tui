@@ -3,7 +3,7 @@ import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { imageOpenAction } from "./image-open";
 
 test("local files and attachments open in place; other images go through a private temp file", async () => {
-  const dir = await mkdtemp("/tmp/tercet-open-test-");
+  const dir = await mkdtemp("/tmp/t3t-open-test-");
   const opened: string[] = [];
   const open = imageOpenAction(
     async () => new Uint8Array([1, 2, 3]),
@@ -20,7 +20,7 @@ test("local files and attachments open in place; other images go through a priva
     expect(opened[0]).toBe(`${dir}/original.png`);
     expect(await readFile(`${dir}/original.png`, "utf8")).toBe("image");
     await open(
-      `tercet-image:${encodeURIComponent(JSON.stringify({ id: "thread-id", mime: "image/png" }))}`,
+      `t3t-image:${encodeURIComponent(JSON.stringify({ id: "thread-id", mime: "image/png" }))}`,
     );
     expect(opened[1]).toBe(`${dir}/thread-id.png`);
     await open("https://remote/image");

@@ -34,7 +34,7 @@ export function ConnectionScreen({
   return (
     <box width="100%" height="100%" flexDirection="column" backgroundColor={theme.surface}>
       <text fg={theme.accent}>
-        tercet — {status} — threads={count}
+        t3t — {status} — threads={count}
       </text>
       <text fg={theme.plain}>{message}</text>
       <box
@@ -58,8 +58,8 @@ export function ConnectionScreen({
 export const ServerNotice = createContext<{ text: string; dismiss: () => void } | null>(null);
 
 /**
- * Full-screen stop for a server tercet should not open on (client/compat.ts): the version found,
- * the protocol tercet speaks and what to do. A server it opens on with a warning gets the app plus
+ * Full-screen stop for a server t3t should not open on (client/compat.ts): the version found,
+ * the protocol t3t speaks and what to do. A server it opens on with a warning gets the app plus
  * a `ServerNotice`. An unreachable server is checked again every 2 s; once a
  * check passes, `onReady` runs once (it starts the client) and the app takes the screen.
  */
@@ -143,7 +143,7 @@ export function ServerGate({
       padding={1}
       gap={1}
     >
-      <text fg={theme.accent}>tercet: {title}</text>
+      <text fg={theme.accent}>t3t: {title}</text>
       <box flexDirection="column">
         {lines.map((line, i) => (
           <text key={i} fg={theme.plain}>

@@ -80675,7 +80675,7 @@ import { isAbsolute as isAbsolute3, resolve as resolve3 } from "path";
 
 // src/readback.ts
 import { spawn } from "child_process";
-import { statSync } from "fs";
+import { existsSync, statSync } from "fs";
 import { mkdtemp, writeFile, rm } from "fs/promises";
 import { homedir, tmpdir } from "os";
 import { join, win32 } from "path";
@@ -80835,11 +80835,16 @@ function readbackHome(env = process.env, settingsHome = "", platform = process.p
   if (settingsHome)
     return settingsHome;
   if (platform === "win32")
-    return win32.join(env.LOCALAPPDATA || win32.join(home, "AppData", "Local"), "tercet", "kokoro");
+    return installed(win32.join, env.LOCALAPPDATA || win32.join(home, "AppData", "Local"));
   if (platform === "darwin")
-    return join(home, "Library", "Application Support", "tercet", "kokoro");
+    return installed(join, join(home, "Library", "Application Support"));
   const data = env.XDG_DATA_HOME?.startsWith("/") ? env.XDG_DATA_HOME : join(home, ".local", "share");
-  return join(data, "tercet", "kokoro");
+  return installed(join, data);
+}
+function installed(joinPath, base) {
+  const current = joinPath(base, "t3t", "kokoro");
+  const old = joinPath(base, "tercet", "kokoro");
+  return !existsSync(current) && existsSync(old) ? old : current;
 }
 function venvPython(modelHome, platform) {
   return platform === "win32" ? win32.join(modelHome, ".venv", "Scripts", "python.exe") : join(modelHome, ".venv", "bin", "python");
@@ -80856,7 +80861,7 @@ var isFile = (path) => {
     return false;
   }
 };
-var READBACK_NOT_SET_UP = "Read aloud is not set up. Run `tercet readback setup`.";
+var READBACK_NOT_SET_UP = "Read aloud is not set up. Run `t3t readback setup`.";
 function readbackPieces(env = process.env, settingsHome = "", platform = process.platform, home = homedir()) {
   const modelHome = readbackHome(env, settingsHome, platform, home);
   const { python } = localReadbackCommand(env, settingsHome, platform, home);
@@ -80877,8 +80882,8 @@ function readbackStatus(env = process.env, settingsHome = "", platform = process
 }
 var MAX_AUDIO = 64 * 1024 * 1024;
 var WORKER_IDLE = 2 * 60000;
-var CANNOT_START = "Cannot start local Kokoro Python. Run `tercet readback setup`, or check KOKORO_HOME, readback.home and KOKORO_PYTHON.";
-var GENERATION_FAILED = "Local Kokoro generation failed. Run `tercet readback setup` to repair the install, and check readback.voice.";
+var CANNOT_START = "Cannot start local Kokoro Python. Run `t3t readback setup`, or check KOKORO_HOME, readback.home and KOKORO_PYTHON.";
+var GENERATION_FAILED = "Local Kokoro generation failed. Run `t3t readback setup` to repair the install, and check readback.voice.";
 function createLocalWorker(options = {}) {
   const spawnProcess = options.spawnProcess ?? spawn;
   const idleMs = options.idleMs ?? WORKER_IDLE;
@@ -81136,7 +81141,7 @@ async function playReadback(audio, signal, host) {
   ].find(([name]) => host.which(name));
   if (!choice)
     throw new Error("Readback needs mpv, ffplay or afplay installed on this device.");
-  const dir = await mkdtemp(join(tmpdir(), "tercet-readback-"));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-readback-"));
   try {
     const path = join(dir, "speech.wav");
     await writeFile(path, audio, { mode: 384 });
@@ -81849,11 +81854,11 @@ function mediaFellBack() {
   for (const listener of noticeListeners)
     listener(`Images: ${current.hint}`);
 }
-var fileSourceText = (file) => `tercet-file:${encodeURIComponent(JSON.stringify(file))}`;
+var fileSourceText = (file) => `t3t-file:${encodeURIComponent(JSON.stringify(file))}`;
 function fileSource(source) {
-  if (!source.startsWith("tercet-file:"))
+  if (!source.startsWith("t3t-file:"))
     return null;
-  const value = JSON.parse(decodeURIComponent(source.slice("tercet-file:".length)));
+  const value = JSON.parse(decodeURIComponent(source.slice("t3t-file:".length)));
   if (!value || typeof value !== "object" || !("id" in value) || !("mime" in value) || !("name" in value) || typeof value.id !== "string" || typeof value.mime !== "string" || typeof value.name !== "string")
     throw new Error("Invalid file attachment");
   const size = "size" in value && typeof value.size === "number" ? value.size : undefined;
@@ -81866,7 +81871,7 @@ function fileSource(source) {
 }
 var kindOfMime = (mime) => mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : null;
 function mediaKind(source) {
-  if (source.startsWith("tercet-image:") || source.startsWith("tercet-page:"))
+  if (source.startsWith("t3t-image:") || source.startsWith("t3t-page:"))
     return "image";
   const file = fileSource(source);
   if (file)
@@ -82758,7 +82763,7 @@ function layoutFor({
   return { narrow, short, compact: mode2 === "compact" || narrow || short };
 }
 var layoutModeFromEnv = (env, setting = "auto") => {
-  const value = env.TERCET_LAYOUT;
+  const value = env.T3T_LAYOUT;
   return LAYOUT_MODES.find((mode2) => mode2 === value) ?? setting;
 };
 
@@ -83060,10 +83065,10 @@ class SettingsError extends Error {
 }
 function settingsDir(env, home) {
   const xdg = env.XDG_CONFIG_HOME;
-  return join2(xdg && isAbsolute(xdg) ? xdg : join2(home, ".config"), "tercet");
+  return join2(xdg && isAbsolute(xdg) ? xdg : join2(home, ".config"), "t3t");
 }
 var settingsFile = (dir) => join2(dir, "settings.json");
-var LEGACY_DIR_NAME = "t3t";
+var LEGACY_DIR_NAME = "tercet";
 var present = (path) => {
   try {
     lstatSync(path);
@@ -83081,14 +83086,14 @@ function migrateLegacyDir(env, home) {
     renameSync(legacy, dir);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    return `tercet: could not move ${legacy} to ${dir} (${reason}); move it by hand.`;
+    return `t3t: could not move ${legacy} to ${dir} (${reason}); move it by hand.`;
   }
   try {
     symlinkSync(dir, legacy);
   } catch {
-    return `tercet: moved ${legacy} to ${dir}.`;
+    return `t3t: moved ${legacy} to ${dir}.`;
   }
-  return `tercet: moved ${legacy} to ${dir} and left a symlink at the old path.`;
+  return `t3t: moved ${legacy} to ${dir} and left a symlink at the old path.`;
 }
 async function loadSettings(dir, read, home) {
   const path = settingsFile(dir);
@@ -83846,7 +83851,7 @@ function editorArgv(text3, platform = process.platform) {
     out.push(word);
   return out;
 }
-var NO_EDITOR = "No editor set. Set VISUAL or EDITOR in your shell profile, or launchers.editor in Tercet settings.";
+var NO_EDITOR = "No editor set. Set VISUAL or EDITOR in your shell profile, or launchers.editor in t3t settings.";
 function externalEditorCommand(settings, host) {
   if (settings.launchers.editor)
     return settings.launchers.editor;
@@ -83900,7 +83905,7 @@ async function openTmuxEditor(host, program, cwd) {
   if (!host.which("tmux"))
     throw new Error("Tmux not found on PATH; install tmux or use editorMode terminal.");
   if (!host.env.TMUX || !host.env.TMUX_PANE)
-    throw new Error("Tmux editor mode requires Tercet inside an attached tmux session.");
+    throw new Error("Tmux editor mode requires t3t inside an attached tmux session.");
   const origin2 = new TextDecoder().decode(await runArgs(host, [
     "tmux",
     "display-message",
@@ -83928,7 +83933,7 @@ async function openTmuxEditor(host, program, cwd) {
     "sh",
     "-c",
     script,
-    "tercet-editor",
+    "t3t-editor",
     client,
     session,
     ...program
@@ -83945,7 +83950,7 @@ var RECEIVE_LAPTOP_FILE = `set -eu
 umask 077
 dir="$HOME/Downloads"
 mkdir -p "$dir"
-tmp=$(mktemp "$dir/.tercet-save.XXXXXXXX")
+tmp=$(mktemp "$dir/.t3t-save.XXXXXXXX")
 trap 'rm -f "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 cat > "$tmp"
@@ -84048,7 +84053,7 @@ function hostActions(deps) {
         async save() {
           if (await laptopHost() !== laptop)
             throw new Error("SSH client changed. Choose Save again.");
-          const temp = directory || materialize ? await mkdtemp2(join3(tmpdir2(), "tercet-save-")) : undefined;
+          const temp = directory || materialize ? await mkdtemp2(join3(tmpdir2(), "t3t-save-")) : undefined;
           const transferPath = temp ? join3(temp, "transfer") : source;
           try {
             if (materialize)
@@ -84073,7 +84078,7 @@ function hostActions(deps) {
               const info2 = await file.stat();
               if (!info2.isFile())
                 throw new Error("Choose a regular file to save");
-              const command3 = ["sh", "-c", RECEIVE_LAPTOP_FILE, "tercet-save", name, String(info2.size)].map(shellQuote).join(" ");
+              const command3 = ["sh", "-c", RECEIVE_LAPTOP_FILE, "t3t-save", name, String(info2.size)].map(shellQuote).join(" ");
               const result = await runArgs(host, [
                 "ssh",
                 "-T",
@@ -84291,7 +84296,7 @@ set -- edit
         return runArgs(host, argv, { cwd, graceMs: grace });
       }
       if (deps.localWorkspace === false)
-        throw new Error("External editor requires Tercet on the server machine; connect with SSH.");
+        throw new Error("External editor requires t3t on the server machine; connect with SSH.");
       const configured = externalEditorCommand(settings, host);
       const name = configured && argsOf(configured)[0];
       if (!name)
@@ -84444,7 +84449,7 @@ function editorAction(url, spec) {
   return {
     open: async ({ cwd, path }) => {
       if (!["127.0.0.1", "localhost", "[::1]"].includes(new URL(url).hostname))
-        throw new Error("Embedded editor requires Tercet on the server machine; connect with SSH.");
+        throw new Error("Embedded editor requires t3t on the server machine; connect with SSH.");
       if (current2?.running)
         return current2;
       if (!isAbsolute3(cwd))
@@ -84452,7 +84457,7 @@ function editorAction(url, spec) {
       current2?.dispose();
       const target2 = resolve3(cwd, path);
       if (!spec && !Bun.which("nvim") && !Bun.which("vi"))
-        throw new Error("No embedded editor found. Install Neovim or set commands.embeddedEditor in Tercet settings.");
+        throw new Error("No embedded editor found. Install Neovim or set commands.embeddedEditor in t3t settings.");
       const command2 = spec ?? (Bun.which("nvim") ? ["nvim", "--clean", "--", "{path}"] : ["vi", "--", "{path}"]);
       current2 = new EditorSession(cwd, target2, expand(command2, { cwd, path: target2 }, [target2]));
       return current2;
@@ -84606,10 +84611,10 @@ function inlineTarget(text3) {
   return /^(?:\.?\.?\/|~\/|[\w.-]+\/)[^\s]+$/.test(text3) || /^[\w.-]+\.[a-zA-Z]+(?::\d+(?::\d+)?)?$/.test(text3) ? { kind: "file", text: text3 } : { kind: "inline", text: text3 };
 }
 function linkTarget(text3) {
-  if (text3.startsWith("tercet-image:"))
+  if (text3.startsWith("t3t-image:"))
     return { kind: "url", text: text3 };
-  if (text3.startsWith("tercet-page:"))
-    return { kind: "page", text: decodeURIComponent(text3.slice("tercet-page:".length)) };
+  if (text3.startsWith("t3t-page:"))
+    return { kind: "page", text: decodeURIComponent(text3.slice("t3t-page:".length)) };
   return { kind: /^https?:\/\//.test(text3) ? "url" : "file", text: text3 };
 }
 function code(text3) {
@@ -84768,7 +84773,7 @@ function measureMarkdown(item, width, imageHeight = 12, offered = []) {
       const source = image2[2] ?? image2[3];
       const alt = image2[1] || "image";
       const target3 = { kind: "image", text: source };
-      const height = Math.max(1, Math.min(source.startsWith("tercet-page:") ? 24 : 12, imageHeight * (source.startsWith("tercet-page:") ? 2 : 1)));
+      const height = Math.max(1, Math.min(source.startsWith("t3t-page:") ? 24 : 12, imageHeight * (source.startsWith("t3t-page:") ? 2 : 1)));
       for (let offset2 = 0;offset2 < height; offset2++)
         rows.push({
           id: `${item.id}:${lineIndex}:${offset2}`,
@@ -85198,9 +85203,9 @@ async function fetchPublic(source, signal, resolveHost) {
 }
 var isRemoteSource = (source) => /^https?:\/\//i.test(source);
 function attachmentSource(source) {
-  if (!source.startsWith("tercet-image:"))
+  if (!source.startsWith("t3t-image:"))
     return null;
-  const value = JSON.parse(decodeURIComponent(source.slice("tercet-image:".length)));
+  const value = JSON.parse(decodeURIComponent(source.slice("t3t-image:".length)));
   if (!value || typeof value !== "object" || !("id" in value) || !("mime" in value) || typeof value.id !== "string" || typeof value.mime !== "string" || !value.mime.startsWith("image/"))
     throw new Error("Invalid image attachment");
   return {
@@ -85283,7 +85288,7 @@ async function resolveMediaTarget(source, cwd, attachmentsDir, url) {
     throw Error("Not a file");
   return { target: path, size: info.size };
 }
-function imageOpenAction(load, attachmentsDir, openPath, tmp = "/tmp/tercet-images") {
+function imageOpenAction(load, attachmentsDir, openPath, tmp = "/tmp/t3t-images") {
   return async (source, cwd) => {
     const attachment = attachmentSource(source);
     let path;
@@ -85313,11 +85318,11 @@ function imageOpenAction(load, attachmentsDir, openPath, tmp = "/tmp/tercet-imag
 // src/client/page-shot.ts
 import { mkdir as mkdir3, mkdtemp as mkdtemp4, readFile as readFile3, rm as rm2 } from "fs/promises";
 import { join as join5 } from "path";
-var PAGE_SCHEME = "tercet-page:";
+var PAGE_SCHEME = "t3t-page:";
 var on = { value: false };
 var setPageShots = (value) => void (on.value = value);
 var pageShotsOn = () => on.value;
-var pageShotsFromEnv = (env, setting = true) => env.TERCET_PAGE_SHOTS === "0" ? false : env.TERCET_PAGE_SHOTS === "1" ? true : setting;
+var pageShotsFromEnv = (env, setting = true) => env.T3T_PAGE_SHOTS === "0" ? false : env.T3T_PAGE_SHOTS === "1" ? true : setting;
 var pageSource = (id) => `${PAGE_SCHEME}${encodeURIComponent(id)}`;
 var isPageSource = (source) => source.startsWith(PAGE_SCHEME);
 var pageId = (source) => decodeURIComponent(source.slice(PAGE_SCHEME.length));
@@ -85338,7 +85343,7 @@ function chromiumArgs(url, out, profile) {
     url
   ];
 }
-async function shootPage(url, run, tmp = "/tmp/tercet-pages", read = readFile3) {
+async function shootPage(url, run, tmp = "/tmp/t3t-pages", read = readFile3) {
   await mkdir3(tmp, { recursive: true, mode: 448 });
   const dir = await mkdtemp4(join5(tmp, "shot-"));
   try {
@@ -92766,7 +92771,7 @@ function Hello({ actions }) {
     children: [
       /* @__PURE__ */ import_jsx_runtime.jsx("text", {
         fg: theme.accent,
-        children: "tercet hello \u2014 Enter/Space: click | j/k: scroll | y: copy | q: quit"
+        children: "t3t hello \u2014 Enter/Space: click | j/k: scroll | y: copy | q: quit"
       }),
       /* @__PURE__ */ import_jsx_runtime.jsx("box", {
         height: 1,
@@ -92820,14 +92825,14 @@ import { join as join6, resolve as resolve6 } from "path";
 class ConfigError extends Error {
 }
 var isLoopback = (hostname) => hostname === "localhost" || hostname === "[::1]" || /^127(\.\d{1,3}){3}$/.test(hostname);
-var USAGE = `Usage: tercet [options]
-       tercet doctor [--json] [options]
-       tercet keys
-       tercet list [--json] [--all] [options]
-       tercet attach THREAD [options]
-       tercet tmux [--watch] [--session NAME] [options]
-       tercet upgrade [--check]
-       tercet readback setup|status [--yes] [--dry-run] [--home DIR]
+var USAGE = `Usage: t3t [options]
+       t3t doctor [--json] [options]
+       t3t keys
+       t3t list [--json] [--all] [options]
+       t3t attach THREAD [options]
+       t3t tmux [--watch] [--session NAME] [options]
+       t3t upgrade [--check]
+       t3t readback setup|status [--yes] [--dry-run] [--home DIR]
 
 Options:
   --url ORIGIN        The T3 server, e.g. http://127.0.0.1:3773
@@ -92837,7 +92842,7 @@ Options:
   --ignore-version    Start on a server with another protocol or no version
   --dump-status       Connect, print "live threads=N" and exit
   --hello             A server-free demo screen for checking the terminal
-  --version           Print tercet's version and the supported T3 versions
+  --version           Print t3t's version and the supported T3 versions
   -h, --help          Print this help`;
 async function connectionConfig(args2, read, home = homedir3(), env = process.env, loaded) {
   const flags = new Map;
@@ -92861,7 +92866,7 @@ async function connectionConfig(args2, read, home = homedir3(), env = process.en
         throw new ConfigError(`missing value for ${flag}`);
       flags.set(flag, value);
     } else
-      throw new ConfigError(`unknown option ${flag}; see tercet --help`);
+      throw new ConfigError(`unknown option ${flag}; see t3t --help`);
   }
   const { settings, dir, path, found } = loaded ?? await loadSettings(settingsDir(env, home), read, home);
   const baseDir = resolve6(flags.get("--base-dir") ?? settings.server.baseDir ?? join6(home, ".t3"));
@@ -134016,7 +134021,7 @@ async function writeFavorite(settingsPath, entry, on2) {
 }
 
 // src/client/t3-command.ts
-import { existsSync } from "fs";
+import { existsSync as existsSync2 } from "fs";
 import { homedir as homedir5 } from "os";
 import { posix, win32 as win323 } from "path";
 function t3Folders(host) {
@@ -134061,7 +134066,7 @@ function findT3(setting, host) {
     return { found: true, path: usual, via: "usual folder" };
   return {
     found: false,
-    message: `tercet could not find the t3 command, which it uses to issue a token. Install T3 (npm i -g t3), ` + `or set server.t3Command in your settings file to the full path of t3` + `${host.platform === "win32" ? " (t3.cmd)" : ""}. Looked on PATH and in ${t3Folders(host).join(", ")}.` + ` To skip this, issue a token yourself and set server.tokenFile.`
+    message: `t3t could not find the t3 command, which it uses to issue a token. Install T3 (npm i -g t3), ` + `or set server.t3Command in your settings file to the full path of t3` + `${host.platform === "win32" ? " (t3.cmd)" : ""}. Looked on PATH and in ${t3Folders(host).join(", ")}.` + ` To skip this, issue a token yourself and set server.tokenFile.`
   };
 }
 function systemT3Host() {
@@ -134071,7 +134076,7 @@ function systemT3Host() {
     env,
     home: homedir5(),
     which: (program) => Bun.which(program, { PATH: env.PATH ?? "" }),
-    exists: existsSync
+    exists: existsSync2
   };
 }
 
@@ -141666,8 +141671,8 @@ var make52 = gen2(function* () {
     const desiredIds = new Set(platformRegistrations.map((registration) => registration.target.environmentId));
     const currentPlatformIds = yield* get8(platformEnvironmentIds);
     const removed = yield* forEach2(currentPlatformIds, (environmentId) => desiredIds.has(environmentId) ? succeed7(true) : removePlatformEnvironment(environmentId));
-    const installed = yield* forEach2(platformRegistrations, installPlatformRegistration);
-    return [...removed, ...installed].every(Boolean);
+    const installed2 = yield* forEach2(platformRegistrations, installPlatformRegistration);
+    return [...removed, ...installed2].every(Boolean);
   });
   const reconcileLock = yield* make30(1);
   let appliedPlatformRegistrations;
@@ -145726,7 +145731,7 @@ function withConnection(url, token, use) {
       target: new BearerConnectionTarget({
         environmentId: descriptor2.environmentId,
         label: descriptor2.label,
-        connectionId: "tercet"
+        connectionId: "t3t"
       })
     });
     yield* session.ready;
@@ -145959,7 +145964,7 @@ function tokenIssueArgs(config) {
     config.baseDir,
     "--token-only",
     "--label",
-    "tercet",
+    "t3t",
     ...AuthStandardClientScopes.flatMap((scope3) => ["--scope", scope3])
   ];
 }
@@ -146226,9 +146231,9 @@ function compatMessage(check2, url) {
         title: "Incompatible server protocol",
         lines: [
           `Server: ${url} runs T3 ${check2.version}, orchestration protocol ${check2.protocol}.`,
-          `tercet speaks protocol ${ORCHESTRATION_PROTOCOL_VERSION} (built for T3 ${PINNED_SERVER_VERSION}).`,
-          "What to do: update tercet, or run a server on its protocol",
-          `(\`npx t3@${PINNED_SERVER_VERSION}\`). \`tercet --ignore-version\` continues at your own risk:`,
+          `t3t speaks protocol ${ORCHESTRATION_PROTOCOL_VERSION} (built for T3 ${PINNED_SERVER_VERSION}).`,
+          "What to do: update t3t, or run a server on its protocol",
+          `(\`npx t3@${PINNED_SERVER_VERSION}\`). \`t3t --ignore-version\` continues at your own risk:`,
           "the connection will most likely be refused or screens will break."
         ]
       };
@@ -146237,9 +146242,9 @@ function compatMessage(check2, url) {
         title: "The server did not report a version",
         lines: [
           `Server: ${url} answered without a serverVersion (protocol ${check2.protocol}).`,
-          `tercet is built for T3 ${PINNED_SERVER_VERSION}.`,
-          "It may be a T3 build older than tercet knows, or not a T3 server at all.",
-          "What to do: check --url, or run `tercet doctor`. `tercet --ignore-version` continues at",
+          `t3t is built for T3 ${PINNED_SERVER_VERSION}.`,
+          "It may be a T3 build older than t3t knows, or not a T3 server at all.",
+          "What to do: check --url, or run `t3t doctor`. `t3t --ignore-version` continues at",
           "your own risk."
         ]
       };
@@ -146248,8 +146253,8 @@ function compatMessage(check2, url) {
         title: "Cannot reach the T3 server",
         lines: [
           `Server: ${url}: ${check2.error}.`,
-          local ? "What to do: start the server (`t3`), or point tercet at it with --url." : "What to do: check --url and the network; for a remote machine, SSH there and run tercet.",
-          "tercet checks again every 2 s and opens once the server answers."
+          local ? "What to do: start the server (`t3`), or point t3t at it with --url." : "What to do: check --url and the network; for a remote machine, SSH there and run t3t.",
+          "t3t checks again every 2 s and opens once the server answers."
         ]
       };
     case "out-of-range":
@@ -146322,7 +146327,7 @@ async function detectAppearance(input, output, env) {
 var version = "0.1.18";
 
 // src/doctor.ts
-var TERCET_VERSION = version;
+var T3T_VERSION = version;
 async function glyphsReport(settings2, probes, fcList) {
   const preset = settings2.theme.preset ?? "cyberdream";
   const detected = preset === "auto" ? await probes.appearance?.() : undefined;
@@ -146435,7 +146440,7 @@ async function serverReport(config, probes) {
     serverVersion,
     protocolVersion,
     supported,
-    detail: check2.kind === "protocol" ? `this server speaks orchestration protocol ${check2.protocol} and tercet speaks ${ORCHESTRATION_PROTOCOL_VERSION}; tercet stops here unless \`--ignore-version\`` : check2.kind === "no-version" ? `no version reported; tercet stops unless \`--ignore-version\`` : check2.kind === "out-of-range" ? `outside ${supportedRange}, tested on ${PINNED_SERVER_VERSION}; tercet starts with a warning banner and some things may not work` : check2.kind === "ok" && check2.tested ? `tercet is tested against ${PINNED_SERVER_VERSION}` : `within ${supportedRange}, but tercet is tested against ${PINNED_SERVER_VERSION}`
+    detail: check2.kind === "protocol" ? `this server speaks orchestration protocol ${check2.protocol} and t3t speaks ${ORCHESTRATION_PROTOCOL_VERSION}; t3t stops here unless \`--ignore-version\`` : check2.kind === "no-version" ? `no version reported; t3t stops unless \`--ignore-version\`` : check2.kind === "out-of-range" ? `outside ${supportedRange}, tested on ${PINNED_SERVER_VERSION}; t3t starts with a warning banner and some things may not work` : check2.kind === "ok" && check2.tested ? `t3t is tested against ${PINNED_SERVER_VERSION}` : `within ${supportedRange}, but t3t is tested against ${PINNED_SERVER_VERSION}`
   };
 }
 async function programOf(spec, probes) {
@@ -146496,7 +146501,7 @@ async function actionsReport(settings2, host, probes, readOnly2) {
         editor2 = externalEditorCommand(settings2, host);
       } catch {}
       const name = typeof editor2 === "string" ? editor2 : editor2?.[0];
-      add4("editor", !!choice && !!name && !!host.which(name) && (choice.mode !== "tmux" || !!host.which("tmux") && !!host.env.TMUX && !!host.env.TMUX_PANE), !name ? NO_EDITOR : !host.which(name) ? `Editor "${name}" not found on PATH; set launchers.editor to its full executable path.` : choice ? `${choice.mode}: ${name}${choice.mode === "tmux" && !host.env.TMUX ? " (run Tercet inside tmux)" : ""}` : "No terminal launcher found; configure launchers.terminal or editorMode.");
+      add4("editor", !!choice && !!name && !!host.which(name) && (choice.mode !== "tmux" || !!host.which("tmux") && !!host.env.TMUX && !!host.env.TMUX_PANE), !name ? NO_EDITOR : !host.which(name) ? `Editor "${name}" not found on PATH; set launchers.editor to its full executable path.` : choice ? `${choice.mode}: ${name}${choice.mode === "tmux" && !host.env.TMUX ? " (run t3t inside tmux)" : ""}` : "No terminal launcher found; configure launchers.terminal or editorMode.");
     }
   }
   await command2("type into a terminal", "commands.tmux", settings2.commands.tmux);
@@ -146562,7 +146567,7 @@ async function doctorReport(args2, probes) {
   const program = env.TERM_PROGRAM === "tmux" && !tmux.inside ? undefined : env.TERM_PROGRAM;
   const outer = tmux.inside ? client : program ?? env.TERM ?? null;
   return {
-    tercet: TERCET_VERSION,
+    t3t: T3T_VERSION,
     os: { platform: probes.platform, name, release: probes.release, arch: probes.arch },
     settings: settings2,
     terminal: {
@@ -146604,11 +146609,11 @@ function formatReport(report) {
   const rows = [];
   const row = (ok, label, value4) => rows.push([ok, label, value4]);
   const { os, settings: settings2, terminal: terminal2, tmux, images, server: server2 } = report;
-  row(null, "tercet", report.tercet);
+  row(null, "t3t", report.t3t);
   row(null, "os", [os.name, `${os.platform} ${os.release} ${os.arch}`].filter(Boolean).join(", "));
   row(settings2.status !== "invalid", "settings", settings2.status === "found" ? settings2.path : settings2.status === "missing" ? `${settings2.path} (none yet; using defaults)` : `${settings2.error} (using defaults)`);
   for (const warning of settings2.warnings ?? [])
-    row(false, "settings", `ignored ${warning} (a newer tercet may know it; a typo is ignored until fixed)`);
+    row(false, "settings", `ignored ${warning} (a newer t3t may know it; a typo is ignored until fixed)`);
   if (settings2.status !== "invalid" && settings2.error)
     row(false, "arguments", settings2.error);
   row(null, "terminal", [
@@ -146685,7 +146690,7 @@ async function runDoctor(args2, probes = systemProbes()) {
     const report = await doctorReport(args2, probes);
     console.log(args2.includes("--json") ? JSON.stringify(report, null, 2) : formatReport(report));
   } catch (error2) {
-    console.log(`tercet doctor: could not finish the report: ${error2 instanceof Error ? error2.message : String(error2)}`);
+    console.log(`t3t doctor: could not finish the report: ${error2 instanceof Error ? error2.message : String(error2)}`);
   }
   return 0;
 }
@@ -146715,7 +146720,7 @@ function ConnectionScreen({
       /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
         fg: theme.accent,
         children: [
-          "tercet \u2014 ",
+          "t3t \u2014 ",
           status2,
           " \u2014 threads=",
           count
@@ -146815,7 +146820,7 @@ function ServerGate({
       /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
         fg: theme.accent,
         children: [
-          "tercet: ",
+          "t3t: ",
           title
         ]
       }),
@@ -149254,8 +149259,8 @@ function provide6(managed, effect3) {
 }
 
 // src/client/runtime.ts
-var UNREADABLE_SERVER = "The server sent data this tercet cannot read (a newer T3?). Retrying\u2026 (r: retry; `tercet doctor` shows versions)";
-var UNREADABLE_THREAD = "This thread has data this tercet cannot read (a newer T3?). Open it in Web, or retry (r).";
+var UNREADABLE_SERVER = "The server sent data this t3t cannot read (a newer T3?). Retrying\u2026 (r: retry; `t3t doctor` shows versions)";
+var UNREADABLE_THREAD = "This thread has data this t3t cannot read (a newer T3?). Open it in Web, or retry (r).";
 function isRejected(error2) {
   return typeof error2 === "object" && error2 !== null && "_tag" in error2 && (error2._tag === "EnvironmentAuthInvalidError" || error2._tag === "EnvironmentAuthRequiredError");
 }
@@ -152658,7 +152663,7 @@ function wrapName(text5, width2) {
 }
 var SETTLED_TAIL_INITIAL_COUNT = 10;
 var SETTLED_TAIL_PAGE_COUNT = 25;
-var SINGLE_ENVIRONMENT = EnvironmentId.make("tercet");
+var SINGLE_ENVIRONMENT = EnvironmentId.make("t3t");
 function sidebarTimeLabel(timestamp, now2) {
   if (timestamp === null)
     return "";
@@ -155736,7 +155741,7 @@ function ImagePreview({
       active2 = false;
     };
   }, [image2.source, load, inspect2, cwd]);
-  const cells = image2.source.startsWith("tercet-page:") ? width2 : Math.min(width2, Math.max(34, image2.height * 4));
+  const cells = image2.source.startsWith("t3t-page:") ? width2 : Math.min(width2, Math.max(34, image2.height * 4));
   const left = image2.right ? width2 - cells : 0;
   const inner = { width: Math.max(1, cells - 4), height: Math.max(1, image2.height - 2) };
   const size6 = info?.size ?? fileSource(image2.source)?.size;
@@ -156173,7 +156178,7 @@ function FilesPanel({
     setNotice("Opening editor\u2026");
     try {
       if (!effects?.editor) {
-        setNotice("No editor set. Set VISUAL or EDITOR in your shell profile, or launchers.editor in Tercet settings.");
+        setNotice("No editor set. Set VISUAL or EDITOR in your shell profile, or launchers.editor in t3t settings.");
         return;
       }
       await effects.editor({ cwd, path: file2 });
@@ -156780,7 +156785,7 @@ var oneLine = (value4) => value4.replace(/\s+/g, " ").trim().slice(0, 220);
 function attentionReason(thread, visited, now2) {
   if (thread.archivedAt || thread.deletedAt || thread.settledOverride === "settled" || thread.lineage.relationshipToParent === "subagent")
     return;
-  if (thread.snoozedUntil && effectiveSnoozed(presentThreadShell(EnvironmentId.make("tercet"), thread), { now: now2 }))
+  if (thread.snoozedUntil && effectiveSnoozed(presentThreadShell(EnvironmentId.make("t3t"), thread), { now: now2 }))
     return;
   const request2 = thread.pendingRuntimeRequest;
   if (request2?.kind === "user_input")
@@ -157468,7 +157473,7 @@ function useSpellCheck({
             label: "Add to dictionary",
             run: () => void spell.add(m.word).catch((error2) => {
               const code2 = error2?.code;
-              setNotice(`Could not save "${m.word}" to the dictionary${typeof code2 === "string" ? ` (${code2})` : ""}; ` + "it is known until tercet exits.");
+              setNotice(`Could not save "${m.word}" to the dictionary${typeof code2 === "string" ? ` (${code2})` : ""}; ` + "it is known until t3t exits.");
             })
           },
           { label: "Ignore", run: () => spell.ignore(m.word) }
@@ -162432,7 +162437,7 @@ function workMessages(rows, expanded) {
         timestamp: epochMs(time) ?? undefined,
         text: [
           item.text,
-          ...(item.attachments ?? []).map((a) => `![${a.name.replace(/[[\]\n]/g, " ")}](${a.type === "image" ? `tercet-image:${encodeURIComponent(JSON.stringify({ id: a.id, mime: a.mimeType, name: a.name }))}` : fileSourceText({
+          ...(item.attachments ?? []).map((a) => `![${a.name.replace(/[[\]\n]/g, " ")}](${a.type === "image" ? `t3t-image:${encodeURIComponent(JSON.stringify({ id: a.id, mime: a.mimeType, name: a.name }))}` : fileSourceText({
             id: a.id,
             mime: a.mimeType,
             name: a.name,
@@ -163768,7 +163773,7 @@ function TranscriptViewport({
   });
 }
 // src/client/transcript.tsx
-var SINGLE_ENVIRONMENT2 = EnvironmentId.make("tercet");
+var SINGLE_ENVIRONMENT2 = EnvironmentId.make("t3t");
 function ThreadTranscript({
   client,
   width: width2,
@@ -164828,7 +164833,7 @@ function AppFrame({
   const modelSelection2 = agentId ? agentRecord?.modelSelection ?? (agentRecord?.model && agentThread?.modelSelection.model !== agentRecord.model ? { instanceId: agentRecord.providerInstanceId, model: agentRecord.model } : agentThread?.modelSelection) : selected?.modelSelection;
   const modelLogo = modelSelection2 && selectionIcon(modelSelection2, providers);
   const effort = modelSelection2?.options?.find((option3) => ["reasoningEffort", "effort", "variant"].includes(option3.id))?.value;
-  const statusText = `tercet \xB7 ${status2} \xB7 threads=${count}${selected ? ` \xB7 ${runtimeModeLabels[selected.runtimeMode] ?? selected.runtimeMode}` : ""}`;
+  const statusText = `t3t \xB7 ${status2} \xB7 threads=${count}${selected ? ` \xB7 ${runtimeModeLabels[selected.runtimeMode] ?? selected.runtimeMode}` : ""}`;
   const agentsText = runningAgents > 0 ? `${runningAgents} ${runningAgents === 1 ? "agent" : "agents"} running` : "";
   const [layoutMode, setLayoutMode] = import_react69.useState("auto");
   import_react69.useEffect(() => {
@@ -165014,7 +165019,7 @@ function AppFrame({
   const dispatch2 = (command2) => {
     if (command2 === "quit") {
       if (editorSession?.running) {
-        setActionError("Quit the editor with :wq (save) or :q! (discard) before quitting Tercet.");
+        setActionError("Quit the editor with :wq (save) or :q! (discard) before quitting t3t.");
         setRight("editor");
         setFocus("right");
         return;
@@ -165858,7 +165863,7 @@ Rebind with the name in the last column, e.g. "keys": { "palette": "Ctrl+k" }.`)
   } catch (error2) {
     if (!(error2 instanceof SettingsError))
       throw error2;
-    console.error(`tercet: ${error2.message}`);
+    console.error(`t3t: ${error2.message}`);
     return 1;
   }
 }
@@ -165947,7 +165952,7 @@ ${lines.join(`
   }
   const warning = compatWarning(result3);
   if (warning)
-    console.error(`tercet: warning: ${warning}`);
+    console.error(`t3t: warning: ${warning}`);
   client.start();
   let unsubscribe2 = () => {};
   const rejected = new Promise((_, reject) => {
@@ -165996,14 +166001,14 @@ async function withClient(args2, run3) {
     config = await connectionConfig(args2, readOptional);
   } catch (error2) {
     if (error2 instanceof SettingsError || error2 instanceof ConfigError) {
-      console.error(`tercet: ${error2.message}`);
+      console.error(`t3t: ${error2.message}`);
       return 1;
     }
     throw error2;
   }
   const live2 = await connectLive(config);
   if ("error" in live2) {
-    console.error(`tercet: ${live2.error}`);
+    console.error(`t3t: ${live2.error}`);
     return 1;
   }
   try {
@@ -166018,7 +166023,7 @@ async function waitForSnapshot(client, timeoutMs = 5000) {
   while (!client.registry.get(client.snapshot) && Date.now() - start < timeoutMs)
     await Bun.sleep(25);
 }
-var LIST_USAGE = `Usage: tercet list [--json] [--all] [connection options]
+var LIST_USAGE = `Usage: t3t list [--json] [--all] [connection options]
 
 Print the threads on the server and exit. The default is a table; --json prints one JSON array
 with id, shortId, title, project, state, pinned, archived, provider, model, branch and updatedAt.
@@ -166057,18 +166062,18 @@ function selfCommand() {
   const compiled = Bun.main.startsWith("/$bunfs/") || Bun.main.startsWith("B:/~BUN");
   return compiled ? [process.execPath] : [process.execPath, Bun.main];
 }
-var TMUX_USAGE = `Usage: tercet tmux [--watch] [--session NAME] [--socket NAME] [--keep] [connection options]
+var TMUX_USAGE = `Usage: t3t tmux [--watch] [--session NAME] [--socket NAME] [--keep] [connection options]
 
 Put every active thread (running, or waiting for an answer) in its own window of a tmux session,
-each running \`tercet attach THREAD\`, then exit. Windows already there are left alone.
+each running \`t3t attach THREAD\`, then exit. Windows already there are left alone.
 
   --watch           Stay running: open a window when a thread starts working and, unless --keep,
                     close it once the thread has been idle for 30 seconds and nobody is looking at it
-  --session NAME    The tmux session (default tercet); it is created when the first window opens
+  --session NAME    The tmux session (default t3t); it is created when the first window opens
   --socket NAME     Use \`tmux -L NAME\` instead of the default server
   --keep            Never close windows
 
-Attach with \`tmux attach -t tercet\` (or \`tmux switch-client -t tercet\` from inside tmux).
+Attach with \`tmux attach -t t3t\` (or \`tmux switch-client -t t3t\` from inside tmux).
 A window you close while its thread still works stays closed until the thread settles.`;
 function tmuxRunner(socket) {
   return (...args2) => {
@@ -166086,7 +166091,7 @@ function tmuxRunner(socket) {
 function listWindows(tmux, session) {
   if (tmux("has-session", "-t", `=${session}`).code !== 0)
     return null;
-  const listed = tmux("list-windows", "-t", `=${session}`, "-F", "#{window_id}\t#{@tercet-thread}\t#{window_active}\t#{session_attached}");
+  const listed = tmux("list-windows", "-t", `=${session}`, "-F", "#{window_id}\t#{@t3t-thread}\t#{window_active}\t#{session_attached}");
   if (listed.code !== 0)
     return null;
   return listed.out.split(`
@@ -166100,11 +166105,11 @@ function openWindow(tmux, session, row, connArgs, existing) {
   const name = row.title.replace(/\s+/g, " ").slice(0, 24) || row.shortId;
   const made = existing ? tmux("new-window", "-d", "-P", "-F", "#{window_id}", "-t", `=${session}:`, "-n", name, command2) : tmux("new-session", "-d", "-P", "-F", "#{window_id}", "-s", session, "-n", name, command2);
   if (made.code !== 0) {
-    console.error(`tercet: tmux: ${made.err.trim() || "could not open a window"}`);
+    console.error(`t3t: tmux: ${made.err.trim() || "could not open a window"}`);
     return null;
   }
   const id3 = made.out.trim();
-  tmux("set-option", "-w", "-t", id3, "@tercet-thread", row.id);
+  tmux("set-option", "-w", "-t", id3, "@t3t-thread", row.id);
   return id3;
 }
 async function runTmux(args2) {
@@ -166114,13 +166119,13 @@ async function runTmux(args2) {
   }
   const { found, values: values2, rest } = takeFlags(args2, ["--watch", "--keep"], ["--session", "--socket"]);
   const connArgs = rest;
-  const session = values2.get("--session") ?? "tercet";
+  const session = values2.get("--session") ?? "t3t";
   const socket = values2.get("--socket");
   const watch = found.has("--watch");
   const prune = !found.has("--keep");
   const tmux = tmuxRunner(socket);
   if (tmux("-V").code !== 0) {
-    console.error("tercet: tmux is not on PATH, so there is nothing to put the windows in");
+    console.error("t3t: tmux is not on PATH, so there is nothing to put the windows in");
     return 1;
   }
   return withClient(connArgs, async (client) => {
@@ -166179,7 +166184,7 @@ async function runTmux(args2) {
     };
     const first = sync5();
     const active2 = threadRows(client.registry.get(client.snapshot)).filter((row) => isActive2(row.state));
-    console.log(active2.length ? `tercet: ${first} new window${first === 1 ? "" : "s"} for ${active2.length} active thread${active2.length === 1 ? "" : "s"} in tmux session "${session}"` : `tercet: no active threads right now`);
+    console.log(active2.length ? `t3t: ${first} new window${first === 1 ? "" : "s"} for ${active2.length} active thread${active2.length === 1 ? "" : "s"} in tmux session "${session}"` : `t3t: no active threads right now`);
     if (!watch) {
       if (active2.length)
         console.log(`Attach with: tmux ${socket ? `-L ${socket} ` : ""}attach -t ${session}`);
@@ -166209,7 +166214,7 @@ function attachWhenReady(client, query2, fail16) {
     if (found.kind === "found")
       client.openThread(found.row.id);
     else if (found.kind === "none")
-      fail16(`no thread matches "${query2}"; \`tercet list\` shows them`);
+      fail16(`no thread matches "${query2}"; \`t3t list\` shows them`);
     else
       fail16(`"${query2}" matches ${found.rows.length} threads:
 ${found.rows.slice(0, 8).map((row) => `  ${row.shortId}  ${row.title}`).join(`
@@ -166218,13 +166223,13 @@ ${found.rows.slice(0, 8).map((row) => `  ${row.shortId}  ${row.title}`).join(`
 }
 
 // src/upgrade.ts
-import { chmodSync as chmodSync2, existsSync as existsSync2, renameSync as renameSync3, rmSync, writeFileSync as writeFileSync2 } from "fs";
+import { chmodSync as chmodSync2, existsSync as existsSync3, renameSync as renameSync3, rmSync, writeFileSync as writeFileSync2 } from "fs";
 import { dirname as dirname8, join as join11 } from "path";
-var REPO = "Steven-ODell/tercet";
+var REPO = "Steven-ODell/t3code-tui";
 function assetName(platform2 = process.platform, arch = process.arch) {
   const os = { linux: "linux", darwin: "darwin", win32: "windows" }[platform2];
   const cpu = { x64: "x64", arm64: "arm64" }[arch];
-  return os && cpu ? `tercet-${os}-${cpu}${os === "windows" ? ".exe" : ""}` : null;
+  return os && cpu ? `t3t-${os}-${cpu}${os === "windows" ? ".exe" : ""}` : null;
 }
 function checksumFor(sums, file2) {
   for (const line of sums.split(`
@@ -166244,11 +166249,11 @@ function isNewer(latest, current2) {
 }
 var isCompiled = () => Bun.main.startsWith("/$bunfs/") || Bun.main.startsWith("B:/~BUN");
 var sha2563 = (bytes2) => new Bun.CryptoHasher("sha256").update(bytes2).digest("hex");
-var UPGRADE_USAGE = `Usage: tercet upgrade [--check]
+var UPGRADE_USAGE = `Usage: t3t upgrade [--check]
 
-Replace this tercet binary with the newest release from GitHub, after checking its SHA-256
+Replace this t3t binary with the newest release from GitHub, after checking its SHA-256
 against the release's SHA256SUMS. --check only says whether a newer release exists.
-A tercet installed with Bun (or run from a checkout) updates the way it was installed:
+A t3t installed with Bun (or run from a checkout) updates the way it was installed:
 see docs/install.md.`;
 async function runUpgrade(args2, fetcher = fetch, self2 = process.execPath) {
   if (args2.includes("--help") || args2.includes("-h")) {
@@ -166258,21 +166263,21 @@ async function runUpgrade(args2, fetcher = fetch, self2 = process.execPath) {
   const checkOnly = args2.includes("--check");
   const unknown2 = args2.filter((arg) => arg !== "--check");
   if (unknown2.length) {
-    console.error(`tercet upgrade: unknown option ${unknown2[0]}; see tercet upgrade --help`);
+    console.error(`t3t upgrade: unknown option ${unknown2[0]}; see t3t upgrade --help`);
     return 2;
   }
   if (!isCompiled()) {
-    console.error(`tercet upgrade: this tercet runs from Bun or a checkout, not from a release binary.
+    console.error(`t3t upgrade: this t3t runs from Bun or a checkout, not from a release binary.
 ` + "Update it the way you installed it: `bun install -g github:" + REPO + "` or `git pull && bun run build` (docs/install.md).");
     return 1;
   }
   const wanted = assetName();
   if (!wanted) {
-    console.error(`tercet upgrade: no release binary for ${process.platform}/${process.arch}`);
+    console.error(`t3t upgrade: no release binary for ${process.platform}/${process.arch}`);
     return 1;
   }
   try {
-    const headers = { "User-Agent": "tercet-upgrade", Accept: "application/vnd.github+json" };
+    const headers = { "User-Agent": "t3t-upgrade", Accept: "application/vnd.github+json" };
     const response = await fetcher(`https://api.github.com/repos/${REPO}/releases/latest`, {
       headers,
       signal: AbortSignal.timeout(15000)
@@ -166280,11 +166285,11 @@ async function runUpgrade(args2, fetcher = fetch, self2 = process.execPath) {
     if (!response.ok)
       throw new Error(`GitHub answered ${response.status} for the latest release`);
     const release2 = await response.json();
-    if (!isNewer(release2.tag_name, TERCET_VERSION)) {
-      console.log(`tercet ${TERCET_VERSION} is the newest release (${release2.tag_name}).`);
+    if (!isNewer(release2.tag_name, T3T_VERSION)) {
+      console.log(`t3t ${T3T_VERSION} is the newest release (${release2.tag_name}).`);
       return 0;
     }
-    console.log(`tercet ${release2.tag_name} is available; you have ${TERCET_VERSION}.`);
+    console.log(`t3t ${release2.tag_name} is available; you have ${T3T_VERSION}.`);
     if (checkOnly)
       return 0;
     const asset = release2.assets.find((item) => item.name === wanted);
@@ -166310,13 +166315,13 @@ async function runUpgrade(args2, fetcher = fetch, self2 = process.execPath) {
       renameSync3(self2, old);
     }
     renameSync3(next2, self2);
-    if (existsSync2(old))
+    if (existsSync3(old))
       rmSync(old, { force: true });
     console.log(`Updated ${self2} to ${release2.tag_name}.`);
-    console.log(`T3 server: ${supportedRange}, tested on ${PINNED_SERVER_VERSION} (for the old build; run tercet --version for the new).`);
+    console.log(`T3 server: ${supportedRange}, tested on ${PINNED_SERVER_VERSION} (for the old build; run t3t --version for the new).`);
     return 0;
   } catch (error2) {
-    console.error(`tercet upgrade: ${error2 instanceof Error ? error2.message : String(error2)}`);
+    console.error(`t3t upgrade: ${error2 instanceof Error ? error2.message : String(error2)}`);
     return 1;
   }
 }
@@ -166335,8 +166340,8 @@ var KOKORO_FILES = [
   { name: KOKORO_VOICES_FILE, bytes: 28214398, sha256: "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d" }
 ];
 var KOKORO_PACKAGES = ["kokoro-onnx==0.6.1", "numpy>=2.0.2,<3"];
-var READBACK_USAGE = `Usage: tercet readback setup [--yes] [--dry-run] [--force] [--home DIR]
-       tercet readback status [--home DIR]
+var READBACK_USAGE = `Usage: t3t readback setup [--yes] [--dry-run] [--force] [--home DIR]
+       t3t readback status [--home DIR]
 
 setup makes read aloud work: it creates a Python venv in the Kokoro home, installs
 kokoro-onnx and numpy there, and downloads the Kokoro model files (about 354 MB) from the
@@ -166346,7 +166351,7 @@ release is never replaced without --force.
   --yes       Do not ask first
   --dry-run   Print the plan and change nothing
   --force     Replace a model file that differs from the release
-  --home DIR  Kokoro home (default: KOKORO_HOME, then readback.home, then tercet's data directory)
+  --home DIR  Kokoro home (default: KOKORO_HOME, then readback.home, then t3t's data directory)
 
 status prints ready, or what is missing, and exits 1 when read aloud is not ready.`;
 var megabytes = (bytes2) => `${Math.round(bytes2 / 1e6)} MB`;
@@ -166358,7 +166363,7 @@ async function runSetup(options2, deps, signal) {
   const ownVenv = !deps.env.KOKORO_PYTHON;
   const python = deps.env.KOKORO_PYTHON || venvPython(home, deps.platform);
   const fail16 = (message) => {
-    deps.error(`tercet readback setup: ${message}`);
+    deps.error(`t3t readback setup: ${message}`);
     return 1;
   };
   const todo = [];
@@ -166378,7 +166383,7 @@ async function runSetup(options2, deps, signal) {
   if (!ownVenv && !pythonThere)
     return fail16(`KOKORO_PYTHON points at ${python}, which does not exist`);
   if (ownVenv && !pythonThere && deps.exists(venvDir))
-    return fail16(`${venvDir} exists but has no Python. Remove it and run setup again; tercet never deletes a venv it did not create.`);
+    return fail16(`${venvDir} exists but has no Python. Remove it and run setup again; t3t never deletes a venv it did not create.`);
   const packagesReady = pythonThere && await deps.run([python, "-c", "import kokoro_onnx, numpy"], signal, true) === 0;
   if (!ownVenv && !packagesReady)
     return fail16(`KOKORO_PYTHON (${python}) cannot import kokoro_onnx and numpy. Install them there, or unset KOKORO_PYTHON.`);
@@ -166412,7 +166417,7 @@ async function runSetup(options2, deps, signal) {
   if (blocker)
     return fail16(blocker);
   if (refused.length && !options2.force) {
-    deps.error("tercet readback setup: refusing to overwrite a file that differs from the release; run it with --force, or pick another --home. Nothing was changed.");
+    deps.error("t3t readback setup: refusing to overwrite a file that differs from the release; run it with --force, or pick another --home. Nothing was changed.");
     return 1;
   }
   if (options2.dryRun) {
@@ -166456,14 +166461,14 @@ async function runSetup(options2, deps, signal) {
     if (createdVenv)
       await deps.remove(venvDir).catch(() => {});
     if (signal.aborted) {
-      deps.error("tercet readback setup: interrupted; partial files were removed.");
+      deps.error("t3t readback setup: interrupted; partial files were removed.");
       return 130;
     }
     return fail16(error2 instanceof Error ? error2.message : String(error2));
   }
   deps.log(`Read aloud is set up in ${home}.`);
   if (home !== options2.usualHome)
-    deps.log(`tercet reads ${options2.usualHome} right now. To use ${home}, set readback.home to it or export KOKORO_HOME.`);
+    deps.log(`t3t reads ${options2.usualHome} right now. To use ${home}, set readback.home to it or export KOKORO_HOME.`);
   return 0;
 }
 var isFile2 = (path) => {
@@ -166521,7 +166526,7 @@ function systemDeps(overrides = {}) {
 }
 async function downloadTo(url, dest, signal) {
   const response = await fetch(url, {
-    headers: { "User-Agent": "tercet-readback-setup" },
+    headers: { "User-Agent": "t3t-readback-setup" },
     signal: AbortSignal.any([signal, AbortSignal.timeout(30 * 60000)])
   });
   if (!response.ok || !response.body)
@@ -166559,7 +166564,7 @@ function parseFlags(args2) {
         throw new Error("missing value for --home");
       home = value4;
     } else
-      throw new Error(`unknown option ${arg}; see tercet readback --help`);
+      throw new Error(`unknown option ${arg}; see t3t readback --help`);
   }
   return { bools, home };
 }
@@ -166570,16 +166575,16 @@ async function runReadback(args2, deps = systemDeps()) {
     return sub || rest.length ? 0 : 2;
   }
   if (sub !== "setup" && sub !== "status") {
-    deps.error(`tercet readback: unknown command ${sub}; see tercet readback --help`);
+    deps.error(`t3t readback: unknown command ${sub}; see t3t readback --help`);
     return 2;
   }
   let flags;
   try {
     flags = parseFlags(rest);
     if (sub === "status" && [...flags.bools].length)
-      throw new Error(`unknown option ${[...flags.bools][0]}; see tercet readback --help`);
+      throw new Error(`unknown option ${[...flags.bools][0]}; see t3t readback --help`);
   } catch (error2) {
-    deps.error(`tercet readback ${sub}: ${error2.message}`);
+    deps.error(`t3t readback ${sub}: ${error2.message}`);
     return 2;
   }
   const user = homedir9();
@@ -166592,7 +166597,7 @@ async function runReadback(args2, deps = systemDeps()) {
   } catch (error2) {
     if (!(error2 instanceof SettingsError))
       throw error2;
-    deps.error(`tercet readback ${sub}: ${error2.message}`);
+    deps.error(`t3t readback ${sub}: ${error2.message}`);
     return 1;
   }
   const usualHome = readbackHome(deps.env, settingsHome, deps.platform, user);
@@ -166610,7 +166615,7 @@ async function runReadback(args2, deps = systemDeps()) {
     }
     deps.log(`Read aloud is not set up. Missing: ${status2.missing.join(", ")}
   home: ${status2.home}
-Run \`tercet readback setup\`.`);
+Run \`t3t readback setup\`.`);
     return 1;
   }
   const controller = new AbortController;
@@ -166629,6 +166634,9 @@ if ((args2.includes("--help") || args2.includes("-h")) && !["list", "tmux", "upg
   console.log(USAGE);
   process.exit(0);
 }
+for (const [key5, value4] of Object.entries(process.env))
+  if (key5.startsWith("TERCET_"))
+    process.env[`T3T_${key5.slice(7)}`] ??= value4;
 var migrated = args2.includes("--version") ? undefined : migrateLegacyDir(process.env, homedir10());
 if (migrated)
   process.stderr.write(`${migrated}
@@ -166647,13 +166655,13 @@ if (process.argv[2] === "readback")
   process.exit(await runReadback(process.argv.slice(3)));
 var attachTo = process.argv[2] === "attach" ? process.argv[3] : undefined;
 if (process.argv[2] === "attach" && (!attachTo || attachTo.startsWith("-"))) {
-  console.error("usage: tercet attach THREAD [options]   (THREAD: id, short id or part of the title)");
+  console.error("usage: t3t attach THREAD [options]   (THREAD: id, short id or part of the title)");
   process.exit(2);
 }
 var appArgs = process.argv.slice(attachTo ? 4 : 2);
 if (process.argv.includes("--version")) {
   const build3 = "";
-  console.log(`tercet ${TERCET_VERSION}${build3}`);
+  console.log(`t3t ${T3T_VERSION}${build3}`);
   console.log(`T3 server: ${supportedRange}, tested on ${PINNED_SERVER_VERSION}`);
   process.exit(0);
 }
@@ -166661,7 +166669,7 @@ var activeRenderer;
 try {
   const config = await connectionConfig(appArgs, readOptional);
   if (!config.settingsFound && !config.dumpStatus)
-    process.stderr.write(`tercet: no settings file at ${config.settingsPath}; using defaults. Run \`tercet doctor\` to check your setup.
+    process.stderr.write(`t3t: no settings file at ${config.settingsPath}; using defaults. Run \`t3t doctor\` to check your setup.
 `);
   const appearance = config.settings.theme.preset === "auto" && !config.dumpStatus ? (await detectAppearance(process.stdin, process.stdout, process.env)).appearance : null;
   applyLook(config.settings, appearance);
@@ -166684,14 +166692,14 @@ try {
   const firstCheck = client ? await check2() : undefined;
   if (config.dumpStatus && client && firstCheck && blocksStart(firstCheck, config.ignoreVersion)) {
     const { title, lines } = compatMessage(firstCheck, config.url);
-    console.error(`tercet: ${title}
+    console.error(`t3t: ${title}
 ${lines.join(`
 `)}`);
     process.exitCode = 1;
   } else if (config.dumpStatus && client) {
     const warning = firstCheck && compatWarning(firstCheck);
     if (warning)
-      console.error(`tercet: warning: ${warning}`);
+      console.error(`t3t: warning: ${warning}`);
     try {
       client.start();
       let unsubscribe2 = () => {};
@@ -166704,7 +166712,7 @@ ${lines.join(`
       try {
         await Promise.race([waitForLive(client), rejected]);
       } catch {
-        console.error(`tercet: ${client.registry.get(client.status)}: ${client.registry.get(client.message)}`);
+        console.error(`t3t: ${client.registry.get(client.status)}: ${client.registry.get(client.message)}`);
         process.exit(1);
       } finally {
         unsubscribe2();
@@ -166899,7 +166907,7 @@ ${lines.join(`
         if (attachTo)
           attachWhenReady(client, attachTo, (message) => {
             renderer.destroy();
-            console.error(`tercet: ${message}`);
+            console.error(`t3t: ${message}`);
             process.exitCode = 1;
           });
       },
@@ -166915,6 +166923,6 @@ ${lines.join(`
   }
 } catch (error2) {
   activeRenderer?.destroy();
-  console.error(error2 instanceof SettingsError || error2 instanceof ConfigError ? `tercet: ${error2.message}` : "tercet: connection/configuration failed; check --url, --base-dir and --token-file.");
+  console.error(error2 instanceof SettingsError || error2 instanceof ConfigError ? `t3t: ${error2.message}` : "t3t: connection/configuration failed; check --url, --base-dir and --token-file.");
   process.exitCode = 1;
 }

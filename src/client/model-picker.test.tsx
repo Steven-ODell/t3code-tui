@@ -473,7 +473,7 @@ function waitState(client: Client, predicate: () => boolean) {
     });
   });
 }
-test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
+test.skipIf(process.env.T3T_SANDBOX_TEST !== "1")(
   "sandbox picker keyboard and click persist modelSelection; new thread inherits selection",
   async () => {
     const config = await connectionConfig(

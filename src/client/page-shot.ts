@@ -4,14 +4,14 @@ import { join } from "node:path";
 /**
  * Rendered pages (T3's html_render) drawn as a picture in the transcript: the page is shot with
  * headless chromium and the PNG goes through the image rungs like a photo. On by default;
- * `media.pageShots: false` turns them off, and TERCET_PAGE_SHOTS=0 or =1 wins over the file.
+ * `media.pageShots: false` turns them off, and T3T_PAGE_SHOTS=0 or =1 wins over the file.
  */
-export const PAGE_SCHEME = "tercet-page:";
+export const PAGE_SCHEME = "t3t-page:";
 const on = { value: false };
 export const setPageShots = (value: boolean) => void (on.value = value);
 export const pageShotsOn = () => on.value;
 export const pageShotsFromEnv = (env: Record<string, string | undefined>, setting = true) =>
-  env.TERCET_PAGE_SHOTS === "0" ? false : env.TERCET_PAGE_SHOTS === "1" ? true : setting;
+  env.T3T_PAGE_SHOTS === "0" ? false : env.T3T_PAGE_SHOTS === "1" ? true : setting;
 
 export const pageSource = (id: string) => `${PAGE_SCHEME}${encodeURIComponent(id)}`;
 export const isPageSource = (source: string) => source.startsWith(PAGE_SCHEME);
@@ -43,7 +43,7 @@ export type Run = (args: string[], timeoutMs: number) => Promise<number>;
 export async function shootPage(
   url: string,
   run: Run,
-  tmp = "/tmp/tercet-pages",
+  tmp = "/tmp/t3t-pages",
   read: (path: string) => Promise<Uint8Array> = readFile,
 ): Promise<Uint8Array> {
   await mkdir(tmp, { recursive: true, mode: 0o700 });

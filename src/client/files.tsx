@@ -313,7 +313,7 @@ export function FilesPanel({
     try {
       if (!effects?.editor) {
         setNotice(
-          "No editor set. Set VISUAL or EDITOR in your shell profile, or launchers.editor in Tercet settings.",
+          "No editor set. Set VISUAL or EDITOR in your shell profile, or launchers.editor in t3t settings.",
         );
         return;
       }

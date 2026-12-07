@@ -668,7 +668,7 @@ test.each(["mod-enter", "mod-enter-multiline"] as const)(
     }
   },
 );
-test("tercet opens on the threads, and a paste from any pane lands in the composer", async () => {
+test("t3t opens on the threads, and a paste from any pane lands in the composer", async () => {
   const h = await composerFixture();
   const view = await testRender(
     <AppFrame
@@ -1128,7 +1128,7 @@ test("tagMessage: one space, tag first; image-only becomes the tag; <from prefix
 
 test("the platform boundary tags per send: local with no SSH client, ssh with a mapped or raw address", async () => {
   const base = await connectionConfig(["--url", "http://127.0.0.1:1"], async () => undefined, "/absent");
-  const where = { home: "/home/u", dir: "/home/u/.config/tercet" };
+  const where = { home: "/home/u", dir: "/home/u/.config/t3t" };
   const tagged = parseSettings(
     '{"messageTag":{"local":"<from PC>","ssh":"<from {client} SSH to PC>","clients":{"100.97.33.14":"laptop"}}}',
     "settings.json",

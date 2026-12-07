@@ -171,7 +171,7 @@ test("diff failures hide transport details and retry; empty diff and disconnect 
     await client.dispose();
   }
 });
-test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
+test.skipIf(process.env.T3T_SANDBOX_TEST !== "1")(
   "real sandbox checkpoint diff renders without starting a provider turn",
   async () => {
     // Read only copied sandbox threads/checkpoints; never dispatch or call a provider.

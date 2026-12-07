@@ -31,7 +31,7 @@ const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13]);
 
 /** A fake PATH holding `programs`. Each logs its argv and stdin, then prints `<dir>/<name>.out`. */
 async function fakePath(programs: string[], env: Record<string, string> = {}) {
-  const dir = await mkdtemp("/tmp/tercet-portable-test-");
+  const dir = await mkdtemp("/tmp/t3t-portable-test-");
   dirs.push(dir);
   for (const name of programs) {
     const path = `${dir}/${name}`;

@@ -71,7 +71,7 @@ test("doctor reports a tmux machine with passthrough off and a supported server"
     arch: "x64",
   });
   expect(report.settings).toEqual({
-    path: "/home/u/.config/tercet/settings.json",
+    path: "/home/u/.config/t3t/settings.json",
     status: "missing",
   });
   expect(report.terminal.outer).toBe("xterm-ghostty");
@@ -133,7 +133,7 @@ test("outside tmux on a kitty terminal with settings, a flagged URL and an untes
   const { probes, runs } = machine({
     env: { TERM: "xterm-kitty", KITTY_WINDOW_ID: "1", XDG_CONFIG_HOME: "/xdg" },
     files: {
-      "/xdg/tercet/settings.json": JSON.stringify({
+      "/xdg/t3t/settings.json": JSON.stringify({
         launchers: { opener: ["firefox"], editor: "code" },
         commands: { tmux: ["/opt/typer", "{text}"], send: ["sender", "{path}"] },
         targets: { desk: { copy: ["ssh", "desk", "remote-copy"], key: "D" } },
@@ -206,7 +206,7 @@ test("a TERM_PROGRAM left over from tmux is not the terminal once outside it", a
 
 test("unknown settings keys are listed and do not make the report fail", async () => {
   const { probes } = machine({
-    files: { "/home/u/.config/tercet/settings.json": '{\n  "readback": { "speed": 1.4, "futureKnob": true }\n}' },
+    files: { "/home/u/.config/t3t/settings.json": '{\n  "readback": { "speed": 1.4, "futureKnob": true }\n}' },
   });
   const report = await doctorReport([], probes);
   expect(report.settings.status).toBe("found");
@@ -218,7 +218,7 @@ test("unknown settings keys are listed and do not make the report fail", async (
 
 test("a bad settings file, bad flags and an unreachable or newer server still give a report", async () => {
   const { probes } = machine({
-    files: { "/home/u/.config/tercet/settings.json": '{\n  "media": { "protocol": "iterm" }\n}' },
+    files: { "/home/u/.config/t3t/settings.json": '{\n  "media": { "protocol": "iterm" }\n}' },
     environment: async () => {
       throw new Error("connect ECONNREFUSED");
     },
@@ -237,7 +237,7 @@ test("a bad settings file, bad flags and an unreachable or newer server still gi
   expect(text).toContain("unreachable: connect ECONNREFUSED");
 
   const flagged = await doctorReport(["--wat"], machine().probes);
-  expect(flagged.settings.error).toBe("ignored arguments: unknown option --wat; see tercet --help");
+  expect(flagged.settings.error).toBe("ignored arguments: unknown option --wat; see t3t --help");
 
   const newer = await doctorReport(
     [],
@@ -279,7 +279,7 @@ test("doctor exits 0 and prints JSON even when a probe blows up", async () => {
       },
     }).probes;
     expect(await runDoctor([], broken)).toBe(0);
-    expect(lines[1]).toBe("tercet doctor: could not finish the report: PATH exploded");
+    expect(lines[1]).toBe("t3t doctor: could not finish the report: PATH exploded");
   } finally {
     console.log = log;
   }
@@ -291,8 +291,8 @@ test("doctor's read aloud line: local ready, local not set up, off, and http wit
     const report = await doctorReport([], probes);
     return { action: report.actions.find((a) => a.name === "read aloud"), fetched, text: formatReport(report) };
   };
-  const home = "/home/u/.local/share/tercet/kokoro";
-  const hint = "Read aloud is not set up. Run `tercet readback setup`.";
+  const home = "/home/u/.local/share/t3t/kokoro";
+  const hint = "Read aloud is not set up. Run `t3t readback setup`.";
   const notReady = await row({});
   expect(notReady.action).toEqual({ name: "read aloud", available: false, detail: hint });
   expect(notReady.text).toContain(hint);
@@ -302,20 +302,20 @@ test("doctor's read aloud line: local ready, local not set up, off, and http wit
   const ready = await row({ [`${home}/.venv/bin/python`]: "", [`${home}/kokoro-v1.0.onnx`]: "", [`${home}/voices-v1.0.bin`]: "" });
   expect(ready.action).toEqual({ name: "read aloud", available: true, detail: `ready; home ${home}` });
   const custom = await row({
-    "/home/u/.config/tercet/settings.json": '{"readback":{"home":"/models/kokoro"}}',
+    "/home/u/.config/t3t/settings.json": '{"readback":{"home":"/models/kokoro"}}',
     "/models/kokoro/.venv/bin/python": "", "/models/kokoro/kokoro-v1.0.onnx": "", "/models/kokoro/voices-v1.0.bin": "",
   });
   expect(custom.action?.detail).toBe("ready; home /models/kokoro");
-  const http = await row({ "/home/u/.config/tercet/settings.json": '{"readback":{"engine":"http"}}' });
+  const http = await row({ "/home/u/.config/t3t/settings.json": '{"readback":{"engine":"http"}}' });
   expect(http.action).toEqual({ name: "read aloud", available: null, detail: "readback.engine http: http://127.0.0.1:8880/v1/audio/speech (not checked)" });
   // Doctor's only request is the T3 server probe; the Kokoro endpoint is never contacted.
   expect(http.fetched.join(" ")).not.toContain("8880");
-  const off = await row({ "/home/u/.config/tercet/settings.json": '{"readback":{"enabled":false}}' });
+  const off = await row({ "/home/u/.config/t3t/settings.json": '{"readback":{"enabled":false}}' });
   expect(off.action).toEqual({ name: "read aloud", available: null, detail: "off (readback.enabled is false)" });
 });
 
 test("doctor says which preset theme auto picked and why", async () => {
-  const files = { "/home/u/.config/tercet/settings.json": '{"theme": {"preset": "auto"}}' };
+  const files = { "/home/u/.config/t3t/settings.json": '{"theme": {"preset": "auto"}}' };
   const light = machine({
     files,
     appearance: async () => ({ appearance: "light", source: "terminal background" }),

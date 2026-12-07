@@ -43,7 +43,7 @@ test("Windows EDITOR preserves backslashes and distinguishes GUI and terminal ex
 
 test("Windows command templates reject interpolation into cmd and PowerShell source", () => {
   for (const command of [["cmd.exe", "/c", "echo {text}"], ["powershell.exe", "-Command", "Write-Output {text}"], ["C:\\Windows\\System32\\cmd.exe", "/k", "{text}"], ["pwsh", "-EncodedCommand", "{text}"], ["powershell.exe", "-Com", "{text}"], ["pwsh", "-ec", "{text}"]]) {
-    expect(() => parseSettings(JSON.stringify({ commands: { run: command } }), "settings.json", { home: "C:/Users/test", dir: "C:/Users/test/.config/tercet" })).toThrow("unsafe");
+    expect(() => parseSettings(JSON.stringify({ commands: { run: command } }), "settings.json", { home: "C:/Users/test", dir: "C:/Users/test/.config/t3t" })).toThrow("unsafe");
   }
 });
 
@@ -58,7 +58,7 @@ test.skipIf(process.platform !== "win32")("native PowerShell passes hostile Unic
 test.skipIf(process.platform !== "win32")("Windows clipboard round-trips Unicode text and PNG", async () => {
   const native = systemHost();
   const tool = clipboardChain(settings, native).write!;
-  const text = 'Tercet Unicode 界 😀\r\nsecond line';
+  const text = 't3t Unicode 界 😀\r\nsecond line';
   await runArgs(native, tool.write("text/plain", {}), { stdin: text });
   expect(Buffer.from(await runArgs(native, tool.read("text/plain", {}), { capture: true })).toString("utf8")).toBe(text);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z/AfAAQAAf8iCjrwAAAAAElFTkSuQmCC", "base64");
@@ -68,7 +68,7 @@ test.skipIf(process.platform !== "win32")("Windows clipboard round-trips Unicode
 }, 25_000);
 
 test.skipIf(process.platform !== "win32")("native drive paths with spaces load attachments and previews", async () => {
-  const cwd = await mkdtemp(join(tmpdir(), "tercet Windows 界 "));
+  const cwd = await mkdtemp(join(tmpdir(), "t3t Windows 界 "));
   try {
     const path = join(cwd, "a b.png");
     await writeFile(path, "fixture");
@@ -78,7 +78,7 @@ test.skipIf(process.platform !== "win32")("native drive paths with spaces load a
 });
 
 test("embedded terminal handles input, resize, Unicode paths, save and exit on the native PTY", async () => {
-  const cwd = await mkdtemp(join(tmpdir(), "tercet-pty-"));
+  const cwd = await mkdtemp(join(tmpdir(), "t3t-pty-"));
   const path = join(cwd, "saved 界.txt");
   const program = `process.stdin.setEncoding('utf8'); process.stdin.on('data', async (data) => { if (data.includes('save')) { await Bun.write(process.argv[1], 'saved 界'); console.log('SAVED'); process.exit(0); } }); console.log('READY');`;
   let session: EditorSession | undefined;
@@ -98,12 +98,12 @@ test("embedded terminal handles input, resize, Unicode paths, save and exit on t
 }, 25_000);
 
 
-test.skipIf(process.platform !== "win32" && !process.env.TERCET_PWSH)("PowerShell parses every generated script and the Windows installer", async () => {
+test.skipIf(process.platform !== "win32" && !process.env.T3T_PWSH)("PowerShell parses every generated script and the Windows installer", async () => {
   const clipboard = clipboardChain(settings, host).write!;
   const scripts = [windowsOpen(hostile), windowsPicker(hostile), windowsTerminal(hostile, ["nvim.exe", hostile]), windowsTerminal(hostile), clipboard.write("text/plain", {}), clipboard.write("image/png", {}), clipboard.read("text/plain", {}), clipboard.read("image/png", {}), clipboard.types!].map(scriptOf);
   scripts.push(await readFile(new URL("../install.ps1", import.meta.url), "utf8"));
   // The scripts go over stdin: together with install.ps1 they exceed the 32,767-character command line limit.
   const argv = powershell("$reader = [IO.StreamReader]::new([Console]::OpenStandardInput(), [Text.Encoding]::UTF8); $sources = ConvertFrom-Json $reader.ReadToEnd(); foreach ($source in $sources) { $tokens = $null; $errors = $null; [void][Management.Automation.Language.Parser]::ParseInput($source, [ref]$tokens, [ref]$errors); if ($errors.Count) { throw ($errors | Out-String) } }; [Console]::Write('parsed ' + $sources.Count)");
-  if (process.env.TERCET_PWSH) { argv[0] = process.env.TERCET_PWSH; argv.splice(argv.indexOf("-Sta"), 1); }
+  if (process.env.T3T_PWSH) { argv[0] = process.env.T3T_PWSH; argv.splice(argv.indexOf("-Sta"), 1); }
   expect(Buffer.from(await runArgs(systemHost(), argv, { stdin: JSON.stringify(scripts), capture: true })).toString("utf8")).toBe(`parsed ${scripts.length}`);
 });

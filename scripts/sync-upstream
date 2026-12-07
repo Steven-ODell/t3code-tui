@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Vendors the files tercet imports from upstream T3 Code (pingdotgg/t3code) into vendor/t3.
+// Vendors the files t3t imports from upstream T3 Code (pingdotgg/t3code) into vendor/t3.
 //
 //   scripts/sync-upstream                 re-vendor the pinned tag (vendor/t3/UPSTREAM)
 //   scripts/sync-upstream v0.1.10         move the pin to another tag
@@ -80,7 +80,7 @@ if (from) {
   if (git(source, "status", "--porcelain", "--", "packages", "LICENSE") !== "")
     fail(`${source} has local changes under packages/; use a clean checkout`);
 } else {
-  const cache = join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "tercet", `upstream-${tag}`);
+  const cache = join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "t3t", `upstream-${tag}`);
   if (!existsSync(join(cache, ".git"))) {
     mkdirSync(dirname(cache), { recursive: true });
     const clone = spawnSync(

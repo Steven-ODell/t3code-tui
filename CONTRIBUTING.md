@@ -1,12 +1,12 @@
 # Contributing
 
-Bug reports with `tercet doctor` output (it prints no tokens) are the most useful thing you can
+Bug reports with `t3t doctor` output (it prints no tokens) are the most useful thing you can
 send. For code, open an issue first if the change is bigger than a fix.
 
 ## Set up
 
 ```bash
-git clone https://github.com/Steven-ODell/tercet && cd tercet
+git clone https://github.com/Steven-ODell/t3code-tui && cd t3t
 bun install
 bun run dev        # run from source against your local T3 server
 ```
@@ -15,15 +15,15 @@ bun run dev        # run from source against your local T3 server
 
 ```bash
 bun run check      # typecheck, tests, bundle, acceptance; the last line has the exit status
-bun run build      # after any change under src/ or vendor/: rewrites dist/tercet.js
+bun run build      # after any change under src/ or vendor/: rewrites dist/t3t.js
 ```
 
-`dist/tercet.js` is committed, because a global install from GitHub cannot build anything.
+`dist/t3t.js` is committed, because a global install from GitHub cannot build anything.
 Commit it with your change; CI fails on a stale bundle. CI builds with Bun 1.4.0, and another
 Bun can produce different bytes.
 
 The acceptance run (`scripts/acceptance.sh`) starts a throwaway upstream T3 server on port 3775
-with a free model, drives tercet in a private tmux server and compares the screens with
+with a free model, drives t3t in a private tmux server and compares the screens with
 `acceptance/*.txt`. It needs tmux and Python 3, and runs its jobs through `bgrun`, the
 maintainer's background-job wrapper; `bun run check` skips it when `bgrun` is missing. After an
 intended UI change, `scripts/acceptance.sh --record` rewrites the screens: read the diff before
@@ -43,7 +43,7 @@ new screen. Only the live turn uses a real model, the free one named in `scripts
 
 ## Vendored T3 code
 
-`vendor/t3/` is a copy of the parts of T3 Code tercet imports, pinned to the tag in
+`vendor/t3/` is a copy of the parts of T3 Code t3t imports, pinned to the tag in
 `vendor/t3/UPSTREAM`. Don't edit it by hand: `scripts/sync-upstream` refreshes it, and importing
 a new `@t3tools/*` file means running it again.
 

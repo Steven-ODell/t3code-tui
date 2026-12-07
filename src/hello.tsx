@@ -29,7 +29,7 @@ export function Hello({ actions }: { actions: Actions }) {
   return (
     <box width="100%" height="100%" flexDirection="column" backgroundColor={theme.surface}>
       <text fg={theme.accent}>
-        tercet hello — Enter/Space: click | j/k: scroll | y: copy | q: quit
+        t3t hello — Enter/Space: click | j/k: scroll | y: copy | q: quit
       </text>
       <box
         height={1}

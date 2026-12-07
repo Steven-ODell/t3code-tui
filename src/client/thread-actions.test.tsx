@@ -260,7 +260,7 @@ test("thread menu by key and right mouse, fuzzy palette, rename and delete confi
   }
 });
 
-test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
+test.skipIf(process.env.T3T_SANDBOX_TEST !== "1")(
   "sandbox actions and reverses, fork lineage, delete and search",
   async () => {
     const config = await connectionConfig(
@@ -305,8 +305,8 @@ test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
         await waitAtom(client, client.snapshot, () => !check());
         expect(check()).toBe(false);
       }
-      await actions.run("rename", thread(), "tercet step11 renamed");
-      await waitAtom(client, client.snapshot, () => thread()?.title === "tercet step11 renamed");
+      await actions.run("rename", thread(), "t3t step11 renamed");
+      await waitAtom(client, client.snapshot, () => thread()?.title === "t3t step11 renamed");
       await actions.undo();
       await waitAtom(client, client.snapshot, () => thread()?.title === "New thread");
       await actions.undo(); // no-op when there is nothing to undo

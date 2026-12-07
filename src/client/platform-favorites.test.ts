@@ -17,7 +17,7 @@ async function boundaryFor(home: string) {
 }
 
 test("saveFavorite seeds an empty file in order, then writes the entry with options", async () => {
-  const home = await mkdtemp(join(tmpdir(), "tercet-fav-"));
+  const home = await mkdtemp(join(tmpdir(), "t3t-fav-"));
   try {
     const { boundary, config } = await boundaryFor(home);
     const a: FavoriteEntry = { provider: "claude", model: "opus-5.5" };
@@ -37,7 +37,7 @@ test("saveFavorite seeds an empty file in order, then writes the entry with opti
 });
 
 test("saveFavorite removes an entry and keeps the existing list otherwise", async () => {
-  const home = await mkdtemp(join(tmpdir(), "tercet-fav-"));
+  const home = await mkdtemp(join(tmpdir(), "t3t-fav-"));
   try {
     const { boundary, config } = await boundaryFor(home);
     await boundary.saveFavorite!({ provider: "claude", model: "opus-5.5" }, true);
@@ -55,9 +55,9 @@ test("saveFavorite removes an entry and keeps the existing list otherwise", asyn
 });
 
 test("saveFavorite does not re-seed when favorites already exist", async () => {
-  const home = await mkdtemp(join(tmpdir(), "tercet-fav-"));
+  const home = await mkdtemp(join(tmpdir(), "t3t-fav-"));
   try {
-    const dir = join(home, ".config", "tercet");
+    const dir = join(home, ".config", "t3t");
     await import("node:fs/promises").then((fs) => fs.mkdir(dir, { recursive: true }));
     await writeFile(
       join(dir, "settings.json"),

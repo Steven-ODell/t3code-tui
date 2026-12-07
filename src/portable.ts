@@ -26,7 +26,7 @@ import {
 
 export type Vars = Partial<Record<Placeholder, string>>;
 
-/** The machine tercet runs on, as far as actions care. Tests pass a fake PATH. */
+/** The machine t3t runs on, as far as actions care. Tests pass a fake PATH. */
 export interface Host {
   env: Record<string, string | undefined>;
   platform: string;
@@ -539,7 +539,7 @@ export function editorArgv(text: string, platform = process.platform): string[] 
 }
 
 export const NO_EDITOR =
-  "No editor set. Set VISUAL or EDITOR in your shell profile, or launchers.editor in Tercet settings.";
+  "No editor set. Set VISUAL or EDITOR in your shell profile, or launchers.editor in t3t settings.";
 export function externalEditorCommand(settings: Settings, host: Host): CommandSpec | undefined {
   if (settings.launchers.editor) return settings.launchers.editor;
   const text = host.env.VISUAL?.trim() || host.env.EDITOR?.trim();
@@ -595,7 +595,7 @@ async function openTmuxEditor(host: Host, program: string[], cwd: string) {
   if (!host.which("tmux"))
     throw new Error("Tmux not found on PATH; install tmux or use editorMode terminal.");
   if (!host.env.TMUX || !host.env.TMUX_PANE)
-    throw new Error("Tmux editor mode requires Tercet inside an attached tmux session.");
+    throw new Error("Tmux editor mode requires t3t inside an attached tmux session.");
   const origin = new TextDecoder()
     .decode(
       await runArgs(
@@ -636,7 +636,7 @@ async function openTmuxEditor(host: Host, program: string[], cwd: string) {
           "sh",
           "-c",
           script,
-          "tercet-editor",
+          "t3t-editor",
           client,
           session,
           ...program,
@@ -679,7 +679,7 @@ const RECEIVE_LAPTOP_FILE = `set -eu
 umask 077
 dir="$HOME/Downloads"
 mkdir -p "$dir"
-tmp=$(mktemp "$dir/.tercet-save.XXXXXXXX")
+tmp=$(mktemp "$dir/.t3t-save.XXXXXXXX")
 trap 'rm -f "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 cat > "$tmp"
@@ -788,7 +788,7 @@ export function hostActions(deps: HostDeps): Actions {
         destination: `${laptop}:~/Downloads/${name}`,
         async save() {
           if (await laptopHost() !== laptop) throw new Error("SSH client changed. Choose Save again.");
-          const temp = directory || materialize ? await mkdtemp(join(tmpdir(), "tercet-save-")) : undefined;
+          const temp = directory || materialize ? await mkdtemp(join(tmpdir(), "t3t-save-")) : undefined;
           const transferPath = temp ? join(temp, "transfer") : source;
           try {
             if (materialize) await materialize(transferPath);
@@ -803,7 +803,7 @@ export function hostActions(deps: HostDeps): Actions {
             try {
               const info = await file.stat();
               if (!info.isFile()) throw new Error("Choose a regular file to save");
-              const command = ["sh", "-c", RECEIVE_LAPTOP_FILE, "tercet-save", name, String(info.size)]
+              const command = ["sh", "-c", RECEIVE_LAPTOP_FILE, "t3t-save", name, String(info.size)]
                 .map(shellQuote).join(" ");
               const result = await runArgs(host, [
                 "ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
@@ -1029,7 +1029,7 @@ export function hostActions(deps: HostDeps): Actions {
         return runArgs(host, argv, { cwd, graceMs: grace });
       }
       if (deps.localWorkspace === false)
-        throw new Error("External editor requires Tercet on the server machine; connect with SSH.");
+        throw new Error("External editor requires t3t on the server machine; connect with SSH.");
       const configured = externalEditorCommand(settings, host);
       const name = configured && argsOf(configured)[0];
       if (!name) throw new Error(NO_EDITOR);
@@ -1089,7 +1089,7 @@ export function hostActions(deps: HostDeps): Actions {
       return { recording };
     };
   } else {
-    // Without an external command, tercet records and sends the audio to T3 itself.
+    // Without an external command, t3t records and sends the audio to T3 itself.
     const custom = settings.dictation.recorder;
     const recorder = recorderStatus(host, custom ? expand(custom, {}) : undefined);
     if (recorder.ready)

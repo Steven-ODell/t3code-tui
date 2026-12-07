@@ -45,15 +45,15 @@ try {
     });
     await view.waitForFrame((f) => f.includes("Threads") && f.includes("Transcript"));
     const frame = view.captureCharFrame();
-    await Bun.write("/tmp/tercet-step20-live-frame.txt", frame);
+    await Bun.write("/tmp/t3t-step20-live-frame.txt", frame);
     if (!frame.includes("Threads") || !frame.includes("Transcript"))
       throw new Error("Live frame missing sidebar or selected title");
     const projection = client.getThread(thread.id).projection!;
     if (!projection.visibleTurnItems.length) throw new Error("Live transcript empty");
     // Screens stay private: real threads may contain sensitive information.
-    await Bun.write("/tmp/tercet-step20-live-frame.txt", frame);
+    await Bun.write("/tmp/t3t-step20-live-frame.txt", frame);
     console.log(
-      `PASS live read-only sidebar + transcript: ${client.registry.get(client.threadCount)} threads, ${projection.visibleTurnItems.length} visible items; private capture /tmp/tercet-step20-live-frame.txt`,
+      `PASS live read-only sidebar + transcript: ${client.registry.get(client.threadCount)} threads, ${projection.visibleTurnItems.length} visible items; private capture /tmp/t3t-step20-live-frame.txt`,
     );
   } finally {
     await view.dispose();

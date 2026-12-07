@@ -35,7 +35,7 @@ const oneLine = (value: string) => value.replace(/\s+/g, " ").trim().slice(0, 22
 export function attentionReason(thread: OrchestrationV2ThreadShell, visited: number | undefined, now: string) {
   if (thread.archivedAt || thread.deletedAt || thread.settledOverride === "settled" ||
       thread.lineage.relationshipToParent === "subagent") return;
-  if (thread.snoozedUntil && effectiveSnoozed(presentThreadShell(EnvironmentId.make("tercet"), thread), { now })) return;
+  if (thread.snoozedUntil && effectiveSnoozed(presentThreadShell(EnvironmentId.make("t3t"), thread), { now })) return;
   const request = thread.pendingRuntimeRequest;
   if (request?.kind === "user_input") return { priority: 0, label: "Question" };
   if (request && request.kind !== "dynamic_tool_call" && request.kind !== "auth_refresh") {

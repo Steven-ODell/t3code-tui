@@ -114,7 +114,7 @@ export interface SidebarOptions {
 export const SETTLED_TAIL_INITIAL_COUNT = 10;
 export const SETTLED_TAIL_PAGE_COUNT = 25;
 // A client holds one environment here; the shared sorts only use it as a tiebreak.
-const SINGLE_ENVIRONMENT = EnvironmentId.make("tercet");
+const SINGLE_ENVIRONMENT = EnvironmentId.make("t3t");
 
 // Web's compactSidebarTimeLabel(formatRelativeTimeLabel(...)), with an injected clock.
 export function sidebarTimeLabel(timestamp: string | null, now: number): string {

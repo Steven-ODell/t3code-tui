@@ -1,10 +1,10 @@
-tercet · live · threads=1 · Supervised                                                             Context unknown ▾ [!]
+t3t · live · threads=1 · Supervised                                                                Context unknown ▾ [!]
 › opencode/flint-40b-f┌──────────────────────────────────────────────────────────────────────────┐
 ↱ branch unknown · /tm│Effort and options · › opencode/flint-40b-free                            │
 ╭─● ≡ Threads─────────│› Reasoning: high                                                         │─────────────────────╮
 │[h] All threads      │  Runtime: approval-required                                              │                     │
 │                     │  [ Choose another model ]                                                │                     │
-│  tercet acceptance s│  [ Apply selection ]                                                     │                     │
+│  t3t acceptance sand│  [ Apply selection ]                                                     │                     │
 │  › · ■ demo-app     │                                                                          │                     │
 │  ▸ Settled (0)      │                                                                          │                     │
 │                     │                                                                          │                     │

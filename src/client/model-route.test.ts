@@ -53,7 +53,7 @@ test("only the newest run with replies counts", () => {
 });
 
 test("reads the database and follows a growing transcript", async () => {
-  const root = mkdtempSync(join(tmpdir(), "tercet-route."));
+  const root = mkdtempSync(join(tmpdir(), "t3t-route."));
   try {
     mkdirSync(join(root, "userdata"));
     mkdirSync(join(root, "claude/projects/p"), { recursive: true });

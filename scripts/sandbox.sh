@@ -2,22 +2,22 @@
 # Vanilla upstream T3 server sandbox: the pinned npm `t3` release, a throwaway HOME and data
 # dir, a made-up project and only the free OpenCode model. Never touches port 3773 or ~/.t3.
 #
-#   sandbox.sh up      seed (first time) and start; prints `export TERCET_SANDBOX_DIR=...`
-#   sandbox.sh token   issue a bearer token into $TERCET_SANDBOX_DIR/token and print it
+#   sandbox.sh up      seed (first time) and start; prints `export T3T_SANDBOX_DIR=...`
+#   sandbox.sh token   issue a bearer token into $T3T_SANDBOX_DIR/token and print it
 #   sandbox.sh down    stop the server job (data stays for the next `up`)
 #
-# TERCET_SANDBOX_DIR picks the sandbox (default .t3/sandbox in the repo, where connect.ts looks).
-# TERCET_SANDBOX_JOB names the bgrun job (default tercet-sandbox). acceptance.sh sources this file.
+# T3T_SANDBOX_DIR picks the sandbox (default .t3/sandbox in the repo, where connect.ts looks).
+# T3T_SANDBOX_JOB names the bgrun job (default t3t-sandbox). acceptance.sh sources this file.
 set -euo pipefail
 
 T3_VERSION=0.1.9
-SANDBOX_PORT=${TERCET_SANDBOX_PORT:-3775}
+SANDBOX_PORT=${T3T_SANDBOX_PORT:-3775}
 case "$SANDBOX_PORT" in
   3775|3776) ;;
   *) echo "Sandbox port must be 3775 or 3776 (never the daily server)." >&2; exit 2 ;;
 esac
 SANDBOX_URL="http://127.0.0.1:$SANDBOX_PORT"
-SANDBOX_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/tercet/server"
+SANDBOX_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/t3t/server"
 SANDBOX_MODEL=opencode/flint-40b-free
 SANDBOX_SCRIPTS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
@@ -38,9 +38,9 @@ sandbox_port_busy() { ss -H -ltn "sport = :$SANDBOX_PORT" | grep -q .; }
 # The sandbox dir is HOME for the server and the TUI; data lives in $dir/.t3.
 sandbox_seed() {
   local dir=$1 t3=$2 project="$1/work/demo-app"
-  local git=(git -C "$project" -c user.name=tercet -c user.email=tercet@example.invalid)
+  local git=(git -C "$project" -c user.name=t3t -c user.email=t3t@example.invalid)
   mkdir -p "$project/src"
-  printf '# demo-app\n\nA made-up project for tercet acceptance runs.\n' > "$project/README.md"
+  printf '# demo-app\n\nA made-up project for t3t acceptance runs.\n' > "$project/README.md"
   printf 'export const accent = "purple";\n' > "$project/src/colors.ts"
   "${git[@]}" init -q -b main
   "${git[@]}" add -A
@@ -88,7 +88,7 @@ sandbox_token() {
   (umask 077
    HOME=$dir "$t3" auth session issue --base-dir "$dir/.t3" --token-only \
      --scope orchestration:read --scope orchestration:operate --scope filesystem:read \
-     --scope terminal:read --scope terminal:operate --label tercet-sandbox > "$dir/token.tmp"
+     --scope terminal:read --scope terminal:operate --label t3t-sandbox > "$dir/token.tmp"
    mv "$dir/token.tmp" "$dir/token")
 }
 
@@ -117,15 +117,15 @@ sandbox_stop() {
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
-  job=${TERCET_SANDBOX_JOB:-tercet-sandbox}
-  dir=${TERCET_SANDBOX_DIR:-$(git -C "$SANDBOX_SCRIPTS" rev-parse --show-toplevel)/.t3/sandbox}
+  job=${T3T_SANDBOX_JOB:-t3t-sandbox}
+  dir=${T3T_SANDBOX_DIR:-$(git -C "$SANDBOX_SCRIPTS" rev-parse --show-toplevel)/.t3/sandbox}
   case "${1:-}" in
     up)
       t3=$(sandbox_install)
       mkdir -p "$dir"
       if [[ ! -f "$dir/.t3/userdata/statev2.sqlite" ]]; then sandbox_seed "$dir" "$t3"; fi
       sandbox_start "$dir" "$t3" "$job" 0
-      echo "export TERCET_SANDBOX_DIR=$dir"
+      echo "export T3T_SANDBOX_DIR=$dir"
       ;;
     token)
       sandbox_token "$dir" "$(sandbox_install)"

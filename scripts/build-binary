@@ -3,10 +3,10 @@
 // runtime, the bundle and OpenTUI's native library in a single file, so the person running it
 // needs no Bun. CI runs it on a native runner per platform (.github/workflows/release.yml).
 //
-//   scripts/build-binary              writes dist/bin/tercet-<os>-<arch>[.exe]
+//   scripts/build-binary              writes dist/bin/t3t-<os>-<arch>[.exe]
 //   scripts/build-binary --out DIR    writes it into DIR instead
 //
-// The executable ignores .env and bunfig.toml in the directory it is run from: tercet runs in
+// The executable ignores .env and bunfig.toml in the directory it is run from: t3t runs in
 // people's project folders, and their files must not change how it behaves.
 import { mkdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -28,7 +28,7 @@ if (!os || !arch) {
   console.error(`build-binary: no release name for ${process.platform}/${process.arch}`);
   process.exit(1);
 }
-const name = `tercet-${os}-${arch}${os === "windows" ? ".exe" : ""}`;
+const name = `t3t-${os}-${arch}${os === "windows" ? ".exe" : ""}`;
 const outfile = join(outDir, name);
 mkdirSync(outDir, { recursive: true });
 rmSync(outfile, { force: true });
@@ -56,8 +56,8 @@ if (build.exitCode !== 0) process.exit(build.exitCode ?? 1);
 // A binary that cannot report its own version is not worth shipping.
 const probe = Bun.spawnSync([outfile, "--version"], { stdout: "pipe", stderr: "pipe" });
 const first = probe.stdout.toString().split("\n")[0];
-if (probe.exitCode !== 0 || first !== `tercet ${version}`) {
-  console.error(`build-binary: ${name} printed ${JSON.stringify(first)}, expected "tercet ${version}"`);
+if (probe.exitCode !== 0 || first !== `t3t ${version}`) {
+  console.error(`build-binary: ${name} printed ${JSON.stringify(first)}, expected "t3t ${version}"`);
   process.exit(1);
 }
 console.log(`build-binary: wrote ${outfile} (${(Bun.file(outfile).size / 1e6).toFixed(0)} MB, ${first})`);

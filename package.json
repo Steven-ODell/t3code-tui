@@ -1,5 +1,5 @@
 {
-  "name": "tercet",
+  "name": "t3code-tui",
   "version": "0.1.18",
   "description": "A terminal client (TUI) for T3 Code: threads, transcripts, diffs and a composer in your terminal.",
   "keywords": ["t3-code", "t3", "tui", "terminal", "cli", "opentui", "ai-coding-agent"],
@@ -7,7 +7,8 @@
   "type": "module",
   "engines": { "bun": ">=1.4.0" },
   "bin": {
-    "tercet": "dist/tercet.js"
+    "t3t": "dist/t3t.js",
+    "tercet": "dist/t3t.js"
   },
   "workspaces": [
     "vendor/t3/packages/*"

@@ -44,14 +44,14 @@ jobs:
       - run: bun scripts/build-binary --out out
       - name: the binary starts and names its T3 versions
         run: |
-          bin=$(ls out/tercet-*)
+          bin=$(ls out/t3t-*)
           "$bin" --version
           "$bin" list --help
           "$bin" tmux --help
       - uses: actions/upload-artifact@v4
         with:
-          name: tercet-${{ matrix.target }}
-          path: out/tercet-*
+          name: t3t-${{ matrix.target }}
+          path: out/t3t-*
           if-no-files-found: error
 
   publish:
@@ -64,13 +64,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: assets
-          pattern: tercet-*
+          pattern: t3t-*
           merge-multiple: true
       - name: checksums
         run: |
           cd assets
-          chmod +x tercet-* || true
-          sha256sum tercet-* > SHA256SUMS
+          # Old names too: `upgrade` in builds from before the rename asks for them.
+          for f in t3t-*; do cp "$f" "tercet-${f#t3t-}"; done
+          chmod +x t3t-* tercet-* || true
+          sha256sum t3t-* tercet-* > SHA256SUMS
           cat SHA256SUMS
       - uses: actions/checkout@v5
         with:
@@ -86,5 +88,5 @@ jobs:
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release upload "${GITHUB_REF_NAME}" ../assets/* --clobber
           else
-            gh release create "${GITHUB_REF_NAME}" ../assets/* --verify-tag --notes-from-tag --title "tercet ${GITHUB_REF_NAME#v}"
+            gh release create "${GITHUB_REF_NAME}" ../assets/* --verify-tag --notes-from-tag --title "t3code-tui ${GITHUB_REF_NAME#v}"
           fi

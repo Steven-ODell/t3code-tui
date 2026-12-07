@@ -8,7 +8,7 @@ import { join } from "node:path";
 // bytes the fixture wrote (Kitty).
 const tmux = Bun.which("tmux");
 const root = join(import.meta.dir, "..");
-const socket = `tercet-p6-${process.pid}`;
+const socket = `t3t-p6-${process.pid}`;
 let dir = "";
 
 // 4x4 RGB: red on top, blue below.
@@ -26,7 +26,7 @@ const run = async (...args: string[]) => {
 
 beforeAll(async () => {
   if (!tmux) return;
-  dir = await mkdtemp(join(tmpdir(), "tercet-p6-rig-"));
+  dir = await mkdtemp(join(tmpdir(), "t3t-p6-rig-"));
   await writeFile(join(dir, "shore.png"), PNG);
   // Not a real video: without ffmpeg only its name and size matter.
   await writeFile(join(dir, "demo.mp4"), Buffer.alloc(3000));

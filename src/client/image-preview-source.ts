@@ -68,8 +68,8 @@ async function fetchPublic(source: string, signal: AbortSignal, resolveHost: Hos
 /** An http(s) source from the transcript itself, not this server's attachment: untrusted. */
 export const isRemoteSource = (source: string) => /^https?:\/\//i.test(source);
 export function attachmentSource(source: string): { id: string; mime: string; name?: string } | null {
-  if (!source.startsWith("tercet-image:")) return null;
-  const value: unknown = JSON.parse(decodeURIComponent(source.slice("tercet-image:".length)));
+  if (!source.startsWith("t3t-image:")) return null;
+  const value: unknown = JSON.parse(decodeURIComponent(source.slice("t3t-image:".length)));
   if (
     !value ||
     typeof value !== "object" ||

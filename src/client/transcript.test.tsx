@@ -268,7 +268,7 @@ test("selected subscriptions cancel, cached switch is immediate, paging failures
   }
 });
 
-test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
+test.skipIf(process.env.T3T_SANDBOX_TEST !== "1")(
   "sandbox selected thread renders user and assistant history end to end",
   async () => {
     const config = await connectionConfig(

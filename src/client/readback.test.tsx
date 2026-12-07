@@ -82,7 +82,7 @@ test("the Read button shows a spinner while speech is made and a play icon while
 });
 
 test("a Read click that fails because setup is missing shows the hint, and [read] stays", async () => {
-  const hint = "Read aloud is not set up. Run `tercet readback setup`.";
+  const hint = "Read aloud is not set up. Run `t3t readback setup`.";
   let ready = false;
   const calls: string[] = [];
   // Mirrors the app: the check runs on every click, so setup finished meanwhile works at once.

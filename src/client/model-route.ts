@@ -5,7 +5,7 @@
 //   REROUTED   in the newest run that has replies, one names a model other than the one picked,
 //              or Claude Code recorded a fallback to another model.
 //
-// tercet runs on the T3 server host, so this reads T3's database and Claude Code's transcripts.
+// t3t runs on the T3 server host, so this reads T3's database and Claude Code's transcripts.
 // Anything missing or unreadable means no badge.
 import { Database } from "bun:sqlite";
 import { open, readdir, stat } from "node:fs/promises";

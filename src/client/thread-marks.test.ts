@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { threadMarks, patchDigest } from "./thread-marks";
 
-test("bookmarks and file review survive separate Tercet sessions", () => {
-  const dir = mkdtempSync(join(tmpdir(), "tercet-marks-"));
+test("bookmarks and file review survive separate t3t sessions", () => {
+  const dir = mkdtempSync(join(tmpdir(), "t3t-marks-"));
   const path = join(dir, "marks.sqlite");
   const a = threadMarks(path),
     b = threadMarks(path);

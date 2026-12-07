@@ -131,7 +131,7 @@ test("invalid JSON or a non-object root throws and returns nothing", () => {
 });
 
 test("writeFavorite creates the file, updates it, and leaves no temp files", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "tercet-fav-"));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-fav-"));
   try {
     const path = join(dir, "nested", "settings.json");
     expect(await writeFavorite(path, codex, true)).toEqual([codex]);
@@ -145,7 +145,7 @@ test("writeFavorite creates the file, updates it, and leaves no temp files", asy
 });
 
 test("writeFavorite edits the target of a symlinked settings file and keeps the link", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "tercet-fav-"));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-fav-"));
   try {
     const real = join(dir, "real.jsonc");
     const link = join(dir, "settings.json");
@@ -161,7 +161,7 @@ test("writeFavorite edits the target of a symlinked settings file and keeps the 
 });
 
 test("writeFavorite rejects an invalid file and leaves it unchanged", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "tercet-fav-"));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-fav-"));
   try {
     const path = join(dir, "settings.json");
     const broken = `{ "defaults": [ }`;

@@ -1,19 +1,19 @@
-# Trying tercet by hand
+# Trying t3t by hand
 
-A checklist for checking a tercet install against your own T3 Code server, or a throwaway one.
+A checklist for checking a t3t install against your own T3 Code server, or a throwaway one.
 Each item says what should happen. If one doesn't, open an issue with the item and the output of
-`tercet doctor`.
+`t3t doctor`.
 
 ## A throwaway server
 
-To try tercet without touching your real T3 data, start the sandbox from a checkout. It installs
+To try t3t without touching your real T3 data, start the sandbox from a checkout. It installs
 the pinned `t3` release from npm into a temporary home, with one made-up project and a free model,
 on port 3775:
 
 ```bash
-scripts/sandbox.sh up        # prints export TERCET_SANDBOX_DIR=...; run that line
+scripts/sandbox.sh up        # prints export T3T_SANDBOX_DIR=...; run that line
 scripts/sandbox.sh token
-bun src/main.tsx --url http://127.0.0.1:3775 --token-file "$TERCET_SANDBOX_DIR/token"
+bun src/main.tsx --url http://127.0.0.1:3775 --token-file "$T3T_SANDBOX_DIR/token"
 scripts/sandbox.sh down
 ```
 
@@ -22,10 +22,10 @@ temporary `HOME`, `--base-dir` and `--port`, as the script does.
 
 ## Checklist
 
-1. `tercet --version` prints a version and the T3 versions it supports.
-2. `tercet doctor` finds the server, says `ok` on the server and token lines, and its `images`
+1. `t3t --version` prints a version and the T3 versions it supports.
+2. `t3t doctor` finds the server, says `ok` on the server and token lines, and its `images`
    line names a method your terminal can draw.
-3. `tercet` opens on the thread list. `j`/`k` move, Enter opens a thread, the mouse can click
+3. `t3t` opens on the thread list. `j`/`k` move, Enter opens a thread, the mouse can click
    rows.
 4. `Ctrl+n` makes a new thread; typing a message and Enter sends it, and the answer streams in.
 5. `Alt+m` opens the model picker. Typing filters it at once, even fast; Enter picks.
@@ -36,7 +36,7 @@ temporary `HOME`, `--base-dir` and `--port`, as the script does.
 8. An image attachment draws as an image, colored blocks or a placeholder, never as an empty
    box. `"media": { "protocol": "none" }` in settings turns every image into a placeholder.
 9. `Alt+d` shows the thread's diff, `Alt+f` its files.
-10. `?` shows the keys, and they match `tercet keys`.
+10. `?` shows the keys, and they match `t3t keys`.
 11. A setting with a typo (for example `"theme": { "colour": "red" }`) stops startup with one
     line naming the file, line and key.
 12. `Ctrl+c` twice quits, and the terminal is back to normal: cursor visible, no mouse escape
@@ -66,7 +66,7 @@ Parakeet model on Linux. No speaker playback was used. macOS capture is untested
 Run the server-free fixture on a disposable directory (never your real source files):
 
 ```bash
-trial=$(mktemp -d /tmp/tercet-editor-trial.XXXXXX)
+trial=$(mktemp -d /tmp/t3t-editor-trial.XXXXXX)
 printf 'before\n' > "$trial/trial file.txt"
 bun scripts/files-preview-fixture.tsx "$trial"
 ```
@@ -77,7 +77,7 @@ editor's native warning. `:q!` discards them. This fixture quits with Ctrl+c.
 
 In the full app against the throwaway server, also verify `Alt+h` returns to chat,
 `Alt+c` hides, `Alt+r` resumes the same buffer, and changing threads never moves the session
-to another workspace. Quit Tercet from chat while the editor runs: it must ask you to quit
+to another workspace. Quit t3t from chat while the editor runs: it must ask you to quit
 the editor first. Resize while editing. Test `Ctrl+p`, `Ctrl+c`, Esc and bracketed paste:
 none may trigger chat actions. Clicking Edit here and Back must work.
 The existing `o` external command must retain its configuration.
@@ -90,27 +90,27 @@ For the full conversation/files/editor flow from this checkout, use an isolated 
 settings directory (no installed launcher or daily settings change):
 
 ```bash
-export TERCET_SANDBOX_DIR=$(mktemp -d /tmp/tercet-editor-server.XXXXXX)
+export T3T_SANDBOX_DIR=$(mktemp -d /tmp/t3t-editor-server.XXXXXX)
 scripts/sandbox.sh up
 scripts/sandbox.sh token > /dev/null
-printf 'before\n' > "$TERCET_SANDBOX_DIR/work/demo-app/trial.txt"
-XDG_CONFIG_HOME="$TERCET_SANDBOX_DIR/config" bun dist/tercet.js --url http://127.0.0.1:3775 --token-file "$TERCET_SANDBOX_DIR/token"
+printf 'before\n' > "$T3T_SANDBOX_DIR/work/demo-app/trial.txt"
+XDG_CONFIG_HOME="$T3T_SANDBOX_DIR/config" bun dist/t3t.js --url http://127.0.0.1:3775 --token-file "$T3T_SANDBOX_DIR/token"
 ```
 
 Create a thread with Ctrl+n in demo-app, then Alt+f → trial.txt → Enter → e. No agent turn is
-needed. After quitting both editor and Tercet, stop this server with `scripts/sandbox.sh down`.
+needed. After quitting both editor and t3t, stop this server with `scripts/sandbox.sh down`.
 
 External editor follow-up: with VISUAL/EDITOR unset and no editor setting, o must explain setup.
 Set VISUAL to a terminal editor: o should launch a separate terminal window. Set it to code or
 configure an absolute VS Code executable with editorMode direct: o should open the selected
 file in that GUI. A nonexistent executable must show full-path linking guidance.
 Set launchers.editor to nvim and editorMode to tmux: from an attached tmux client, o opens a
-new session (not a window), :wq saves and returns to the original Tercet session. A focused
-Tercet Files preview must refresh after an external save. Custom commands.editor still wins.
+new session (not a window), :wq saves and returns to the original t3t session. A focused
+t3t Files preview must refresh after an external save. Custom commands.editor still wins.
 The private-socket external-editor-rig.test.ts verifies real Neovim save and client return.
 
 If your hands-on sandbox is using 3775, run the full check on the second reserved test port:
-`TERCET_SANDBOX_PORT=3776 bun run check`. Only 3775 and 3776 are accepted; the daily port
+`T3T_SANDBOX_PORT=3776 bun run check`. Only 3775 and 3776 are accepted; the daily port
 is never a sandbox target. This leaves the interactive sandbox and its editor sessions alone.
 
 ## README recording
@@ -140,13 +140,13 @@ simulated PR detail/check/discussion, exact host/account/repository/number/body/
 link/watch commands, creation intent, failure recovery/draft retention, duplicate write
 locking through close, read-only mutation gates and keyboard/mouse confirmation/diff tests.
 No live GitHub writes. Alt+w opens Pull requests; Alt+g opens Branches/Worktrees.
-Full validation remains `bun run build` then `TERCET_SANDBOX_PORT=3776 bun run check`.
+Full validation remains `bun run build` then `T3T_SANDBOX_PORT=3776 bun run check`.
 Local comparison is explicitly labeled; remote full diff/history use the host URL.
 
 
 ## Transcript links
 
-1. Start the local bundle with `bun ./dist/tercet.js`. Open a response containing
+1. Start the local bundle with `bun ./dist/t3t.js`. Open a response containing
    `**[Textual](https://github.com/Textualize/textual)**`, a heading containing a link,
    and a bare URL. Each link should be blue and underlined; click its label or wrapped
    continuation to open it. Drag over it to select without launching anything.
@@ -159,11 +159,11 @@ Local comparison is explicitly labeled; remote full diff/history use the host UR
 
 ## Phone layout
 
-Run a sandbox (`scripts/acceptance.sh --keep`) and start tercet in a private tmux sized like
+Run a sandbox (`scripts/acceptance.sh --keep`) and start t3t in a private tmux sized like
 the phone, for example `tmux -L phone new -x 50 -y 40`, then `-x 110 -y 20`
-(`TERCET_LAYOUT` unset).
+(`T3T_LAYOUT` unset).
 
-1. At 50x40 tercet opens on Threads full width with `[Threads] [Chat]` tabs; long thread names
+1. At 50x40 t3t opens on Threads full width with `[Threads] [Chat]` tabs; long thread names
    wrap whole and no label is cut. Tapping a thread opens Chat.
 2. Tap the composer, type, send: the reply streams above the composer.
 3. Tabs switch views by tap; Esc walks Threads, Chat, then the side panel.
@@ -173,6 +173,6 @@ the phone, for example `tmux -L phone new -x 50 -y 40`, then `-x 110 -y 20`
 6. `tmux resize-window -y 20` (the keyboard coming up): the composer, its draft and `[send]`
    stay visible, and the view does not change.
 7. At 110x20 the columns stay, the header rows are gone and one action bar row remains.
-8. `TERCET_LAYOUT=full` at 50x40 gives the desktop frame; `TERCET_LAYOUT=compact` at 120x40
+8. `T3T_LAYOUT=full` at 50x40 gives the desktop frame; `T3T_LAYOUT=compact` at 120x40
    gives the compact one, pickers included.
 

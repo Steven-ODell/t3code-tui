@@ -2,14 +2,14 @@ import * as DateTime from "effect/DateTime";
 import type { OrchestrationV2ShellSnapshot, OrchestrationV2ThreadShell } from "@t3tools/contracts";
 
 /**
- * What `tercet list` and `tercet tmux` know about a thread. Pure: built from the shell snapshot,
+ * What `t3t list` and `t3t tmux` know about a thread. Pure: built from the shell snapshot,
  * so the commands and their tests share one definition of "active" and one JSON shape.
  */
 export type ThreadState = "running" | "waiting" | "failed" | "limited" | "idle";
 
 export interface ThreadRow {
   id: string;
-  /** The first eight characters of `id`; `tercet attach` accepts it. */
+  /** The first eight characters of `id`; `t3t attach` accepts it. */
   shortId: string;
   title: string;
   project: string;
@@ -35,7 +35,7 @@ export function threadState(thread: OrchestrationV2ThreadShell): ThreadState {
   return "idle";
 }
 
-/** A thread that needs a window in `tercet tmux`: working, or stopped on a question. */
+/** A thread that needs a window in `t3t tmux`: working, or stopped on a question. */
 export const isActive = (state: ThreadState) => state === "running" || state === "waiting";
 
 const iso = (at: DateTime.Utc) => new Date(DateTime.toEpochMillis(at)).toISOString();
@@ -91,7 +91,7 @@ export function resolveThread(rows: readonly ThreadRow[], query: string): Resolv
   return { kind: "none" };
 }
 
-/** The plain table `tercet list` prints: id, state, project, title; the title is never cut. */
+/** The plain table `t3t list` prints: id, state, project, title; the title is never cut. */
 export function formatTable(rows: readonly ThreadRow[]): string {
   if (!rows.length) return "No threads.";
   const cell = (text: string, width: number) => text + " ".repeat(Math.max(0, width - Bun.stringWidth(text)));

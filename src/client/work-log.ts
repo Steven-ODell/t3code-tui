@@ -22,7 +22,7 @@ const grouped = new Set([
   "web_search",
 ]);
 /**
- * Types upstream main has that tercet does not render yet; they show as unknown items. Empty this
+ * Types upstream main has that t3t does not render yet; they show as unknown items. Empty this
  * (render them, or list them below) when the vendor pin moves to a release that has them.
  */
 type NotYetRendered = "feedback_request" | "handoff_request";
@@ -344,7 +344,7 @@ export function workMessages(rows: readonly WorkRow[], expanded: ReadonlySet<str
             (a) =>
               `![${a.name.replace(/[[\]\n]/g, " ")}](${
                 a.type === "image"
-                  ? `tercet-image:${encodeURIComponent(JSON.stringify({ id: a.id, mime: a.mimeType, name: a.name }))}`
+                  ? `t3t-image:${encodeURIComponent(JSON.stringify({ id: a.id, mime: a.mimeType, name: a.name }))}`
                   : fileSourceText({
                       id: a.id,
                       mime: a.mimeType,

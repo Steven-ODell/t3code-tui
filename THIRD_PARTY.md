@@ -13,7 +13,7 @@ license text is in `vendor/t3/LICENSE`.
 
 ## Bundled packages
 
-`dist/tercet.js`, the file a global install runs, is built by `scripts/build` and inlines these
+`dist/t3t.js`, the file a global install runs, is built by `scripts/build` and inlines these
 packages along with the vendored T3 code above. All are under the MIT License (per their
 `package.json`); after `bun install`, most ship the full text in `node_modules/<package>/LICENSE`.
 
@@ -33,11 +33,11 @@ The bundle also inlines the English (US) spelling dictionary from `dictionary-en
 derived from SCOWL (Kevin Atkinson and others) and licensed MIT and BSD; the full text, with each
 contributor's notice, is in `node_modules/dictionary-en/license`.
 
-`@opentui/core` is not bundled; Bun installs it next to tercet as a normal dependency.
+`@opentui/core` is not bundled; Bun installs it next to t3t as a normal dependency.
 
 ## Read aloud (downloaded on request, not bundled)
 
-`tercet readback setup` downloads these at the user's request. tercet does not ship them, and
+`t3t readback setup` downloads these at the user's request. t3t does not ship them, and
 nothing is fetched until the user runs that command and confirms.
 
 | Component     | Source                                                                   | License    |
@@ -50,6 +50,6 @@ by [hexgrad](https://github.com/hexgrad/kokoro), which is Apache-2.0 licensed; `
 copyright (c) 2025 thewh1teagle. pip also installs the dependencies of `kokoro-onnx` into the
 venv, each under its own license, among them `onnxruntime` (MIT), `numpy` (BSD),
 `espeakng-loader` (MIT, loads the eSpeak NG library, GPL-3.0) and `phonemizer` (GPL-3.0 or
-later). tercet only starts the venv's Python as a separate process and links none of it.
+later). t3t only starts the venv's Python as a separate process and links none of it.
 
 This project is a community client. It is not made or endorsed by T3 Tools Inc.

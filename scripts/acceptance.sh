@@ -27,10 +27,10 @@ if sandbox_port_busy; then
 fi
 
 t3=$(sandbox_install)
-dir=$(mktemp -d /tmp/tercet-sandbox.XXXXXX)
-server_job="tercet-acceptance-server-$$"
-run_job="tercet-acceptance-run-$$"
-socket="tercet-acceptance-$$"
+dir=$(mktemp -d /tmp/t3t-sandbox.XXXXXX)
+server_job="t3t-acceptance-server-$$"
+run_job="t3t-acceptance-run-$$"
+socket="t3t-acceptance-$$"
 status=1
 
 cleanup() {
@@ -41,8 +41,8 @@ cleanup() {
   if [[ $keep == 1 && $status == 0 ]]; then
     cat <<EOF
 Sandbox left up on $SANDBOX_URL (bgrun job $server_job, data $dir).
-  TERCET_SANDBOX_DIR=$dir HOME=$dir bun $root/src/main.tsx --url $SANDBOX_URL --token-file $dir/token
-  Stop it: TERCET_SANDBOX_DIR=$dir TERCET_SANDBOX_JOB=$server_job $root/scripts/sandbox.sh down && rm -rf $dir
+  T3T_SANDBOX_DIR=$dir HOME=$dir bun $root/src/main.tsx --url $SANDBOX_URL --token-file $dir/token
+  Stop it: T3T_SANDBOX_DIR=$dir T3T_SANDBOX_JOB=$server_job $root/scripts/sandbox.sh down && rm -rf $dir
 EOF
     return
   fi
@@ -59,11 +59,11 @@ sandbox_token "$dir" "$t3"
 
 out="$dir/screens"
 [[ $record == 1 ]] && out="$root/acceptance"
-# The recorded screens have no [mic] button. Tercet hides built-in dictation over SSH, so an SSH
+# The recorded screens have no [mic] button. t3t hides built-in dictation over SSH, so an SSH
 # marker keeps a local microphone tool (pw-record, arecord...) from changing them.
 bgrun -t 300s -C "$root" "$run_job" -- env -u TMUX -u TMUX_PANE SSH_CONNECTION="acceptance 0 0 0" \
-  TERCET_SANDBOX_DIR="$dir" TERCET_ACCEPTANCE_TMUX="$socket" \
-  TERCET_ACCEPTANCE_OUT="$out" TERCET_ACCEPTANCE_RECORD="$record" HOME="$dir" \
+  T3T_SANDBOX_DIR="$dir" T3T_ACCEPTANCE_TMUX="$socket" \
+  T3T_ACCEPTANCE_OUT="$out" T3T_ACCEPTANCE_RECORD="$record" HOME="$dir" \
   python3 "$root/scripts/acceptance.py" >/dev/null
 record_dir=$(bgrun_record "$run_job")
 for ((i = 0; i < 3000; i++)); do

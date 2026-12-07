@@ -22,7 +22,7 @@ export async function connectLive(
     return { error: `${title}\n${lines.join("\n")}` };
   }
   const warning = compatWarning(result);
-  if (warning) console.error(`tercet: warning: ${warning}`);
+  if (warning) console.error(`t3t: warning: ${warning}`);
   client.start();
   // A rejected token will not turn live by waiting; report it now instead of after 30 s.
   let unsubscribe = () => {};
@@ -83,14 +83,14 @@ async function withClient(
     config = await connectionConfig(args, readOptional);
   } catch (error) {
     if (error instanceof SettingsError || error instanceof ConfigError) {
-      console.error(`tercet: ${error.message}`);
+      console.error(`t3t: ${error.message}`);
       return 1;
     }
     throw error;
   }
   const live = await connectLive(config);
   if ("error" in live) {
-    console.error(`tercet: ${live.error}`);
+    console.error(`t3t: ${live.error}`);
     return 1;
   }
   try {
@@ -108,7 +108,7 @@ async function waitForSnapshot(client: Client, timeoutMs = 5000) {
     await Bun.sleep(25);
 }
 
-export const LIST_USAGE = `Usage: tercet list [--json] [--all] [connection options]
+export const LIST_USAGE = `Usage: t3t list [--json] [--all] [connection options]
 
 Print the threads on the server and exit. The default is a table; --json prints one JSON array
 with id, shortId, title, project, state, pinned, archived, provider, model, branch and updatedAt.
@@ -132,7 +132,7 @@ export async function runList(args: string[]): Promise<number> {
 
 export interface TmuxWindow {
   id: string;
-  /** The `@tercet-thread` option tercet set when it opened the window, or "" for another one. */
+  /** The `@t3t-thread` option t3t set when it opened the window, or "" for another one. */
   threadId: string;
   /** The window a client of the session is looking at right now. */
   viewed: boolean;
@@ -144,7 +144,7 @@ export interface WindowPlan {
 }
 
 /**
- * What `tercet tmux` should do to reach "one window per active thread". Pure: `idleMs` says how
+ * What `t3t tmux` should do to reach "one window per active thread". Pure: `idleMs` says how
  * long each thread has been out of the active set, `dismissed` holds threads whose window the
  * user closed while the thread was still working (they stay closed until the thread settles).
  * A window is closed when its thread is gone from the list, or idle past `graceMs` and not the
@@ -180,24 +180,24 @@ export function planWindows(
 export const shellQuote = (word: string) =>
   /^[A-Za-z0-9_@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
 
-/** How to start another tercet: the compiled binary itself, or `bun <script>` from a checkout. */
+/** How to start another t3t: the compiled binary itself, or `bun <script>` from a checkout. */
 export function selfCommand(): string[] {
   const compiled = Bun.main.startsWith("/$bunfs/") || Bun.main.startsWith("B:/~BUN");
   return compiled ? [process.execPath] : [process.execPath, Bun.main];
 }
 
-export const TMUX_USAGE = `Usage: tercet tmux [--watch] [--session NAME] [--socket NAME] [--keep] [connection options]
+export const TMUX_USAGE = `Usage: t3t tmux [--watch] [--session NAME] [--socket NAME] [--keep] [connection options]
 
 Put every active thread (running, or waiting for an answer) in its own window of a tmux session,
-each running \`tercet attach THREAD\`, then exit. Windows already there are left alone.
+each running \`t3t attach THREAD\`, then exit. Windows already there are left alone.
 
   --watch           Stay running: open a window when a thread starts working and, unless --keep,
                     close it once the thread has been idle for 30 seconds and nobody is looking at it
-  --session NAME    The tmux session (default tercet); it is created when the first window opens
+  --session NAME    The tmux session (default t3t); it is created when the first window opens
   --socket NAME     Use \`tmux -L NAME\` instead of the default server
   --keep            Never close windows
 
-Attach with \`tmux attach -t tercet\` (or \`tmux switch-client -t tercet\` from inside tmux).
+Attach with \`tmux attach -t t3t\` (or \`tmux switch-client -t t3t\` from inside tmux).
 A window you close while its thread still works stays closed until the thread settles.`;
 
 type Tmux = (...args: string[]) => { code: number; out: string; err: string };
@@ -223,7 +223,7 @@ function listWindows(tmux: Tmux, session: string): TmuxWindow[] | null {
     "-t",
     `=${session}`,
     "-F",
-    "#{window_id}\t#{@tercet-thread}\t#{window_active}\t#{session_attached}",
+    "#{window_id}\t#{@t3t-thread}\t#{window_active}\t#{session_attached}",
   );
   if (listed.code !== 0) return null;
   return listed.out
@@ -248,11 +248,11 @@ function openWindow(
     ? tmux("new-window", "-d", "-P", "-F", "#{window_id}", "-t", `=${session}:`, "-n", name, command)
     : tmux("new-session", "-d", "-P", "-F", "#{window_id}", "-s", session, "-n", name, command);
   if (made.code !== 0) {
-    console.error(`tercet: tmux: ${made.err.trim() || "could not open a window"}`);
+    console.error(`t3t: tmux: ${made.err.trim() || "could not open a window"}`);
     return null;
   }
   const id = made.out.trim();
-  tmux("set-option", "-w", "-t", id, "@tercet-thread", row.id);
+  tmux("set-option", "-w", "-t", id, "@t3t-thread", row.id);
   return id;
 }
 
@@ -267,13 +267,13 @@ export async function runTmux(args: string[]): Promise<number> {
     ["--session", "--socket"] as const,
   );
   const connArgs = rest;
-  const session = values.get("--session") ?? "tercet";
+  const session = values.get("--session") ?? "t3t";
   const socket = values.get("--socket");
   const watch = found.has("--watch");
   const prune = !found.has("--keep");
   const tmux = tmuxRunner(socket);
   if (tmux("-V").code !== 0) {
-    console.error("tercet: tmux is not on PATH, so there is nothing to put the windows in");
+    console.error("t3t: tmux is not on PATH, so there is nothing to put the windows in");
     return 1;
   }
   return withClient(connArgs, async (client) => {
@@ -326,8 +326,8 @@ export async function runTmux(args: string[]): Promise<number> {
       );
       console.log(
         active.length
-          ? `tercet: ${first} new window${first === 1 ? "" : "s"} for ${active.length} active thread${active.length === 1 ? "" : "s"} in tmux session "${session}"`
-          : `tercet: no active threads right now`,
+          ? `t3t: ${first} new window${first === 1 ? "" : "s"} for ${active.length} active thread${active.length === 1 ? "" : "s"} in tmux session "${session}"`
+          : `t3t: no active threads right now`,
       );
       if (!watch) {
         if (active.length)
@@ -363,7 +363,7 @@ export function attachWhenReady(client: Client, query: string, fail: (message: s
       const rows = threadRows(snapshot, { all: true });
       const found = resolveThread(rows, query);
       if (found.kind === "found") client.openThread(found.row.id as never);
-      else if (found.kind === "none") fail(`no thread matches "${query}"; \`tercet list\` shows them`);
+      else if (found.kind === "none") fail(`no thread matches "${query}"; \`t3t list\` shows them`);
       else
         fail(
           `"${query}" matches ${found.rows.length} threads:\n${found.rows

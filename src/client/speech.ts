@@ -1,4 +1,4 @@
-// T3's speech service over HTTP, with the same bearer token the rest of tercet uses. Upstream's
+// T3's speech service over HTTP, with the same bearer token the rest of t3t uses. Upstream's
 // client-runtime has helpers for this (`voice-input/environment.ts`), but they sit on its HTTP API
 // client and DPoP signer; two plain requests need neither, and the wire format comes from upstream's
 // own `encodeSpeechPcmRequest`. Only the server's own speech model is supported: no cloud

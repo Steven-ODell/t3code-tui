@@ -80,7 +80,7 @@ test("placed image ids are tracked, a whole-image delete forgets one, and the cl
   expect([...out.images]).toEqual(["3"]);
   expect(kittyDeletePlacements(out.images)).toBe("\x1b_Ga=d,d=i,i=3,q=2\x1b\\");
 });
-test("hidden by a tmux switch: clears on the clients that stopped showing tercet, repaints on return", async () => {
+test("hidden by a tmux switch: clears on the clients that stopped showing t3t, repaints on return", async () => {
   const events: string[] = [];
   let showing = ["/dev/pts/1", "/dev/pts/2"];
   let focus = () => {};
@@ -94,7 +94,7 @@ test("hidden by a tmux switch: clears on the clients that stopped showing tercet
     onBlur: (f) => (blur = f),
     hasImages: () => false,
   });
-  // The terminal window lost focus; both clients still show tercet, so nothing is cleared.
+  // The terminal window lost focus; both clients still show t3t, so nothing is cleared.
   blur();
   await settle();
   focus();
@@ -104,7 +104,7 @@ test("hidden by a tmux switch: clears on the clients that stopped showing tercet
   showing = ["/dev/pts/1"];
   blur();
   await settle();
-  // Client 1 still shows tercet, so it is redrawn.
+  // Client 1 still shows t3t, so it is redrawn.
   expect(events).toEqual(["clear /dev/pts/2", "repaint"]);
   events.length = 0;
   showing = ["/dev/pts/1", "/dev/pts/2"];

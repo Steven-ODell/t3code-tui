@@ -6,14 +6,14 @@ import { join } from "node:path";
 // Real tmux, off-screen: an "outer" private tmux server stands in for ghostty. Its pane runs
 // `script`, which attaches a client of an "inner" private server (common tmux: focus-events on,
 // allow-passthrough on) and logs every byte that client's terminal receives. Inner session A runs a
-// stand-in for tercet that wires clearKittyWhenHidden to real focus events, real tmux and the
+// stand-in for t3t that wires clearKittyWhenHidden to real focus events, real tmux and the
 // real client tty, and repaints with a passthrough placement. Switching the client away must put
 // the delete on the client's tty; coming back must repaint; a terminal-only blur must not clear.
 const tmux = Bun.which("tmux");
 const script = Bun.which("script");
 const ready = !!tmux && !!script && process.platform === "linux";
-const outer = `tercet-hide-o-${process.pid}`;
-const inner = `tercet-hide-i-${process.pid}`;
+const outer = `t3t-hide-o-${process.pid}`;
+const inner = `t3t-hide-i-${process.pid}`;
 let dir = "";
 const DELETE = "\x1b_Ga=d,d=i,i=7,q=2\x1b\\";
 const PLACE = "\x1b_Ga=p,i=7,p=1,c=4,r=2,q=2\x1b\\";
@@ -38,7 +38,7 @@ const count = (text: string, part: string) => text.split(part).length - 1;
 
 beforeAll(async () => {
   if (!ready) return;
-  dir = await mkdtemp(join(tmpdir(), "tercet-hide-rig-"));
+  dir = await mkdtemp(join(tmpdir(), "t3t-hide-rig-"));
   await writeFile(
     join(dir, "inner.conf"),
     "set -g focus-events on\nset -g allow-passthrough on\nset -g status off\n",
@@ -112,7 +112,7 @@ afterAll(async () => {
 });
 
 test.skipIf(!ready)(
-  "a real tmux session or window switch clears tercet's placements on the client tty and repaints on return",
+  "a real tmux session or window switch clears t3t's placements on the client tty and repaints on return",
   async () => {
     const client = async () => (await tm(inner, "list-clients", "-F", "#{client_tty}")).trim();
     expect(await waitFor(async () => (await client()) !== "")).toBe(true);
@@ -146,7 +146,7 @@ test.skipIf(!ready)(
 );
 
 test.skipIf(!ready)(
-  "with a second client still on tercet, the one that switches away is cleared on its own tty",
+  "with a second client still on t3t, the one that switches away is cleared on its own tty",
   async () => {
     const ttys = async () =>
       (await tm(inner, "list-clients", "-F", "#{client_tty}")).trim().split("\n").filter(Boolean);
@@ -170,7 +170,7 @@ test.skipIf(!ready)(
 
     await tm(inner, "switch-client", "-c", second, "-t", "B");
     expect(await waitFor(async () => count(await secondLog(), DELETE) === 1)).toBe(true);
-    // The client still on tercet keeps (or redraws) its images and gets no delete.
+    // The client still on t3t keeps (or redraws) its images and gets no delete.
     expect(await waitFor(async () => count(await log(), PLACE) > places)).toBe(true);
     expect(count(await log(), DELETE)).toBe(deletes);
 

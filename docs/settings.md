@@ -1,17 +1,17 @@
 # Settings
 
-tercet reads one file: `$XDG_CONFIG_HOME/tercet/settings.json`, or
-`~/.config/tercet/settings.json` when `XDG_CONFIG_HOME` is unset. Without the file tercet runs on
-defaults and prints one line pointing here and to `tercet doctor`.
+t3t reads one file: `$XDG_CONFIG_HOME/t3t/settings.json`, or
+`~/.config/t3t/settings.json` when `XDG_CONFIG_HOME` is unset. Without the file t3t runs on
+defaults and prints one line pointing here and to `t3t doctor`.
 
 The file is JSON with comments: `//` and `/* */` comments and trailing commas are allowed. Every
-key is optional. A key tercet does not know is ignored, so a file written for a newer tercet
-still starts an older one; `tercet doctor` lists each ignored key with its line, which is how
+key is optional. A key t3t does not know is ignored, so a file written for a newer t3t
+still starts an older one; `t3t doctor` lists each ignored key with its line, which is how
 you find a typo. A wrong type or value stops startup with one line that names the file, the line
 and the key (wrapped here, one line on screen):
 
 ```
-tercet: settings error in /home/you/.config/tercet/settings.json:3: theme.accent: expected a
+t3t: settings error in /home/you/.config/t3t/settings.json:3: theme.accent: expected a
 "#rrggbb" color, got "purple"
 ```
 
@@ -23,12 +23,12 @@ Command-line flags (`--url`, `--base-dir`, `--token-file`) win over the file. Se
 ```jsonc
 {
   "server": {
-    // The T3 server. Without it tercet reads <baseDir>/userdata/server-runtime.json,
+    // The T3 server. Without it t3t reads <baseDir>/userdata/server-runtime.json,
     // then falls back to http://127.0.0.1:3773.
     "url": "http://127.0.0.1:3773",
     // "~/" is your home; other relative paths are relative to this directory.
-    "tokenFile": "~/.config/tercet/token",
-    // The t3 command tercet runs to issue the first token. Only needed when it is not on PATH;
+    "tokenFile": "~/.config/t3t/token",
+    // The t3 command t3t runs to issue the first token. Only needed when it is not on PATH;
     // on Windows this is t3.cmd, often %APPDATA%\npm\t3.cmd.
     "t3Command": "t3",
     "baseDir": "~/.t3",
@@ -52,7 +52,7 @@ Command-line flags (`--url`, `--base-dir`, `--token-file`) win over the file. Se
     "hints": true,
   },
   "theme": { "preset": "cyberdream", "accent": "#b07cf5" },
-  // Rebind commands by name; "none" unbinds. `tercet keys` prints the result.
+  // Rebind commands by name; "none" unbinds. `t3t keys` prints the result.
   "keys": { "palette": "Ctrl+k", "focusUp": "Alt+k" },
   // "nerd" needs a Nerd Font; "ascii" draws nothing outside ASCII.
   "icons": "unicode",
@@ -116,18 +116,18 @@ Command-line flags (`--url`, `--base-dir`, `--token-file`) win over the file. Se
 "Read from" is the build step that starts using a key. Keys for later steps are already checked,
 so a wrong value shows up now rather than later.
 
-If tercet says it cannot find `t3`, set `server.t3Command` to its full path (`npm root -g` shows where
-npm puts it; on Windows look for `t3.cmd` in `%APPDATA%\npm`). Without the setting tercet looks on PATH,
+If t3t says it cannot find `t3`, set `server.t3Command` to its full path (`npm root -g` shows where
+npm puts it; on Windows look for `t3.cmd` in `%APPDATA%\npm`). Without the setting t3t looks on PATH,
 then in the usual npm, bun, pnpm, mise and Homebrew folders. In the settings file write Windows paths with forward slashes
-(`C:/Users/you/AppData/Roaming/npm/t3.cmd`) or doubled backslashes. `tercet doctor` prints a `t3 command`
+(`C:/Users/you/AppData/Roaming/npm/t3.cmd`) or doubled backslashes. `t3t doctor` prints a `t3 command`
 row before the first token exists.
 
-A token file you name in `server.tokenFile` or `--token-file` is yours: tercet reads it but never
+A token file you name in `server.tokenFile` or `--token-file` is yours: t3t reads it but never
 issues a new token into it or changes its permissions.
 
 The default token file holds the credential for the T3 server on this machine, so it is only
 used for loopback addresses (`localhost`, `127.x.x.x`, `[::1]`). A server anywhere else needs
-`https://` and a token file you name; tercet refuses to start otherwise.
+`https://` and a token file you name; t3t refuses to start otherwise.
 
 ## Favorites
 
@@ -145,8 +145,8 @@ options, and "Save as favorite defaults" writes the entry to the settings file. 
 rest of the file (comments and other keys) as is; comments inside the favorites list itself are
 lost on a save.
 
-When `defaults.favorites` is non-empty it is the favorites list for tercet. When it is empty or
-absent, tercet shows the T3 server's favorites; the first favorite saved from tercet copies the
+When `defaults.favorites` is non-empty it is the favorites list for t3t. When it is empty or
+absent, t3t shows the T3 server's favorites; the first favorite saved from t3t copies the
 list already shown into the file.
 
 ### Auto favorites and model discovery
@@ -166,7 +166,7 @@ is a provider instance id and `model` may use `*` as a wildcard:
 Matching models show in the favorites group, after the ones in `favorites` and in the server's
 catalog order, with the model's own default options. To drop one, remove or narrow the pattern.
 
-Tercet asks the server to re-read its model catalogs when it starts, every 5 minutes, and each time
+t3t asks the server to re-read its model catalogs when it starts, every 5 minutes, and each time
 the model picker opens, so a model you add to OpenCode, Ollama or llama.cpp, or one a provider
 releases, appears without restarting anything. An older server, or one that is offline, just keeps
 the catalog it has.
@@ -187,11 +187,11 @@ action has a tap: the Menu sheet lists each command with its key.
 Under 70 columns compact shows one view at a time; tapping a thread opens Chat. At 70 columns
 or more with under 24 rows (a landscape phone) the columns stay and only the chrome slims.
 
-`TERCET_LAYOUT=auto|compact|full` in the environment wins over the setting, so one machine can
+`T3T_LAYOUT=auto|compact|full` in the environment wins over the setting, so one machine can
 force a layout for one session without editing the file:
 
 ```bash
-TERCET_LAYOUT=compact tercet
+T3T_LAYOUT=compact t3t
 ```
 
 ## Theme
@@ -216,13 +216,13 @@ TERCET_LAYOUT=compact tercet
 | `auto`             | asks the terminal for its background color: `light` on a light one, else `cyberdream` |
 
 The named palettes use their published colors. Where one would put text under 3.6:1 contrast on
-its own background (Catppuccin Latte's yellow, for example), tercet darkens or lightens just that
+its own background (Catppuccin Latte's yellow, for example), t3t darkens or lightens just that
 color until it reads.
 
 `auto` sends the terminal an OSC 11 background query at startup. Most terminals answer, and so
-does tmux. When nothing answers, tercet reads `COLORFGBG`, and when that is missing too it picks
-`cyberdream`. `tercet doctor` shows what `auto` chose and why. The choice is made once at startup;
-it does not follow a terminal that switches between light and dark while tercet runs.
+does tmux. When nothing answers, t3t reads `COLORFGBG`, and when that is missing too it picks
+`cyberdream`. `t3t doctor` shows what `auto` chose and why. The choice is made once at startup;
+it does not follow a terminal that switches between light and dark while t3t runs.
 
 `theme.accent` replaces the preset's accent (focus, titles, buttons). Presets and the accent
 apply at startup.
@@ -231,7 +231,7 @@ apply at startup.
 
 To have every message you send start with where you typed it (useful when you type from more
 than one machine), set `messageTag`. It is off unless `local` or `ssh` is set. `local` is used
-when you type on the machine tercet runs on; `ssh` when you type over SSH, with `{client}`
+when you type on the machine t3t runs on; `ssh` when you type over SSH, with `{client}`
 replaced by the client's name from `clients` (else its address). A message that already starts
 with `<from ` is not tagged again, and queued edits are left as they are:
 
@@ -245,7 +245,7 @@ with `<from ` is not tagged again, and queued edits are left as they are:
 
 ## Keys
 
-`tercet keys` prints the cheat sheet for your settings file, the same one `?` shows inside tercet. Each
+`t3t keys` prints the cheat sheet for your settings file, the same one `?` shows inside t3t. Each
 entry in `keys` names a command and the key for it:
 
 ```jsonc
@@ -272,22 +272,22 @@ transcript's Y T X F O, vim's G, V, Ctrl+d and Ctrl+u, each target's capital, an
 Ctrl+s, Ctrl+x, Ctrl+g, Ctrl+v, Alt+p and Alt+Backspace:
 
 ```
-tercet: settings error in /home/you/.config/tercet/settings.json:3: keys.palette: Ctrl+k is bound to both palette and focusUp; rebind one of them
+t3t: settings error in /home/you/.config/t3t/settings.json:3: keys.palette: Ctrl+k is bound to both palette and focusUp; rebind one of them
 ```
 
 Pane keys (vim motions, list movement) are not rebindable.
 
 ### Keys that depend on the terminal
 
-- **Alt** reaches tercet as Esc followed by the key. Most Linux terminals do this by default. On
+- **Alt** reaches t3t as Esc followed by the key. Most Linux terminals do this by default. On
   macOS turn it on: Terminal "Use Option as Meta key", iTerm2 "Left Option key: Esc+", ghostty
   `macos-option-as-alt = true`, kitty `macos_option_as_alt yes`. Steer (Alt+Enter) needs it too.
 - **Ctrl+Shift+letter** is only distinct from Ctrl+letter with the kitty keyboard protocol, which
-  tercet asks for at startup (kitty, ghostty, foot, WezTerm, recent Alacritty and iTerm2 with CSI u
+  t3t asks for at startup (kitty, ghostty, foot, WezTerm, recent Alacritty and iTerm2 with CSI u
   reporting on), or xterm's `modifyOtherKeys`. Elsewhere Ctrl+Shift+p arrives as Ctrl+p. Inside
   tmux it also needs `set -s extended-keys on`. Some terminals keep Ctrl+Shift combinations for
   themselves (ghostty takes Ctrl+Shift+Enter, which is why steer is Alt+Enter).
-- **Ctrl+/** is sent as Ctrl+_ by terminals without the kitty protocol; tercet treats the two as
+- **Ctrl+/** is sent as Ctrl+_ by terminals without the kitty protocol; t3t treats the two as
   one key.
 - **Ctrl+j, Ctrl+h, Ctrl+i, Ctrl+m** are the same bytes as Linefeed, Backspace, Tab and Enter
   without the kitty protocol. Ctrl+j (pane down) then only works from the transcript, where a
@@ -320,7 +320,7 @@ keeps `Ctrl+c` as interrupt.
 
 - `unicode` (default): single-cell symbols most fonts have; color tells file types apart.
 - `nerd`: Nerd Font icons per file type and model. The font must be in the terminal that draws
-  them, which over SSH is the machine you type on. `tercet doctor` warns when it finds no Nerd Font.
+  them, which over SSH is the machine you type on. `t3t doctor` warns when it finds no Nerd Font.
 - `ascii`: no character outside ASCII anywhere in the UI. Borders, arrows, separators and the
   spinner turn into `+ - | > v ^ *` and the like, cell for cell, so the layout is unchanged.
   Text from threads is left alone except for those same characters.
@@ -337,11 +337,11 @@ image draws is the first rung that works:
 | `blocks` | the image drawn in colored block characters                     | anything else                                                        |
 | `none`   | a placeholder: name, dimensions or duration, size, and `[open]` | never with `auto`, except with `"icons": "ascii"`                    |
 
-At startup tercet asks the terminal (a Kitty graphics query and Device Attributes, 300 ms at most).
+At startup t3t asks the terminal (a Kitty graphics query and Device Attributes, 300 ms at most).
 `TERM_PROGRAM`, `KITTY_WINDOW_ID` and `TERM` count only when the terminal does not answer. Inside
-tmux the answer would be tmux's own, so tercet reads tmux's `allow-passthrough` and the outer
+tmux the answer would be tmux's own, so t3t reads tmux's `allow-passthrough` and the outer
 terminal's name instead. With passthrough off images fall back to blocks, and the first image
-puts the fix on the status line once (`tercet doctor` shows it too):
+puts the fix on the status line once (`t3t doctor` shows it too):
 
 ```
 set -g allow-passthrough on
@@ -360,20 +360,20 @@ looked up on each click, including when switching between local and SSH tmux cli
 an SSH-aware opener, remote playback reports an error; it never falls back to the server's
 desktop. An explicit `launchers.player` keeps control of its own routing, with the file or URL
 in `{path}` as before. The opener controls file transfer; this adds no streaming server. With
-`"video": "terminal"` and `mpv` installed, tercet steps aside and mpv plays inside the terminal
+`"video": "terminal"` and `mpv` installed, t3t steps aside and mpv plays inside the terminal
 (`--vo=kitty`, `sixel`, or `tct` in tmux and on the blocks rung) until you quit it. Audio works
 the same way without a frame; other files open with the opener.
 
 A page the agent rendered (T3's `html_render`) shows as a screenshot, taken off-screen with
 headless `chromium`, instead of only an `[open]` link. Enter still opens the page itself in the
 browser. Shots are on by default and need an image rung other than `none`. `"pageShots": false`
-under `media` turns them off. The environment wins over the file: `TERCET_PAGE_SHOTS=0` turns
-them off for one run, `TERCET_PAGE_SHOTS=1` turns them on.
+under `media` turns them off. The environment wins over the file: `T3T_PAGE_SHOTS=0` turns
+them off for one run, `T3T_PAGE_SHOTS=1` turns them on.
 
 ## Command templates
 
 Every launcher, command and target is a program name (`"nvim"`) or an argument list
-(`["tmux", "new-window", "-c", "{cwd}"]`). tercet runs it directly, without a shell, and fills each
+(`["tmux", "new-window", "-c", "{cwd}"]`). t3t runs it directly, without a shell, and fills each
 placeholder inside the one argument it appears in. Text from a thread therefore stays a single
 argument, whatever quotes or semicolons it holds.
 
@@ -384,7 +384,7 @@ argument, whatever quotes or semicolons it holds.
 | `{path}`    | the file to open, edit or send                                              |
 | `{url}`     | the link to open (for `opener` on a file, the file's path)                  |
 | `{mime}`    | the clipboard type, `text/plain` or an image type                           |
-| `{sshHost}` | the address you type from when tercet runs over SSH, else empty (see below) |
+| `{sshHost}` | the address you type from when t3t runs over SSH, else empty (see below) |
 
 `{{` is a literal `{`. Each template takes only its own placeholders, and any other name is an
 error at startup. A template with no placeholders gets its target appended, so `"nvim"` opens
@@ -400,7 +400,7 @@ argument and read it as `"$1"`:
 
 `{sshHost}` is looked up only when a template mentions it. Inside tmux it comes from the most
 recently active client's `SSH_CONNECTION` (so a session shared between two machines follows the
-one you typed on last), otherwise from tercet's own `SSH_CONNECTION`.
+one you typed on last), otherwise from t3t's own `SSH_CONNECTION`.
 
 ### Commands
 
@@ -428,7 +428,7 @@ its button label. Y, T, X, F, O, G and V are taken, and a target may not be call
 
 ### Clipboard and opener
 
-For a local terminal, without `commands.copy` and `commands.paste`, tercet uses the first tool it finds:
+For a local terminal, without `commands.copy` and `commands.paste`, t3t uses the first tool it finds:
 
 1. `wl-copy`/`wl-paste` when `WAYLAND_DISPLAY` is set (text and images)
 2. `xclip` when `DISPLAY` is set (text and images), then `xsel` (text only)
@@ -451,7 +451,7 @@ confirmed local. Inside tmux this is checked on every action using the most rece
 client's environment (Linux /proc); an unknown client never falls back to the server clipboard.
 When tmux allows passthrough, OSC 52 is wrapped for the outer terminal. Otherwise tmux must
 support OSC 52 forwarding (`set-clipboard` on and the terminal's `Ms` capability);
-a blocked terminal write cannot be acknowledged or detected by tercet.
+a blocked terminal write cannot be acknowledged or detected by t3t.
 
 Remote Paste does not query the terminal clipboard: many terminals prohibit those reads.
 It reports a hint to use the terminal's Paste shortcut (usually Ctrl+Shift+V on Linux/Windows,
@@ -487,34 +487,34 @@ paths are read on this machine.
 | ------------------- | --------------------------------------------------------------------- |
 | `--url ORIGIN`      | The T3 server, e.g. `http://127.0.0.1:3773`. Wins over `server.url`.  |
 | `--base-dir DIR`    | The server's data directory (default `~/.t3`).                        |
-| `--token-file PATH` | Read the token from this file. tercet never rewrites or chmods it.    |
+| `--token-file PATH` | Read the token from this file. t3t never rewrites or chmods it.    |
 | `--read-only`       | No writes: sending, shell, run, open and copy-to actions are blocked. |
 | `--ignore-version`  | Start on a server with another protocol, or without a version.        |
 | `--dump-status`     | Connect, print `live threads=N` and exit, with no TUI.                |
 | `--hello`           | A server-free demo screen for checking the terminal.                  |
-| `--version`         | Print tercet's version and the T3 server versions it supports.        |
+| `--version`         | Print t3t's version and the T3 server versions it supports.        |
 | `--help`, `-h`      | Print the flags and exit.                                             |
 
-tercet checks the server before it opens. Only two things stop it: a server it cannot reach (it
+t3t checks the server before it opens. Only two things stop it: a server it cannot reach (it
 checks again every 2 s) and a server on another orchestration protocol, which client-runtime would
 refuse anyway. A server that reports no version also stops, because client-runtime cannot read
 its descriptor. A version outside the tested range (now `>=0.1.9 <0.2.0`, tested on 0.1.9) starts
 normally under a one-line banner, "Built for T3 0.1.9, you're on 0.2.0: some things may not
 work." `Alt+x` (the `dismissNotice` key) or a click hides it for the session. `--ignore-version`,
 or `"ignoreVersion": true` under `server`, gets past a protocol mismatch or a missing version at
-your own risk. `"hideWarning": true` under `server` never draws the banner; a server tercet
+your own risk. `"hideWarning": true` under `server` never draws the banner; a server t3t
 refuses to open on still shows its full-screen message.
 
-## tercet doctor
+## t3t doctor
 
-`tercet doctor` prints what tercet found on this machine: OS, terminal, tmux and whether
+`t3t doctor` prints what t3t found on this machine: OS, terminal, tmux and whether
 `allow-passthrough` is on, image support, clipboard tools, the opener, `ffmpeg` and `mpv`, the
-server, its version and whether tercet supports it, the token file, and which optional actions work.
-`tercet doctor --json` prints the same as JSON. It takes the same `--url`, `--base-dir` and
-`--token-file` flags as tercet, reads but never changes anything, and always exits 0.
+server, its version and whether t3t supports it, the token file, and which optional actions work.
+`t3t doctor --json` prints the same as JSON. It takes the same `--url`, `--base-dir` and
+`--token-file` flags as t3t, reads but never changes anything, and always exits 0.
 
 Each line starts with `ok`, `!!` (worth a look) or `-` (just information). The action rows
-follow the same chains tercet runs with, and a command that is not set up is `-`.
+follow the same chains t3t runs with, and a command that is not set up is `-`.
 
 ## Spell check
 
@@ -531,14 +531,14 @@ word to `spell.dictionary` (one word per line, edit it by hand if you like); `Ig
 you quit.
 
 ```jsonc
-"spell": { "enabled": true, "dictionary": "~/.config/tercet/dictionary.txt" }
+"spell": { "enabled": true, "dictionary": "~/.config/t3t/dictionary.txt" }
 ```
 
 Set `"enabled": false` to turn it all off. Other languages are not supported yet.
 
 ## Dictation
 
-Without `commands.dictation`, tercet captures local audio and uses the connected T3 server's
+Without `commands.dictation`, t3t captures local audio and uses the connected T3 server's
 speech model. You need a local recorder ([capture dependencies](install.md#dictation-capture)).
 In T3's web app, open Settings → Voice to install/select a model first. The
 upstream default is Parakeet Unified English 0.6B (731 MB, English only).
@@ -554,7 +554,7 @@ upstream default is Parakeet Unified English 0.6B (731 MB, English only).
 Recording stops at five minutes. Audio is held in memory, discarded on cancellation, and
 uploaded only after stopping. Press mic while transcribing to abort and discard the result.
 Late text goes to the original thread's draft, preserving edits made during transcription.
-Esc cancels built-in dictation from the composer. Closing tercet terminates its recorder.
+Esc cancels built-in dictation from the composer. Closing t3t terminates its recorder.
 
 Only the server's local speech model is supported: no cloud providers, post-processing,
 streaming or SSH audio forwarding. In SSH sessions automatic capture is disabled; an explicit
@@ -574,24 +574,24 @@ avoids loading plugins; to use your own configuration, set:
 This argv template accepts `{cwd}` and `{path}`; paths with spaces remain one argument.
 A bare program name gets the absolute file path appended. This command must stay in the
 foreground and use a terminal UI. `commands.editor` and `launchers.editor` still control
-only the external launcher (`o`). Settings apply on the next Tercet start.
+only the external launcher (`o`). Settings apply on the next t3t start.
 
 One editor session stays pinned to its launch workspace until its process exits. Hiding it,
 changing panels or switching threads preserves its buffers. `Alt+r` resumes it; `Alt+h` leaves
 focus and `Alt+c` hides it. App quit is blocked until the editor exits. Forced termination,
 crash or machine shutdown can still interrupt it; use the editor's own swap/recovery support.
-There is no persistent editor session after Tercet exits. Local loopback connections only:
-run Tercet through SSH on the server host. A forwarded loopback port is not supported.
+There is no persistent editor session after t3t exits. Local loopback connections only:
+run t3t through SSH on the server host. A forwarded loopback port is not supported.
 Read-only mode blocks launch before any PTY or file access.
 
 ### External editor: system default, windows and tmux
 
 The Files panel's **o External editor** selects `commands.editor` first, then
 `launchers.editor`, then the environment's `VISUAL`, then `EDITOR`. There is no automatic
-Neovim fallback for external editing. With no editor set, Tercet asks you to set VISUAL/EDITOR
-in your shell profile or set launchers.editor in this file. Restart Tercet after changing it.
+Neovim fallback for external editing. With no editor set, t3t asks you to set VISUAL/EDITOR
+in your shell profile or set launchers.editor in this file. Restart t3t after changing it.
 
-Terminal editors normally open in a separate terminal window. On Linux, Tercet detects
+Terminal editors normally open in a separate terminal window. On Linux, t3t detects
 Ghostty, foot, kitty, WezTerm, Alacritty, GNOME Terminal, Konsole or xterm, in that order;
 a display must be available. On macOS it uses Terminal through osascript (not yet tested
 on hardware). Set launchers.terminal to override the terminal argv.
@@ -627,21 +627,21 @@ To opt into tmux sessions (the maintainer's setup):
 }
 ```
 
-Run Tercet inside an attached tmux session. Each external edit opens a separate session in the
+Run t3t inside an attached tmux session. Each external edit opens a separate session in the
 selected file's workspace. Quitting the editor returns the same client to its original session.
 There are no new tmux windows. This mode works over SSH; it reports a clear error outside tmux.
 The editor uses its normal user configuration. External sessions belong to tmux and are not
-killed when Tercet exits. Tercet refreshes file previews on return/focus; r also refreshes.
+killed when t3t exits. t3t refreshes file previews on return/focus; r also refreshes.
 
 editorMode accepts terminal, tmux or direct. With terminal explicitly selected, even an editor
 command in launchers.editor gets wrapped in a terminal window. commands.editor remains a
 complete custom launch command and overrides these defaults. Read-only mode blocks external
-launches. Automatic launching rejects direct remote-server paths; run Tercet on the server host.
+launches. Automatic launching rejects direct remote-server paths; run t3t on the server host.
 
 ## Windows
 
-Native Windows uses the same settings location, `%USERPROFILE%\.config\tercet\settings.json`,
-or `$XDG_CONFIG_HOME/tercet/settings.json` when set to an absolute path. Use forward slashes
+Native Windows uses the same settings location, `%USERPROFILE%\.config\t3t\settings.json`,
+or `$XDG_CONFIG_HOME/t3t/settings.json` when set to an absolute path. Use forward slashes
 in JSON paths, such as `C:/Program Files/Neovim/bin/nvim.exe`, or double each backslash.
 Windows clipboard (text and images), file dialogs and opening links/files use built-in Windows
 PowerShell. An unconfigured shell action opens PowerShell in a separate console.
@@ -664,22 +664,22 @@ or Esc cancels. Nothing is read automatically. Voice and speed are configurable:
   "engine": "local",
   "voice": "af_heart",
   "speed": 1.0,
-  "home": "" // where Kokoro lives; empty means tercet's own data directory
+  "home": "" // where Kokoro lives; empty means t3t's own data directory
 }
 ```
 
 ### Setting it up
 
 Local generation needs the Kokoro model files and a Python venv with `kokoro-onnx` and numpy.
-tercet installs them only when you ask:
+t3t installs them only when you ask:
 
 ```sh
-tercet readback setup                # shows the plan, asks y/N
-tercet readback setup --yes          # no question
-tercet readback setup --dry-run      # print the plan, change nothing
-tercet readback setup --force        # replace a model file that differs from the release
-tercet readback setup --home DIR     # use DIR instead of the default location
-tercet readback status               # ready, or what is missing (exit 1 when not ready)
+t3t readback setup                # shows the plan, asks y/N
+t3t readback setup --yes          # no question
+t3t readback setup --dry-run      # print the plan, change nothing
+t3t readback setup --force        # replace a model file that differs from the release
+t3t readback setup --home DIR     # use DIR instead of the default location
+t3t readback status               # ready, or what is missing (exit 1 when not ready)
 ```
 
 Setup uses `uv` when it is installed and `python3 -m venv` with pip otherwise. It downloads
@@ -693,20 +693,20 @@ The files live in the Kokoro home (`kokoro-v1.0.onnx`, `voices-v1.0.bin` and `.v
 
 | System  | Default Kokoro home                                  |
 | ------- | ---------------------------------------------------- |
-| Linux   | `$XDG_DATA_HOME/tercet/kokoro`, else `~/.local/share/tercet/kokoro` |
-| macOS   | `~/Library/Application Support/tercet/kokoro`        |
-| Windows | `%LOCALAPPDATA%\tercet\kokoro`                       |
+| Linux   | `$XDG_DATA_HOME/t3t/kokoro`, else `~/.local/share/t3t/kokoro` |
+| macOS   | `~/Library/Application Support/t3t/kokoro`        |
+| Windows | `%LOCALAPPDATA%\t3t\kokoro`                       |
 
 To use a setup you already have somewhere else, point at it. The order is the `KOKORO_HOME`
 environment variable, then `readback.home` in settings (a leading `~` is expanded), then the
 default above. `--home DIR` on `setup` and `status` overrides all three for that run only; if it
-differs from what tercet reads, setup says so and tells you to set `readback.home` or
+differs from what t3t reads, setup says so and tells you to set `readback.home` or
 `KOKORO_HOME` to match. `KOKORO_PYTHON` replaces the venv's Python interpreter; it must be able to import `kokoro_onnx`
 and numpy.
 
-Until the setup is ready, clicking **[read]** shows "Read aloud is not set up. Run `tercet
-readback setup`." and nothing is spawned. tercet checks again on every click, so a setup run in
-another terminal works without restarting tercet. `tercet doctor` shows a `read aloud` row:
+Until the setup is ready, clicking **[read]** shows "Read aloud is not set up. Run `t3t
+readback setup`." and nothing is spawned. t3t checks again on every click, so a setup run in
+another terminal works without restarting t3t. `t3t doctor` shows a `read aloud` row:
 the Kokoro home when ready, the same hint when not, the endpoint (without calling it) for
 `engine: "http"`, or `off` when `readback.enabled` is false.
 
@@ -718,13 +718,13 @@ accepts 0.25 to 4. Restart after settings changes.
 
 `engine: "http"` uses `endpoint` (default `http://127.0.0.1:8880/v1/audio/speech`) for
 OpenAI-compatible [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI) WAV synthesis. It
-needs no Python setup in tercet and no `tercet readback setup`. Only explicitly requested
+needs no Python setup in t3t and no `t3t readback setup`. Only explicitly requested
 response text is sent there, never T3 credentials; redirects are refused. Local generation makes
 no HTTP requests.
 
 ### Playback
 
-Speech is generated on the machine running tercet but plays where you click. Run locally, it
+Speech is generated on the machine running t3t but plays where you click. Run locally, it
 plays there with mpv, ffplay or afplay and no window. Over SSH it plays on the machine you type
 from (the same `{sshHost}` lookup as the opener and clipboard commands, so inside tmux it
 follows the most recently active client): the WAV is sent through `ssh` to that machine and
@@ -744,7 +744,7 @@ are clickable and underlined. Dragging selects text without opening a link; Shif
 also leaves it unopened. Set `theme.link` to a `#rrggbb` color to change their color.
 The default is the theme's blue, separate from assistant text and inline code.
 
-Configure these keys in your usual `settings.json`, then restart Tercet:
+Configure these keys in your usual `settings.json`, then restart t3t:
 
 ```jsonc
 {
@@ -762,12 +762,12 @@ For Firefox and Zen, `-P` selects an existing named profile; use the profile nam
 created in that browser. For Chromium, use
 `["chromium", "--profile-directory={profile}", "{url}"]` with a directory name such
 as `Default` or `Profile 1`. Omit the profile argument and `browserProfile` to let the
-browser choose its usual profile. Tercet does not enumerate browser profiles.
+browser choose its usual profile. t3t does not enumerate browser profiles.
 
-`browserLocation` is `host` (default, the machine running Tercet) or `client`
+`browserLocation` is `host` (default, the machine running t3t) or `client`
 (the currently attached SSH/tmux client). `client` requires SSH access from the host
 back to that client, with an existing login setup and a working graphical session.
-The executable path and profile must exist on that destination machine. Tercet
+The executable path and profile must exist on that destination machine. t3t
 quotes each argument before passing it to the remote shell. No SSH client found or a
 failed launch leaves the URL on the clipboard with a notice; it does not silently
 open a browser on another machine. Without `browser`, client mode runs `xdg-open`;
@@ -780,9 +780,9 @@ without a local shell, so paths and profile names containing spaces stay one arg
 If `browser` is unset in host mode, links use the existing `launchers.opener` and
 system opener fallback. File and image openers stay independent of `browser`.
 
-To try a local build without replacing your installed Tercet:
+To try a local build without replacing your installed t3t:
 
 ```bash
 bun run build
-bun ./dist/tercet.js
+bun ./dist/t3t.js
 ```

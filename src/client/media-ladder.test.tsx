@@ -315,7 +315,7 @@ test("media targets: local attachment file, else a signed URL; paths resolve; od
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
   const { resolveMediaTarget } = await import("./image-open");
-  const dir = await mkdtemp(join(tmpdir(), "tercet-media-"));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-media-"));
   try {
     await writeFile(join(dir, "v1.mp4"), Buffer.alloc(10));
     const source = fileSourceText({ id: "v1", mime: "video/mp4", name: "rec.mp4", size: 10 });
@@ -345,7 +345,7 @@ test.skipIf(!Bun.which("ffmpeg"))("ffmpeg gives a poster PNG, duration and size"
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
   const { systemHost } = await import("../portable");
-  const dir = await mkdtemp(join(tmpdir(), "tercet-poster-"));
+  const dir = await mkdtemp(join(tmpdir(), "t3t-poster-"));
   try {
     const clip = join(dir, "clip.mp4");
     const made = Bun.spawnSync(

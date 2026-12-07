@@ -15,7 +15,7 @@ test("sandbox gate refuses live, remote and ambiguous sandbox destinations befor
   expect(() => assertSandboxUrl(sandboxUrl)).not.toThrow();
 });
 
-const integration = process.env.TERCET_SANDBOX_TEST === "1" ? test : test.skip;
+const integration = process.env.T3T_SANDBOX_TEST === "1" ? test : test.skip;
 integration("Bun session lists seeded sandbox threads", async () => {
   const threads = await Effect.runPromise(withSandbox(listThreads));
   expect(threads.length).toBeGreaterThan(0);

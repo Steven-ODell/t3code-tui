@@ -1,6 +1,6 @@
 # Typecheck and tests on Linux and macOS, plus a canary that re-vendors upstream T3 Code's main
 # branch and typechecks against it. The canary may fail without failing the run: it only shows
-# early when upstream is about to break tercet. Nothing here opens issues or pushes.
+# early when upstream is about to break t3t. Nothing here opens issues or pushes.
 name: ci
 
 on:
@@ -30,22 +30,22 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      # The same Bun as the one that built dist/tercet.js, so the bundle check compares like with like.
+      # The same Bun as the one that built dist/t3t.js, so the bundle check compares like with like.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.0
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
-      # tmux rigs skip where tmux is missing; sandbox tests need TERCET_SANDBOX_TEST=1 and skip here.
+      # tmux rigs skip where tmux is missing; sandbox tests need T3T_SANDBOX_TEST=1 and skip here.
       - run: bun test
-      - name: dist/tercet.js matches the source
+      - name: dist/t3t.js matches the source
         run: scripts/build --check
       - name: the bundle starts
-        run: dist/tercet.js --version
+        run: dist/t3t.js --version
       - name: the standalone binary builds and starts
         run: |
           bun scripts/build-binary --out "$RUNNER_TEMP/bin"
-          "$RUNNER_TEMP"/bin/tercet-* list --help
+          "$RUNNER_TEMP"/bin/t3t-* list --help
 
   canary:
     name: canary (upstream main)
@@ -63,5 +63,5 @@ jobs:
       # Upstream's own dependency versions: its vendored packages import libraries, and need the
       # effect release, that the lockfile here does not know.
       - name: match upstream's dependency versions
-        run: bun scripts/canary-deps.ts "${XDG_CACHE_HOME:-$HOME/.cache}/tercet/upstream-main"
+        run: bun scripts/canary-deps.ts "${XDG_CACHE_HOME:-$HOME/.cache}/t3t/upstream-main"
       - run: bun run typecheck

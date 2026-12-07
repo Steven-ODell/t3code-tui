@@ -16,7 +16,7 @@ import { useClientAtom } from "./screen";
 import type { Client } from "./runtime";
 import { TranscriptViewport } from "./transcript-viewport";
 export { TranscriptViewport } from "./transcript-viewport";
-const SINGLE_ENVIRONMENT = EnvironmentId.make("tercet");
+const SINGLE_ENVIRONMENT = EnvironmentId.make("t3t");
 export function ThreadTranscript({
   client,
   width,

@@ -24,7 +24,7 @@ import { AppFrame } from "../src/client/frame";
 import { hostActions, systemHost } from "../src/portable";
 import { terminalLifecycle } from "../src/terminal-lifecycle";
 
-const id = ThreadId.make(`tercet-acceptance-${crypto.randomUUID()}`);
+const id = ThreadId.make(`t3t-acceptance-${crypto.randomUUID()}`);
 await Effect.runPromise(
   withSandbox((session) =>
     Effect.gen(function* () {
@@ -39,7 +39,7 @@ await Effect.runPromise(
         commandId: CommandId.make(crypto.randomUUID()),
         threadId: id,
         projectId: project.id,
-        title: "tercet acceptance sandbox",
+        title: "t3t acceptance sandbox",
         generateTitle: false,
         modelSelection: {
           instanceId: ProviderInstanceId.make("opencode"),
@@ -100,7 +100,7 @@ const providers = [
 ];
 // An empty settings file in the sandbox HOME: the actions are what a stranger gets by default.
 const home = process.env.HOME!;
-await Bun.write(`${home}/.config/tercet/settings.json`, "{}\n");
+await Bun.write(`${home}/.config/t3t/settings.json`, "{}\n");
 const config = await connectionConfig(
   ["--url", sandboxUrl, "--token-file", tokenPath],
   readOptional,
@@ -109,7 +109,7 @@ const config = await connectionConfig(
 );
 if (!config.settingsFound) throw new Error("Acceptance settings file missing");
 const boundary = platform(config);
-const dir = process.env.TERCET_ACCEPTANCE_CONTROL!;
+const dir = process.env.T3T_ACCEPTANCE_CONTROL!;
 let answered = false;
 const client = createClient(
   {

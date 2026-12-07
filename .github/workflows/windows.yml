@@ -32,22 +32,22 @@ jobs:
           if ($gitTests.Count) { bun test @gitTests; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
       # Bun 1.4 emits different React CommonJS wrappers on Windows. Linux/macOS
       # enforce committed bundle freshness; here test that shipped bundle first.
-      - run: bun dist/tercet.js --version
+      - run: bun dist/t3t.js --version
       - name: PowerShell installer and global executable shim
         run: |
-          $stage = Join-Path $env:RUNNER_TEMP 'tercet-package'
+          $stage = Join-Path $env:RUNNER_TEMP 't3t-package'
           New-Item -ItemType Directory -Force "$stage/dist" | Out-Null
-          Copy-Item dist/tercet.js "$stage/dist/tercet.js"
+          Copy-Item dist/t3t.js "$stage/dist/t3t.js"
           $package = Get-Content package.json -Raw | ConvertFrom-Json -AsHashtable
           $package.Remove('workspaces'); $package.Remove('devDependencies'); $package.Remove('scripts')
           $package | ConvertTo-Json -Depth 10 | Set-Content "$stage/package.json" -Encoding utf8
           & ./install.ps1 -Source $stage
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          tercet --version
+          t3t --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Install pinned stock Windows T3 server
         run: |
-          $env:T3CODE_HOME = Join-Path $env:RUNNER_TEMP 'tercet-t3-runtime'
+          $env:T3CODE_HOME = Join-Path $env:RUNNER_TEMP 't3t-t3-runtime'
           # T3's installer renames its staging dir into place; on the runner a scanner can still
           # hold the fresh t3.exe, and the rename fails with EPERM. Clear the staging dir, retry.
           $versions = Join-Path $env:T3CODE_HOME 'runtime/versions'
@@ -61,18 +61,18 @@ jobs:
               Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds (10 * $try)
           }
-          "TERCET_TEST_T3=$env:T3CODE_HOME/runtime/versions/0.1.8/t3.exe" >> $env:GITHUB_ENV
+          "T3T_TEST_T3=$env:T3CODE_HOME/runtime/versions/0.1.8/t3.exe" >> $env:GITHUB_ENV
       - name: Authenticate and read a live snapshot from Windows T3
         run: bun scripts/windows-server-smoke.ts
       - name: Windows source bundle builds and starts
         run: |
           bun scripts/build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          bun dist/tercet.js --version
+          bun dist/t3t.js --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Standalone Windows binary builds and starts
         run: |
           bun scripts/build-binary --out "$env:RUNNER_TEMP/bin"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & "$env:RUNNER_TEMP/bin/tercet-windows-x64.exe" list --help
+          & "$env:RUNNER_TEMP/bin/t3t-windows-x64.exe" list --help
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

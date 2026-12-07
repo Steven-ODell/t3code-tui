@@ -1,7 +1,7 @@
 # Images and video
 
 Attachments on a message (screenshots, images, video, audio, any other file) and images or
-video linked in markdown show as cards in the transcript. tercet draws each card with the first
+video linked in markdown show as cards in the transcript. t3t draws each card with the first
 method that works in your terminal, so a terminal without graphics still gets something useful.
 
 ## How an image is drawn
@@ -17,7 +17,7 @@ Every card has `[open]`, which opens the file with your opener or player.
 
 An http(s) image linked in a message's markdown is not fetched until you click `[load]` on its
 card, since anyone who can write to the conversation could point it at a tracker or at a
-service on your machine. Once loaded it stays loaded for the session. Even then tercet refuses
+service on your machine. Once loaded it stays loaded for the session. Even then t3t refuses
 loopback, private, link-local and CGNAT addresses (Tailscale's included), checking every
 redirect. With `none` such images never load. Linked video and audio are never probed with
 ffmpeg; `[open]` still plays them. Attachments come from your own server and load as before.
@@ -27,11 +27,11 @@ Everything else gets blocks, which work in any terminal with 256 colors or true 
 
 ## Detection
 
-At startup, before the screen is drawn, tercet sends the terminal a Kitty graphics query and a
+At startup, before the screen is drawn, t3t sends the terminal a Kitty graphics query and a
 Device Attributes request and waits for the answer, 300 ms at most. Answers win. `TERM_PROGRAM`,
 `KITTY_WINDOW_ID` and `TERM` count only when the terminal says nothing.
 
-Inside tmux the answer would come from tmux, not your terminal. tercet asks tmux instead: is
+Inside tmux the answer would come from tmux, not your terminal. t3t asks tmux instead: is
 `allow-passthrough` on, and what is the outer terminal's name. With passthrough on and a Kitty
 type terminal outside, images go through. With it off they fall back to blocks, and the first
 image puts the fix on the status line once:
@@ -40,10 +40,10 @@ image puts the fix on the status line once:
 set -g allow-passthrough on
 ```
 
-Sixel is never picked inside tmux. An outer terminal tercet does not recognize gets blocks,
+Sixel is never picked inside tmux. An outer terminal t3t does not recognize gets blocks,
 because a Kitty image that nobody draws leaves an empty box.
 
-`tercet doctor` prints the result on its `images` line, with the reason.
+`t3t doctor` prints the result on its `images` line, with the reason.
 
 ## Choosing by hand
 
@@ -64,7 +64,7 @@ card is a placeholder with the name and size. Enter or `[open]` plays it with
 { "launchers": { "player": ["mpv", "--loop"] }, "media": { "video": "terminal" } }
 ```
 
-With `"video": "terminal"` and `mpv` installed, tercet steps aside and mpv plays inside the
+With `"video": "terminal"` and `mpv` installed, t3t steps aside and mpv plays inside the
 terminal (`--vo=kitty`, `sixel`, or `tct` in tmux and on the blocks method) until you quit it.
 
 Audio works like video without a frame. Other files show a placeholder and open with the opener.

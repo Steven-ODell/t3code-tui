@@ -12,8 +12,8 @@ import {
   settingsDir,
 } from "./settings";
 
-const where = { home: "/home/u", dir: "/home/u/.config/tercet" };
-const PATH = "/home/u/.config/tercet/settings.json";
+const where = { home: "/home/u", dir: "/home/u/.config/t3t" };
+const PATH = "/home/u/.config/t3t/settings.json";
 const parse = (text: string) => parseSettings(text, PATH, where);
 const failure = (text: string) => {
   try {
@@ -28,22 +28,22 @@ const failure = (text: string) => {
 };
 
 test("settings dir follows XDG_CONFIG_HOME and ignores a relative one", () => {
-  expect(settingsDir({}, "/home/u")).toBe("/home/u/.config/tercet");
-  expect(settingsDir({ XDG_CONFIG_HOME: "/xdg" }, "/home/u")).toBe("/xdg/tercet");
-  expect(settingsDir({ XDG_CONFIG_HOME: "rel" }, "/home/u")).toBe("/home/u/.config/tercet");
+  expect(settingsDir({}, "/home/u")).toBe("/home/u/.config/t3t");
+  expect(settingsDir({ XDG_CONFIG_HOME: "/xdg" }, "/home/u")).toBe("/xdg/t3t");
+  expect(settingsDir({ XDG_CONFIG_HOME: "rel" }, "/home/u")).toBe("/home/u/.config/t3t");
 });
 
 test("a missing settings file gives the defaults", async () => {
   const reads: string[] = [];
   const loaded = await loadSettings(
-    "/cfg/tercet",
+    "/cfg/t3t",
     async (path) => (reads.push(path), undefined),
     "/home/u",
   );
-  expect(reads).toEqual(["/cfg/tercet/settings.json"]);
+  expect(reads).toEqual(["/cfg/t3t/settings.json"]);
   expect(loaded).toEqual({
-    dir: "/cfg/tercet",
-    path: "/cfg/tercet/settings.json",
+    dir: "/cfg/t3t",
+    path: "/cfg/t3t/settings.json",
     found: false,
     settings: defaultSettings(),
   });
@@ -81,7 +81,7 @@ test("favorites keep their options; entries without them stay as before", () => 
 test("JSONC with comments and trailing commas fills every section", () => {
   const settings = parse(`{
   // where the server is
-  "server": { "url": "http://box:3773/", "tokenFile": "~/secrets/tercet", "baseDir": "data", },
+  "server": { "url": "http://box:3773/", "tokenFile": "~/secrets/t3t", "baseDir": "data", },
   /* look */
   "theme": { "preset": "cyberdream", "accent": "#b07cf5" },
   "keys": { "palette": "ctrl+k", "focusUp": "Alt+Up" },
@@ -100,8 +100,8 @@ test("JSONC with comments and trailing commas fills every section", () => {
 }`);
   expect(settings.server).toEqual({
     url: "http://box:3773",
-    tokenFile: "/home/u/secrets/tercet",
-    baseDir: "/home/u/.config/tercet/data",
+    tokenFile: "/home/u/secrets/t3t",
+    baseDir: "/home/u/.config/t3t/data",
   });
   expect(settings.theme.accent).toBe("#b07cf5");
   expect(settings.keys).toEqual({ palette: "ctrl+k", focusUp: "Alt+Up" });
@@ -127,9 +127,9 @@ test("JSONC with comments and trailing commas fills every section", () => {
   );
 });
 
-test("unknown keys are ignored and reported when loading, so a newer settings file never blocks an older tercet", async () => {
+test("unknown keys are ignored and reported when loading, so a newer settings file never blocks an older t3t", async () => {
   const text = '{\n  "theme": { "preset": "cyberdream", "futureKnob": 1 },\n  "readbackFuture": {},\n  "__proto__": { "polluted": true }\n}';
-  const loaded = await loadSettings("/home/u/.config/tercet", async () => text, "/home/u");
+  const loaded = await loadSettings("/home/u/.config/t3t", async () => text, "/home/u");
   expect(loaded.settings.theme.preset).toBe("cyberdream");
   expect(loaded.warnings).toEqual([
     `${PATH}:2: theme.futureKnob: unknown key; theme takes preset, accent, link`,
@@ -139,7 +139,7 @@ test("unknown keys are ignored and reported when loading, so a newer settings fi
   expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   // A wrong value still stops startup, even next to an unknown key.
   await expect(
-    loadSettings("/home/u/.config/tercet", async () => '{"nope": 1, "theme": {"accent": "purple"}}', "/home/u"),
+    loadSettings("/home/u/.config/t3t", async () => '{"nope": 1, "theme": {"accent": "purple"}}', "/home/u"),
   ).rejects.toThrow(':1: theme.accent: expected a "#rrggbb" color');
   // parseSettings without a warnings list stays strict.
   expect(() => parse('{"nope": 1}')).toThrow("nope: unknown key");
@@ -204,7 +204,7 @@ test("syntax errors give the line", () => {
 
 test("settings feed the connection; flags still win", async () => {
   const files: Record<string, string> = {
-    "/xdg/tercet/settings.json": JSON.stringify({
+    "/xdg/t3t/settings.json": JSON.stringify({
       server: { url: "https://box:4000", tokenFile: "token-for-box" },
     }),
   };
@@ -213,14 +213,14 @@ test("settings feed the connection; flags still win", async () => {
   const config = await connectionConfig([], read, "/home/u", { XDG_CONFIG_HOME: "/xdg" });
   expect(config).toMatchObject({
     url: "https://box:4000",
-    tokenFile: "/xdg/tercet/token-for-box",
+    tokenFile: "/xdg/t3t/token-for-box",
     managedToken: false,
     autostart: false,
-    settingsPath: "/xdg/tercet/settings.json",
+    settingsPath: "/xdg/t3t/settings.json",
     settingsFound: true,
   });
   // A configured URL means server-runtime.json is not consulted.
-  expect(reads).toEqual(["/xdg/tercet/settings.json"]);
+  expect(reads).toEqual(["/xdg/t3t/settings.json"]);
   const flagged = await connectionConfig(
     ["--url", "http://127.0.0.1:3775", "--token-file", "/t"],
     read,
@@ -232,16 +232,16 @@ test("settings feed the connection; flags still win", async () => {
     XDG_CONFIG_HOME: "/xdg",
   });
   expect(defaults).toMatchObject({
-    tokenFile: "/xdg/tercet/token",
+    tokenFile: "/xdg/t3t/token",
     managedToken: true,
     settingsFound: false,
   });
   // An unknown key does not stop startup (see "unknown keys are ignored and reported"); a bad value does.
-  files["/xdg/tercet/settings.json"] = '{\n  "server": { "url": 3 }\n}';
+  files["/xdg/t3t/settings.json"] = '{\n  "server": { "url": 3 }\n}';
   await expect(connectionConfig([], read, "/home/u", { XDG_CONFIG_HOME: "/xdg" })).rejects.toThrow(
     "settings.json:2: server.url: expected",
   );
-  files["/xdg/tercet/settings.json"] = '{\n  "server": { "tokn": "x" }\n}';
+  files["/xdg/t3t/settings.json"] = '{\n  "server": { "tokn": "x" }\n}';
   await expect(connectionConfig([], read, "/home/u", { XDG_CONFIG_HOME: "/xdg" })).resolves.toMatchObject({
     settingsFound: true,
   });
@@ -250,7 +250,7 @@ test("settings feed the connection; flags still win", async () => {
 test("server.ignoreVersion in the settings file matches --ignore-version", async () => {
   const env = { XDG_CONFIG_HOME: "/xdg" };
   const withFile = (text?: string) => async (path: string) =>
-    path === "/xdg/tercet/settings.json" ? text : undefined;
+    path === "/xdg/t3t/settings.json" ? text : undefined;
   const on = await connectionConfig(
     [],
     withFile('{ "server": { "ignoreVersion": true } }'),
@@ -346,20 +346,20 @@ test("keys rebind commands, and a conflict names both actions on one line", () =
   );
 });
 
-test("a pre-rename t3t config dir moves to tercet and leaves a symlink", async () => {
+test("a pre-rename tercet config dir moves to t3t and leaves a symlink", async () => {
   const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readlinkSync, rmSync } =
     await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
-  const xdg = mkdtempSync(join(tmpdir(), "tercet-migrate-"));
+  const xdg = mkdtempSync(join(tmpdir(), "t3t-migrate-"));
   try {
     const env = { XDG_CONFIG_HOME: xdg };
     expect(migrateLegacyDir(env, "/nowhere")).toBeUndefined();
-    mkdirSync(join(xdg, "t3t"));
-    writeFileSync(join(xdg, "t3t", "token"), "secret");
+    mkdirSync(join(xdg, "tercet"));
+    writeFileSync(join(xdg, "tercet", "token"), "secret");
     expect(migrateLegacyDir(env, "/nowhere")).toContain("left a symlink");
-    expect(readFileSync(join(xdg, "tercet", "token"), "utf8")).toBe("secret");
-    expect(readlinkSync(join(xdg, "t3t"))).toBe(join(xdg, "tercet"));
+    expect(readFileSync(join(xdg, "t3t", "token"), "utf8")).toBe("secret");
+    expect(readlinkSync(join(xdg, "tercet"))).toBe(join(xdg, "t3t"));
     // Both exist now: nothing more to do.
     expect(migrateLegacyDir(env, "/nowhere")).toBeUndefined();
   } finally {
@@ -391,7 +391,7 @@ test("readback.home defaults to empty, expands ~, resolves relative paths and re
   );
   expect(parse('{"readback":{"home":"/opt/kokoro"}}').readback.home).toBe("/opt/kokoro");
   expect(parse('{"readback":{"home":"models/kokoro"}}').readback.home).toBe(
-    "/home/u/.config/tercet/models/kokoro",
+    "/home/u/.config/t3t/models/kokoro",
   );
   expect(failure('{"readback":{"home":12}}')).toContain("readback.home");
 });
@@ -399,7 +399,7 @@ test("readback.home defaults to empty, expands ~, resolves relative paths and re
 test("server.hideWarning is off unless the settings file turns it on", async () => {
   const env = { XDG_CONFIG_HOME: "/xdg" };
   const withFile = (text?: string) => async (path: string) =>
-    path === "/xdg/tercet/settings.json" ? text : undefined;
+    path === "/xdg/t3t/settings.json" ? text : undefined;
   expect((await connectionConfig([], withFile(), "/home/u", env)).hideWarning).toBe(false);
   const on = await connectionConfig(
     [],
@@ -429,14 +429,14 @@ test("external editor destinations and executable argv are configurable", () => 
 test("theme.preset takes every preset and auto, and names them when it is wrong", async () => {
   for (const preset of ["nord", "catppuccin-latte", "one-dark", "auto"] as const) {
     const loaded = await loadSettings(
-      "/home/u/.config/tercet",
+      "/home/u/.config/t3t",
       async () => `{"theme": {"preset": "${preset}"}}`,
       "/home/u",
     );
     expect(loaded.settings.theme.preset).toBe(preset);
   }
   await expect(
-    loadSettings("/home/u/.config/tercet", async () => '{"theme": {"preset": "neon"}}', "/home/u"),
+    loadSettings("/home/u/.config/t3t", async () => '{"theme": {"preset": "neon"}}', "/home/u"),
   ).rejects.toThrow("theme.preset: expected one of");
 });
 

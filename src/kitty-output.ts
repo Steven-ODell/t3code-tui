@@ -7,7 +7,7 @@ import { Writable } from "node:stream";
 export class KittyPlacementOutput {
   private pending = "";
   private cup = "";
-  /** Ids of the images this process has uploaded, so a clear can name only tercet's own. */
+  /** Ids of the images this process has uploaded, so a clear can name only t3t's own. */
   constructor(readonly images = new Set<string>()) {}
   push(bytes: Uint8Array): Buffer {
     this.pending += Buffer.from(bytes).toString("latin1");
@@ -137,7 +137,7 @@ export const KITTY_CLEAR_PLACEMENTS = "\x1bPtmux;\x1b\x1b_Ga=d,d=a,q=2\x1b\x1b\\
 export const KITTY_CLEAR_DIRECT = "\x1b_Ga=d,d=a,q=2\x1b\\";
 
 /**
- * Placements live in the outer terminal, which cannot tell that tmux switched sessions, so tercet's
+ * Placements live in the outer terminal, which cannot tell that tmux switched sessions, so t3t's
  * images would stay drawn over the next session. A hidden pane's passthrough is dropped, so the
  * delete must go out before the switch. `repaint` runs when the pane regains focus (or at once if
  * the switch failed) so the images come back.
@@ -172,19 +172,19 @@ export const kittyDeletePlacements = (images: Iterable<string>) =>
   [...images].map((i) => `\x1b_Ga=d,d=i,i=${i},q=2\x1b\\`).join("");
 
 /**
- * When tmux switches a client to another window or session, the outer terminal keeps tercet's
+ * When tmux switches a client to another window or session, the outer terminal keeps t3t's
  * placements drawn over it, and the passthrough of a hidden pane is dropped (`allow-passthrough on`
  * drops it for any hidden pane, `all` still for one in another session). So the delete is written
- * straight to the tty of each client that showed tercet and no longer does.
+ * straight to the tty of each client that showed t3t and no longer does.
  *
  * Focus events alone cannot drive this: tmux keeps a pane focused while any client shows it, so
- * with two clients (a desktop and an SSH session, say) one can leave without tercet hearing of it.
+ * with two clients (a desktop and an SSH session, say) one can leave without t3t hearing of it.
  * While there are images, the clients are therefore also polled. Whenever the set of clients
- * showing tercet changes and some client still does, it repaints, for a newcomer and because
+ * showing t3t changes and some client still does, it repaints, for a newcomer and because
  * clearKittyBeforeSwitch deletes on every client. A terminal that only lost focus changes nothing.
  */
 export function clearKittyWhenHidden(options: {
-  /** Ttys of the tmux clients now showing tercet's window. */
+  /** Ttys of the tmux clients now showing t3t's window. */
   showing: () => Promise<string[]>;
   clear: (tty: string) => Promise<void>;
   repaint: () => void;

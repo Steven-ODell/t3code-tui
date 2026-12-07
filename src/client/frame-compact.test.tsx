@@ -141,7 +141,7 @@ test("the view survives a resize and 120x40 shows the three columns", () =>
     // Wide again: today's three columns.
     await resize(120, 40);
     expect(views(frame())).toEqual({ threads: true, chat: true, composer: true, panel: true });
-    expect(frame().split("\n")[0]).toContain("tercet ·");
+    expect(frame().split("\n")[0]).toContain("t3t ·");
     expect(frame()).not.toContain("[Chat]");
   }));
 
@@ -151,7 +151,7 @@ test("120x40 and 80x24 keep the desktop frame", async () => {
     [80, 24],
   ] as const)
     await rig(w, h, async ({ frame }) => {
-      expect(frame().split("\n")[0]).toContain("tercet ·");
+      expect(frame().split("\n")[0]).toContain("t3t ·");
       expect(frame()).not.toContain("[Chat]");
       expect(views(frame())).toMatchObject({ threads: true, chat: true, composer: true });
     });
@@ -162,7 +162,7 @@ test("layout full keeps the desktop frame at 50x40, compact slims it at 120x40",
     50,
     40,
     async ({ frame }) => {
-      expect(frame().split("\n")[0]).toContain("tercet ·");
+      expect(frame().split("\n")[0]).toContain("t3t ·");
       expect(frame()).not.toContain("[Chat]");
       expect(frame()).not.toContain("[Menu]");
       expect(frame()).toContain("Focus:");
@@ -191,7 +191,7 @@ test("110x20 keeps three columns and gives the panes 18 rows", () =>
     await key("l", { meta: true });
     const lines = frame().split("\n");
     expect(views(frame())).toEqual({ threads: true, chat: true, composer: true, panel: true });
-    expect(lines[0]).toContain("tercet ·");
+    expect(lines[0]).toContain("t3t ·");
     // Row 0 is the status row and row 19 the action bar: no header rows, no hint rows.
     expect(lines[1]!.trimStart().startsWith("╭")).toBe(true);
     expect(lines[18]).toContain("╰");

@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { KITTY_CLEAR_PLACEMENTS } from "./kitty-output";
 
-// The real tercet (`--hello`, no server) in a private tmux server (`tmux -L`): nothing attaches and
+// The real t3t (`--hello`, no server) in a private tmux server (`tmux -L`): nothing attaches and
 // nothing reaches the screen. Each case kills it a different way, then reads tmux's view of the
-// pane: alternate screen, mouse modes and cursor, plus the bytes tercet wrote (pipe-pane) for the
+// pane: alternate screen, mouse modes and cursor, plus the bytes t3t wrote (pipe-pane) for the
 // Kitty image delete. Images are on (`media.protocol: "kitty"`) so the delete is due.
 const tmux = Bun.which("tmux");
 const root = join(import.meta.dir, "..");
-const socket = `tercet-p7-${process.pid}`;
+const socket = `t3t-p7-${process.pid}`;
 let dir = "";
 
 const run = async (...args: string[]) => {
@@ -22,10 +22,10 @@ const run = async (...args: string[]) => {
 
 beforeAll(async () => {
   if (!tmux) return;
-  dir = await mkdtemp(join(tmpdir(), "tercet-p7-rig-"));
-  await mkdir(join(dir, "xdg/tercet"), { recursive: true });
-  await writeFile(join(dir, "xdg/tercet/settings.json"), '{ "media": { "protocol": "kitty" } }\n');
-  // A crash on cue: the test touches the file once tercet owns the terminal.
+  dir = await mkdtemp(join(tmpdir(), "t3t-p7-rig-"));
+  await mkdir(join(dir, "xdg/t3t"), { recursive: true });
+  await writeFile(join(dir, "xdg/t3t/settings.json"), '{ "media": { "protocol": "kitty" } }\n');
+  // A crash on cue: the test touches the file once t3t owns the terminal.
   await writeFile(
     join(dir, "crash.ts"),
     `const cue = ${JSON.stringify(join(dir, "crash-now"))};
@@ -74,7 +74,7 @@ async function kill(name: string, how: "SIGINT" | "SIGTERM" | "SIGHUP" | "crash"
     "30",
     "-e",
     `XDG_CONFIG_HOME=${join(dir, "xdg")}`,
-    `cd '${root}' && '${process.execPath}' ${preload}src/main.tsx --hello; echo "tercet-exit=$?"; sleep 60`,
+    `cd '${root}' && '${process.execPath}' ${preload}src/main.tsx --hello; echo "t3t-exit=$?"; sleep 60`,
   );
   await run("pipe-pane", "-o", "-t", name, `cat >> '${bytes}'`);
   let up = { alternate: "", mouse: "", cursor: "" };
@@ -82,7 +82,7 @@ async function kill(name: string, how: "SIGINT" | "SIGTERM" | "SIGHUP" | "crash"
     up = await flags(name);
     if (
       up.alternate === "1" &&
-      (await run("capture-pane", "-p", "-t", name)).includes("tercet hello")
+      (await run("capture-pane", "-p", "-t", name)).includes("t3t hello")
     )
       break;
     await Bun.sleep(100);
@@ -100,7 +100,7 @@ async function kill(name: string, how: "SIGINT" | "SIGTERM" | "SIGHUP" | "crash"
     process.kill(pid, how);
   }
   let text = "";
-  for (let i = 0; i < 100 && !text.includes("tercet-exit="); i++) {
+  for (let i = 0; i < 100 && !text.includes("t3t-exit="); i++) {
     await Bun.sleep(100);
     text = await run("capture-pane", "-p", "-t", name);
   }
@@ -117,12 +117,12 @@ for (const [how, code] of [
   ["crash", 1],
 ] as const)
   test.skipIf(!tmux)(
-    `${how}: tercet exits ${code} and leaves the pane as it found it`,
+    `${how}: t3t exits ${code} and leaves the pane as it found it`,
     async () => {
       const { text, after, written } = await kill(how.toLowerCase(), how);
-      expect(text).toContain(`tercet-exit=${code}`);
+      expect(text).toContain(`t3t-exit=${code}`);
       // Back on the main screen: the hello screen is gone, the shell's line is there.
-      expect(text).not.toContain("tercet hello");
+      expect(text).not.toContain("t3t hello");
       expect(after).toEqual({ alternate: "0", mouse: "0000", cursor: "1" });
       expect(written).toContain(KITTY_CLEAR_PLACEMENTS);
       expect(written).not.toContain("rig crash");

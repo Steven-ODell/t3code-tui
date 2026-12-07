@@ -33,10 +33,10 @@ function waitProjection(client: Client, id: ThreadId, predicate: () => boolean) 
     });
   });
 }
-test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
+test.skipIf(process.env.T3T_SANDBOX_TEST !== "1")(
   "sandbox typed composer sends explicitly free model and streams assistant text into frame",
   async () => {
-    const id = ThreadId.make(`tercet-composer-${crypto.randomUUID()}`);
+    const id = ThreadId.make(`t3t-composer-${crypto.randomUUID()}`);
     // Bun/OpenTUI requires its own renderer harness; the scoped sandbox helper owns this Effect runtime.
     // eslint-disable-next-line t3code/no-manual-effect-runtime-in-tests
     await Effect.runPromise(
@@ -53,7 +53,7 @@ test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
             commandId: CommandId.make(crypto.randomUUID()),
             threadId: id,
             projectId: project.id,
-            title: "tercet step 10 composer smoke",
+            title: "t3t step 10 composer smoke",
             generateTitle: false,
             modelSelection: {
               instanceId: ProviderInstanceId.make("opencode"),
@@ -107,7 +107,7 @@ test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
       await view.flush();
       await act(async () => {
         await view.mockInput.typeText(
-          process.env.TERCET_RESTART_TEST === "1"
+          process.env.T3T_RESTART_TEST === "1"
             ? "Begin with composer-sandbox-ok then write 500 numbered lines about terminal clients. Do not use tools or change files."
             : "Reply with exactly composer-sandbox-ok. Do not use tools or change files.",
         );
@@ -133,7 +133,7 @@ test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
       await view.flush();
       expect(assistantUpdates).toBeGreaterThan(0);
       expect(view.captureCharFrame()).toContain("composer-sandbox-ok");
-      if (process.env.TERCET_RESTART_TEST === "1") {
+      if (process.env.T3T_RESTART_TEST === "1") {
         expect(
           client
             .getThread(id)
@@ -184,7 +184,7 @@ test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
           "sandbox killed mid-assistant-stream; automatic shell/transcript recovery; draft preserved",
         );
       }
-      if (process.env.TERCET_RESTART_TEST !== "1")
+      if (process.env.T3T_RESTART_TEST !== "1")
         await act(async () => {
           await waitProjection(
             client,
@@ -226,7 +226,7 @@ test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
 
 // Real-server proof of title seeding: blank name -> seed -> generated title; named stays named;
 // a second message retitles neither. Prints every title each thread passed through.
-test.skipIf(process.env.TERCET_SANDBOX_TEST !== "1")(
+test.skipIf(process.env.T3T_SANDBOX_TEST !== "1")(
   "sandbox titles: blank-named thread is named from its first message, named thread keeps its name",
   async () => {
     const config = await connectionConfig(

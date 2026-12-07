@@ -127,7 +127,7 @@ export interface Boundary {
   modelRoutes?: import("./model-route").ModelRouteReader;
   /** Whether the key hint rows start shown. */
   showHints?: () => Promise<boolean>;
-  /** The layout mode: the `layout` setting, or TERCET_LAYOUT when set. */
+  /** The layout mode: the `layout` setting, or T3T_LAYOUT when set. */
   layoutMode?: () => Promise<import("./layout").LayoutMode>;
   /** `defaults` from the settings file: the model and mode new threads start with. */
   newThreadDefaults?: import("./model-defaults").NewThreadDefaults;
@@ -172,11 +172,11 @@ export interface Boundary {
   pause: () => Effect.Effect<void>;
 }
 export type Status = "connecting" | "live" | "retry" | "rejected";
-/** Shown when the server sends something this tercet cannot decode, most likely a newer T3. */
+/** Shown when the server sends something this t3t cannot decode, most likely a newer T3. */
 export const UNREADABLE_SERVER =
-  "The server sent data this tercet cannot read (a newer T3?). Retrying… (r: retry; `tercet doctor` shows versions)";
+  "The server sent data this t3t cannot read (a newer T3?). Retrying… (r: retry; `t3t doctor` shows versions)";
 export const UNREADABLE_THREAD =
-  "This thread has data this tercet cannot read (a newer T3?). Open it in Web, or retry (r).";
+  "This thread has data this t3t cannot read (a newer T3?). Open it in Web, or retry (r).";
 export function isRejected(error: unknown): boolean {
   return (
     typeof error === "object" &&

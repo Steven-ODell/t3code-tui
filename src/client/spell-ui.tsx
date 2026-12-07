@@ -140,7 +140,7 @@ export function useSpellCheck({
                       const code = (error as { code?: unknown } | null)?.code;
                       setNotice(
                         `Could not save "${m.word}" to the dictionary${typeof code === "string" ? ` (${code})` : ""}; ` +
-                          "it is known until tercet exits.",
+                          "it is known until t3t exits.",
                       );
                     }),
                 },

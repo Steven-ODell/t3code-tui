@@ -24,7 +24,7 @@ test("remote and read-only editor launches reject before opening a local path", 
 test.skipIf(!Bun.which("nvim"))(
   "real editor saves a spaced path, preserves the originating workspace, resizes and exits natively",
   async () => {
-    const cwd = await mkdtemp(join(tmpdir(), "tercet-editor-"));
+    const cwd = await mkdtemp(join(tmpdir(), "t3t-editor-"));
     const path = "space ' $ file.txt";
     await writeFile(join(cwd, path), "before\n");
     const action = editorAction("http://127.0.0.1:3775");
@@ -54,7 +54,7 @@ test.skipIf(!Bun.which("nvim"))(
 );
 
 test("configured argv runs in the requested workspace and shutdown releases its PTY child", async () => {
-  const cwd = await mkdtemp(join(tmpdir(), "tercet-editor-command-"));
+  const cwd = await mkdtemp(join(tmpdir(), "t3t-editor-command-"));
   const path = "file with spaces.txt";
   const action = editorAction("http://localhost:3775", [
     process.execPath,

@@ -482,3 +482,11 @@ P10 release/publication gates remain paused.
   session) can switch away with no focus-out, leaving images drawn over the next window.
 - While images exist tercet polls `list-clients` every 250 ms. tmux hooks would have meant
   changing the user's tmux server; a control-mode client would have joined their client list.
+
+## Rename to t3code-tui / `t3t` (2026-12-06)
+
+- Repository and package are `t3code-tui`, the command is `t3t`: `tercet` did not say what the
+  project was, and nobody searching for a T3 Code TUI would find it.
+- Existing installs keep working: releases also carry the `tercet-*` asset names (old `upgrade`),
+  installers and the Bun package keep a `tercet` command, `TERCET_*` variables are still read, and
+  the old config and Kokoro directories are picked up.

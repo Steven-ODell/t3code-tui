@@ -288,7 +288,7 @@ export function ModelPicker({
   width: number;
   height: number;
 }) {
-  // Phone sizes come from the frame's layout, so the `layout` setting and TERCET_LAYOUT apply.
+  // Phone sizes come from the frame's layout, so the `layout` setting and T3T_LAYOUT apply.
   const compact = useLayout().compact;
   const providers = useClientAtom(client, client.providers);
   const snapshot = useClientAtom(client, client.snapshot);

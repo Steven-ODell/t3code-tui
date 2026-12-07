@@ -218,7 +218,7 @@ test("approval and denial work by key and pointer, duplicate submission prevente
   }
 });
 test("secret key/paste input never reaches frame, logs, drafts or command dispatch, even on echoed failure", async () => {
-  const directory = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "tercet-secret-"));
+  const directory = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3t-secret-"));
   try {
     for (const fail of [false, true]) {
       const h = await fixture("secret", fail, true);
