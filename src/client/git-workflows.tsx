@@ -11,6 +11,8 @@ export interface BranchTarget extends GitWorkspace {
   branch: string | null;
   running: boolean;
   knownWorkspaces?: readonly WorkspaceChoice[];
+  /** Set when pointed at one repository of a multi-repository project, not the thread's folder. */
+  repository?: string;
 }
 export interface BranchData { status: GitOutput<"status">; refs: readonly VcsRef[]; workspaces?: WorkspaceChoice[] }
 
@@ -161,7 +163,7 @@ export function BranchPanel({ workflow, target, close }: { workflow: BranchWorkf
     if (event.defaultPrevented) return;
     if (event.name === "escape") { event.preventDefault(); if (creating) setCreating(false); else close(); return; }
     if (creating || event.ctrl || event.meta) return;
-    if (event.name === "w") { event.preventDefault(); setWorktrees((value) => !value); setCursor(0); }
+    if (event.name === "w" && !target?.repository) { event.preventDefault(); setWorktrees((value) => !value); setCursor(0); }
     if (event.name === "n") { event.preventDefault(); setCreating(true); }
     if (event.name === "r" && target) { event.preventDefault(); void workflow.refresh(target); }
     if (event.name === "return") { event.preventDefault(); choose(cursor); }
@@ -171,15 +173,15 @@ export function BranchPanel({ workflow, target, close }: { workflow: BranchWorkf
   return <box position="absolute" left={0} top={0} width="100%" height="100%" border borderColor={theme.accent} backgroundColor={theme.canvas} flexDirection="column" title="Branches">
     {!compact && <text flexShrink={0} fg={theme.accent}>{worktrees ? "Worktrees" : "Branches"}</text>}
     {compact ? <box flexShrink={0} flexDirection="row" flexWrap="wrap">
-      <text flexShrink={0} fg={theme.accent} onMouseUp={() => { setWorktrees((value) => !value); setCursor(0); setCreating(false); }}>[w Branches / Worktrees] </text>
+      {!target?.repository && <text flexShrink={0} fg={theme.accent} onMouseUp={() => { setWorktrees((value) => !value); setCursor(0); setCreating(false); }}>[w Branches / Worktrees] </text>}
       <text flexShrink={0} fg={theme.muted} onMouseUp={() => close()}>[Esc Back] </text>
       <text flexShrink={0} fg={theme.accent} onMouseUp={() => { if (target) void workflow.refresh(target); }}>[r Refresh] </text>
       {!creating && <text flexShrink={0} fg={theme.accent} onMouseUp={() => setCreating(true)}>{worktrees ? "[n Create worktree]" : "[n Create branch]"}</text>}
     </box> : <>
-    <text flexShrink={0} fg={theme.accent} onMouseUp={() => { setWorktrees((value) => !value); setCursor(0); setCreating(false); }}>[w Branches / Worktrees]</text>
+    {!target?.repository && <text flexShrink={0} fg={theme.accent} onMouseUp={() => { setWorktrees((value) => !value); setCursor(0); setCreating(false); }}>[w Branches / Worktrees]</text>}
     <text flexShrink={0} fg={theme.muted} onMouseUp={() => close()}>[Esc Back]</text>
     </>}
-    <text flexShrink={0} fg={theme.plain}>{target ? workspaceCwd(target) : "Select a thread first"}</text>
+    <text flexShrink={0} fg={theme.plain}>{target ? `${target.repository ? `repository ${target.repository} · ` : ""}${workspaceCwd(target)}` : "Select a thread first"}</text>
     {data && <text flexShrink={0} fg={theme.plain}>{`${data.status.refName ?? "Detached HEAD"} · ${data.status.hasWorkingTreeChanges ? "dirty" : "clean"} · ahead ${data.status.aheadCount} / behind ${data.status.behindCount}${target?.running ? " · running" : ""}`}</text>}
     {!compact && <text flexShrink={0} fg={theme.accent} onMouseUp={() => { if (target) void workflow.refresh(target); }}>[r Refresh]</text>}
     {state.status === "loading" && <text flexShrink={0} fg={theme.muted}>Loading / action pending… Closing cannot undo a server write.</text>}

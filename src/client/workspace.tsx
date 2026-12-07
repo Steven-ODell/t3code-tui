@@ -1,3 +1,5 @@
+import { TASK_FOLDER_DEFAULT_REPOSITORIES_MAX, type ProjectId, type WorkspaceFolder } from "@t3tools/contracts";
+import { isMultiRepo } from "./repositories";
 import { theme } from "./theme";
 import type { ColorInput } from "@opentui/core";
 import { useEffect, useState } from "react";
@@ -17,7 +19,16 @@ import type { createThreadActions } from "./thread-actions";
 export interface WorkspaceChoice {
   branch: string | null;
   worktreePath: string | null;
+  /** Ask the server for fresh worktrees of these repositories (multi-repository projects). */
+  newWorktree?: { baseRef: string; repositories: { path: string }[] };
+  /** The picker row that leads to choosing them. */
+  chooseRepositories?: true;
 }
+const NEW_WORKTREE: WorkspaceChoice = { branch: null, worktreePath: null, chooseRepositories: true };
+const choiceLabel = (row: WorkspaceChoice, root?: string) =>
+  row.chooseRepositories
+    ? "New worktree… (choose repositories)"
+    : `${row.branch ?? "Project root"} · ${row.worktreePath ?? root}`;
 /** Thread bindings are historical hints, not proof that a worktree still exists. */
 export async function verifiedWorkspaceChoices(
   root: string,
@@ -332,6 +343,85 @@ export function NewThreadPicker({
     </box>
   );
 }
+/** Which repositories get their own worktree. All start ticked unless there are more than 8. */
+function RepositoryChecklist({
+  client,
+  projectId,
+  status,
+  create,
+  back,
+}: {
+  client: Client;
+  projectId: ProjectId;
+  status: string;
+  create: (repositories: { path: string }[]) => void;
+  back: () => void;
+}) {
+  const { width, height } = useTerminalDimensions();
+  const [folders, setFolders] = useState<readonly WorkspaceFolder[]>();
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [cursor, setCursor] = useState(0);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let stale = false;
+    client.repositories.folders({ projectId }).then(
+      (result) => {
+        if (stale) return;
+        const usable = result.folders.filter((f) => f.state === "git" && f.hasCommits !== false);
+        setFolders(usable);
+        if (usable.length <= TASK_FOLDER_DEFAULT_REPOSITORIES_MAX)
+          setTicked(new Set(usable.map((f) => f.path)));
+      },
+      () => !stale && setError("Could not list repositories. Esc back, then retry."),
+    );
+    return () => {
+      stale = true;
+    };
+  }, [client, projectId]);
+  const pick = (index: number) => {
+    setCursor(index);
+    if (!folders) return;
+    if (index === 0) {
+      create(folders.filter((f) => ticked.has(f.path)).map((f) => ({ path: f.path })));
+      return;
+    }
+    const path = folders[index - 1]!.path;
+    setTicked((old) => {
+      const next = new Set(old);
+      if (!next.delete(path)) next.add(path);
+      return next;
+    });
+  };
+  useKeyboard((key) => {
+    if (key.defaultPrevented) return;
+    key.preventDefault();
+    if (key.name === "escape" || key.name === "h") back();
+    if (key.name === "up" || key.name === "k") setCursor((n) => Math.max(0, n - 1));
+    if (key.name === "down" || key.name === "j")
+      setCursor((n) => Math.min(folders?.length ?? 0, n + 1));
+    if (key.name === "return" || key.name === "l" || key.name === "space") pick(cursor);
+  });
+  return (
+    <CompactList
+      width={width}
+      height={height}
+      title="New worktree · repositories"
+      sub={error || status || (folders ? "Space/Enter ticks · Enter on Create starts the thread" : "Loading repositories…")}
+      subColor={theme.plain}
+      texts={
+        folders
+          ? [
+              `Create thread (${ticked.size} of ${folders.length} repositories)`,
+              ...folders.map((f) => `[${ticked.has(f.path) ? "x" : " "}] ${f.name} · ${f.path}`),
+            ]
+          : []
+      }
+      cursor={cursor}
+      buttons={[{ label: "[Esc back]", onClick: back }]}
+      onRow={pick}
+    />
+  );
+}
 export function WorkspacePicker({
   client,
   target,
@@ -366,6 +456,8 @@ export function WorkspacePicker({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const multi = isMultiRepo(project);
+  const [choosing, setChoosing] = useState(false);
   useEffect(() => {
     let stale = false;
     setLoading(true);
@@ -387,20 +479,20 @@ export function WorkspacePicker({
           (cwd) => client.git("status", { cwd, localOnly: true }),
         );
         if (!stale) {
-          setRows(choices);
+          setRows(multi ? [choices[0]!, NEW_WORKTREE, ...choices.slice(1)] : choices);
           setCursor(0);
-          if (chooseSoleRow && choices.length === 1) void create(choices[0]!);
+          if (chooseSoleRow && !multi && choices.length === 1) void create(choices[0]!);
         }
       })
       .catch(() => {
         // Folders outside git have no refs at all, and they can still hold a thread.
         if (!stale) {
           const projectRoot = { branch: null, worktreePath: null };
-          setRows([projectRoot]);
+          setRows(multi ? [projectRoot, NEW_WORKTREE] : [projectRoot]);
           setError(
             "Workspace list unavailable. r Retry, Enter uses the project root.",
           );
-          if (chooseSoleRow) void create(projectRoot);
+          if (chooseSoleRow && !multi) void create(projectRoot);
         }
       })
       .finally(() => {
@@ -411,7 +503,9 @@ export function WorkspacePicker({
     };
   }, [client, root, attempt]);
   function choose(index: number) {
-    if (!loading && rows[index]) void create(rows[index]);
+    if (loading || !rows[index]) return;
+    if (rows[index].chooseRepositories) setChoosing(true);
+    else void create(rows[index]);
   }
   async function create(choice: WorkspaceChoice) {
     if (busy) return;
@@ -430,7 +524,7 @@ export function WorkspacePicker({
     }
   }
   useKeyboard((key) => {
-    if (key.defaultPrevented) return;
+    if (choosing || key.defaultPrevented) return;
     key.preventDefault();
     if ((key.name === "escape" || key.name === "h") && !busy) close();
     if (key.name === "r" && !busy) setAttempt((n) => n + 1);
@@ -440,6 +534,22 @@ export function WorkspacePicker({
       setCursor((n) => Math.min(rows.length - 1, n + 1));
     if (key.name === "return" || key.name === "l") choose(cursor);
   });
+  if (choosing && project)
+    return (
+      <RepositoryChecklist
+        client={client}
+        projectId={project.id}
+        status={busy ? "Creating…" : error}
+        back={() => !busy && setChoosing(false)}
+        create={(repositories) =>
+          void create({
+            branch: null,
+            worktreePath: null,
+            newWorktree: { baseRef: rows[0]?.branch ?? "HEAD", repositories },
+          })
+        }
+      />
+    );
   if (compact)
     return (
       <CompactList
@@ -457,10 +567,7 @@ export function WorkspacePicker({
         texts={
           loading
             ? []
-            : rows.map(
-                (row) =>
-                  `${row.branch ?? "Project root"} · ${row.worktreePath ?? root}`,
-              )
+            : rows.map((row) => choiceLabel(row, root))
         }
         cursor={cursor}
         buttons={[
@@ -497,13 +604,13 @@ export function WorkspacePicker({
         {!loading &&
           rows.map((row, index) => (
             <text
-              key={row.worktreePath ?? "root"}
+              key={row.chooseRepositories ? "new" : (row.worktreePath ?? "root")}
               fg={index === cursor ? theme.accent : theme.text}
               onMouseUp={(event) => {
                 if (event.button === 0) choose(index);
               }}
             >
-              {`${index === cursor ? "› " : "  "}${row.branch ?? "Project root"} · ${row.worktreePath ?? root}`}
+              {`${index === cursor ? "› " : "  "}${choiceLabel(row, root)}`}
             </text>
           ))}
       </scrollbox>

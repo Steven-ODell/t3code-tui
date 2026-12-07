@@ -17,9 +17,9 @@ import { useClientAtom } from "./screen";
 import type { Client } from "./runtime";
 
 /** Rows a wrapping run of buttons needs: labels pack left to right with one space between. */
-/** `/mcp` and `/skills` open t3t's own page instead of going to the agent. */
+/** `/mcp`, `/skills` and `/repos` open t3t's own page instead of going to the agent. */
 const toolCommand = (text: string) =>
-  text.trim() === "/mcp" ? "mcp" : text.trim() === "/skills" ? "skills" : undefined;
+  (["mcp", "skills", "repos"] as const).find((page) => text.trim() === `/${page}`);
 
 export function wrapRows(width: number, labels: readonly string[]): number {
   if (!labels.length) return 0;
@@ -123,7 +123,7 @@ export function ThreadComposer({
   /** Reveal the composer when typing or pasted text arrives. */
   onInputFocus?: () => void;
   /** A message or queued edit went out. */
-  onTools?: (page: "mcp" | "skills") => void;
+  onTools?: (page: "mcp" | "skills" | "repos") => void;
   onSent?: () => void;
 }) {
   const composer = useMemo(() => createComposer(client, client.boundary.drafts), [client]);
@@ -215,7 +215,7 @@ function Editor({
   width?: number;
   onRows?: (rows: number) => void;
   onInputFocus?: () => void;
-  onTools?: (page: "mcp" | "skills") => void;
+  onTools?: (page: "mcp" | "skills" | "repos") => void;
   onSent?: () => void;
 }) {
   const terminal = useTerminalDimensions();

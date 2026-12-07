@@ -26,7 +26,8 @@ over SSH and inside tmux, and needs no window.
   subagents you can open read-only.
 - Jump by title (`Ctrl+p`), search across threads (`Ctrl+/`), start a thread in a project,
   branch or worktree (`Ctrl+n`).
-- Thread actions (`.`): settle, pin, rename, archive, fork, delete and undo.
+- Thread actions (`.`): settle, pin, rename, snooze indefinitely, archive, fork, delete and undo.
+- [Several repositories in one project](#projects-with-several-repositories).
 - **Needs you** (`[!]`) lists the threads waiting on you.
 - Watch replies and tool calls stream in. Tool calls collapse to one row each, or one per batch;
   Enter or a click expands them.
@@ -38,10 +39,17 @@ over SSH and inside tmux, and needs no window.
 - Multi-line drafts with `@file`, `/skill` and `:emoji` completion and
   [spell check](docs/settings.md#spell-check).
 - While a turn runs, queue a message, steer the running turn, edit or drop what is queued, or stop.
+- Reply to one particular response (right-click it, or `Q` on it).
+- Resume a stopped thread with Enter on an empty composer.
 - Answer the agent's questions and approve or deny its requests in place.
 - Pick the model, effort and permissions (`Alt+m`, `Alt+e`) and keep
   [favorites](docs/settings.md#favorites).
-- See context use (`Alt+u`), the agent's checklist and its MCP servers (`/mcp`).
+- See context use (`Alt+u`) and the agent's checklist.
+- Switch MCP servers (`/mcp`) and skills (`/skills`, or **Skills** in `Ctrl+p`) on or off for one
+  thread. This needs a T3 server with per-thread tools (older servers say it is unavailable), only
+  Claude, Codex and OpenCode apply skill switches, and changes are refused while the thread works.
+- When a thread warns that an MCP server needs sign-in, `Alt+k` opens a dialog that shows and
+  copies the link and takes the callback URL you paste back, so it works over SSH.
 
 ### Reviewing code
 
@@ -56,6 +64,20 @@ over SSH and inside tmux, and needs no window.
   PRs](docs/git-workflows.md#branches).
 
 Reviewed marks and bookmarks are t3t's own, kept on the machine it runs on.
+
+### Projects with several repositories
+
+With T3 0.1.14 or newer, one project can cover several repositories: a folder holding them, or
+extra folders added with `t3 project add <path> --track <folder>`. Older servers show none of this.
+
+- **Repositories** (`/repos`, or `Ctrl+p`) lists them. Point Files, Branches and Pull requests at
+  one, or go back to the thread folder; the header says which is in use. Switching a branch there
+  leaves the thread's own folder and branch alone.
+- `Ctrl+n` offers **New worktree…**: tick the repositories that get their own worktree (all, when
+  there are 8 or fewer). Add another to a running thread from `/repos`.
+- **Diff** lists every changed repository's files, prefixed with the repository.
+- Adding or removing the project's folders, and approving `worktreeLayout` commands from
+  `t3.json`, are done in the web app.
 
 ### Images and voice
 

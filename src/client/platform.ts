@@ -29,6 +29,7 @@ import {
   type UploadMeta,
   fileMethods,
   diffMethods,
+  repositoryMethods,
   gitMethods,
   pageUrl,
   mediaUrl,
@@ -138,6 +139,16 @@ export function platform(
         diffMethods.full(config.url, token, input),
       turn: (token: string, input: Parameters<typeof diffMethods.turn>[2]) =>
         diffMethods.turn(config.url, token, input),
+    },
+    repositories: {
+      folders: (token: string, input: Parameters<typeof repositoryMethods.folders>[2]) =>
+        repositoryMethods.folders(config.url, token, input),
+      taskFolder: (token: string, input: Parameters<typeof repositoryMethods.taskFolder>[2]) =>
+        repositoryMethods.taskFolder(config.url, token, input),
+      add: (token: string, input: Parameters<typeof repositoryMethods.add>[2]) =>
+        repositoryMethods.add(config.url, token, input),
+      launch: (token: string, input: Parameters<typeof repositoryMethods.launch>[2]) =>
+        repositoryMethods.launch(config.url, token, input),
     },
     files: {
       list: (token: string, input: Parameters<typeof fileMethods.list>[2]) =>

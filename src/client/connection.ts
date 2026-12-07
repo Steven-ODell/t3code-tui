@@ -295,6 +295,21 @@ export const diffMethods = {
   ) => withConnection(url, token, (session) => session.client[RPC.getTurnDiff](input)),
 };
 
+/** Multi-repository projects (T3 0.1.14+). Only call these for a project with tracked folders. */
+export const repositoryMethods = {
+  folders: (url: string, token: string, input: C.WorkspaceListFoldersInput) =>
+    withConnection(url, token, (session) => session.client[WS_METHODS.workspaceListFolders](input)),
+  taskFolder: (url: string, token: string, input: C.WorkspaceTaskFolderInput) =>
+    withConnection(url, token, (session) => session.client[WS_METHODS.workspaceTaskFolder](input)),
+  add: (url: string, token: string, input: C.WorkspaceAddTaskFolderRepositoryInput) =>
+    withConnection(url, token, (session) =>
+      session.client[WS_METHODS.workspaceAddTaskFolderRepository](input),
+    ),
+  /** Creates a thread and has the server lay out its worktrees. */
+  launch: (url: string, token: string, input: C.OrchestrationV2ThreadLaunchInput) =>
+    withConnection(url, token, (session) => session.client[RPC.launchThread](input)),
+};
+
 /** Pinned stock RPCs. Authentication and response decoding stay in RpcSessionFactory. */
 export const gitMethods = {
   prIdentity: (url: string, token: string, input: C.PullRequestRoutingIdentityInput) =>

@@ -186,6 +186,9 @@ export function AppFrame({
         .map((part) => ` · ${part}`)
         .join("")
     : "";
+  // One repository of a multi-repository thread, for files, branches and pull requests.
+  const [repo, setRepo] = useState<{ threadId: string; name: string; cwd: string; branch: string | null }>();
+  const activeRepo = repo && repo.threadId === selected?.id ? repo : undefined;
   const allHeaderRows = selected
     ? [
         ...wrapName(
@@ -193,7 +196,7 @@ export function AppFrame({
           width,
         ),
         ...wrapName(
-          `${paneGlyphs.branch} ${selected.branch ?? "branch unknown"} · ${selected.worktreePath ?? snapshot?.projects.find((p) => p.id === selected.projectId)?.workspaceRoot ?? "workspace unknown"}`,
+          `${paneGlyphs.branch} ${selected.branch ?? "branch unknown"} · ${selected.worktreePath ?? snapshot?.projects.find((p) => p.id === selected.projectId)?.workspaceRoot ?? "workspace unknown"}${activeRepo ? ` · using repository ${activeRepo.name}` : ""}`,
           width,
         ),
       ]
@@ -330,6 +333,17 @@ export function AppFrame({
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const [bookmarkJump, setBookmarkJump] = useState<Bookmark>();
   const health = useHostHealth(client.boundary.localHost ? snapshot?.projects.find(p=>p.id===selected?.projectId)?.workspaceRoot ?? process.cwd() : undefined);
+  useEffect(() => {
+    if (!activeRepo || (overlay !== "branches" && overlay !== "pullRequests")) return;
+    let live = true;
+    void client.git("status", { cwd: activeRepo.cwd, localOnly: true }).then(
+      (status) => live && setRepo((old) => old && { ...old, branch: status.refName }),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [overlay, activeRepo?.cwd]);
   function openTools(page: ToolPage) {
     if (page === "tasks") { setRight("tasks"); setOverlay(null); setFocus("right"); }
     else setOverlay(page);
@@ -409,12 +423,21 @@ export function AppFrame({
   const branchTarget = useRef<BranchTarget | undefined>(undefined);
   branchTarget.current = selected && cwd ? {
     projectId: selected.projectId, threadId: selected.id,
-    projectCwd: snapshot!.projects.find((p) => p.id === selected.projectId)!.workspaceRoot,
-    worktreePath: selected.worktreePath, branch: selected.branch,
-    knownWorkspaces: snapshot?.threads.filter((t) => t.projectId === selected.projectId),
-    running: busyWorkspace(cwd),
+    ...(activeRepo ? {
+      projectCwd: activeRepo.cwd, worktreePath: null, branch: activeRepo.branch,
+      repository: activeRepo.name,
+      running: busyWorkspace(cwd) || busyWorkspace(activeRepo.cwd),
+    } : {
+      projectCwd: snapshot!.projects.find((p) => p.id === selected.projectId)!.workspaceRoot,
+      worktreePath: selected.worktreePath, branch: selected.branch,
+      knownWorkspaces: snapshot?.threads.filter((t) => t.projectId === selected.projectId),
+      running: busyWorkspace(cwd),
+    }),
   } : undefined;
-  const branchWorkflow = useMemo(() => createBranchWorkflow(client, () => branchTarget.current, (path) => busyWorkspaceRef.current(path)), [client]);
+  // Switching a repository's branch must not rebind the thread to it.
+  const forBranches = (target?: BranchTarget) =>
+    target?.repository ? { ...target, threadId: undefined } : target;
+  const branchWorkflow = useMemo(() => createBranchWorkflow(client, () => forBranches(branchTarget.current), (path) => busyWorkspaceRef.current(path)), [client]);
   const pullRequestWorkflow = useMemo(() => createPullRequestWorkflow(client, () => branchTarget.current), [client]);
   const runShell = () =>
     Promise.resolve().then(() => {
@@ -1100,8 +1123,9 @@ export function AppFrame({
                     edit={
                       effects?.embeddedEditor
                         ? (path) => {
-                            if (!cwd) return;
-                            void effects.embeddedEditor!({ cwd, path })
+                            const folder = activeRepo?.cwd ?? cwd;
+                            if (!folder) return;
+                            void effects.embeddedEditor!({ cwd: folder, path })
                               .then((session) => {
                                 setEditorSession(session);
                                 setRight("editor");
@@ -1114,10 +1138,7 @@ export function AppFrame({
                           }
                         : undefined
                     }
-                    cwd={
-                      selected?.worktreePath ??
-                      snapshot?.projects.find((p) => p.id === selected?.projectId)?.workspaceRoot
-                    }
+                    cwd={activeRepo?.cwd ?? cwd}
                     path={filePath?.threadId === selectedId ? filePath.path : undefined}
                     enabled={!overlay && focus === "right"}
                     effects={effects}
@@ -1241,6 +1262,12 @@ export function AppFrame({
         {overlay && Object.hasOwn(toolTitles, overlay) && <ThreadTools key={overlay + selectedId} page={overlay as ToolPage}
           client={client} thread={selected} projection={projection} health={health?.text} height={height}
           signIns={mcpSignIn.pending} signIn={openSignIn}
+          repo={activeRepo?.cwd} useRepo={(next) => {
+            setOverlay(null);
+            if (!next || !selected) { setRepo(undefined); return; }
+            setRepo({ threadId: selected.id, name: next.name, cwd: next.cwd, branch: null });
+            setRight("files"); setFocus("right");
+          }}
           close={()=>setOverlay(null)} jump={mark=>{
             setAgentStack([]); client.openThread(mark.thread as ThreadId); setBookmarkJump(mark);
             setOverlay(null); setFocus("transcript");
@@ -1260,7 +1287,7 @@ export function AppFrame({
           />
         )}
         {overlay === "pullRequests" && <PullRequestPanel marks={client.boundary.marks} workflow={pullRequestWorkflow} target={branchTarget.current} effects={effects} close={() => setOverlay(null)} />}
-        {overlay === "branches" && <BranchPanel workflow={branchWorkflow} target={branchTarget.current} close={() => setOverlay(null)} />}
+        {overlay === "branches" && <BranchPanel workflow={branchWorkflow} target={forBranches(branchTarget.current)} close={() => setOverlay(null)} />}
         {overlay === "workspace" && (
           <NewThreadPicker
             client={client}

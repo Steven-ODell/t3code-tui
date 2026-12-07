@@ -135981,6 +135981,7 @@ var WorkspaceScanFoldersResult = Struct({
   codeWorkspaceFile: NullOr(TrimmedNonEmptyString),
   folders: ArraySchema(WorkspaceScannedFolder)
 });
+var TASK_FOLDER_DEFAULT_REPOSITORIES_MAX = 8;
 var TaskFolderRepository = Struct({
   repositoryPath: NonBlankString,
   worktreePath: NonBlankString,
@@ -153313,6 +153314,9 @@ function fileBasename(path) {
   const separatorIndex = isPosix ? trimmed.lastIndexOf("/") : Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
   return separatorIndex >= 0 ? trimmed.slice(separatorIndex + 1) : trimmed;
 }
+function isAbsolutePath(value4) {
+  return value4.startsWith("/") || isWindowsAbsolutePath(value4);
+}
 
 // vendor/t3/packages/shared/src/fileLinks.ts
 var POSITION_SUFFIX_CAPTURE_PATTERN = /:(\d+)(?::(\d+)|-(\d+))?$/;
@@ -154133,6 +154137,12 @@ var diffMethods = {
   full: (url, token2, input) => withConnection(url, token2, (session) => session.client[ORCHESTRATION_V2_WS_METHODS.getFullThreadDiff](input)),
   turn: (url, token2, input) => withConnection(url, token2, (session) => session.client[ORCHESTRATION_V2_WS_METHODS.getTurnDiff](input))
 };
+var repositoryMethods = {
+  folders: (url, token2, input) => withConnection(url, token2, (session) => session.client[WS_METHODS.workspaceListFolders](input)),
+  taskFolder: (url, token2, input) => withConnection(url, token2, (session) => session.client[WS_METHODS.workspaceTaskFolder](input)),
+  add: (url, token2, input) => withConnection(url, token2, (session) => session.client[WS_METHODS.workspaceAddTaskFolderRepository](input)),
+  launch: (url, token2, input) => withConnection(url, token2, (session) => session.client[ORCHESTRATION_V2_WS_METHODS.launchThread](input))
+};
 var gitMethods = {
   prIdentity: (url, token2, input) => withConnection(url, token2, (session) => session.client[WS_METHODS.pullRequestsRoutingIdentity](input)),
   createPR: (url, token2, input) => withConnection(url, token2, (session) => runCollect(session.client[WS_METHODS.gitRunStackedAction](input))),
@@ -154302,6 +154312,12 @@ function platform(config, sshHost, env = process.env) {
     diffs: {
       full: (token2, input) => diffMethods.full(config.url, token2, input),
       turn: (token2, input) => diffMethods.turn(config.url, token2, input)
+    },
+    repositories: {
+      folders: (token2, input) => repositoryMethods.folders(config.url, token2, input),
+      taskFolder: (token2, input) => repositoryMethods.taskFolder(config.url, token2, input),
+      add: (token2, input) => repositoryMethods.add(config.url, token2, input),
+      launch: (token2, input) => repositoryMethods.launch(config.url, token2, input)
     },
     files: {
       list: (token2, input) => fileMethods.list(config.url, token2, input),
@@ -158384,6 +158400,28 @@ function createClient(boundary, managedToken, now3 = Date.now) {
         return runtime2.runPromise(boundary.diffs.turn(token2, input));
       }
     },
+    repositories: {
+      folders(input) {
+        if (!token2 || !boundary.repositories)
+          return Promise.reject(new Error("Offline"));
+        return runtime2.runPromise(boundary.repositories.folders(token2, input));
+      },
+      taskFolder(input) {
+        if (!token2 || !boundary.repositories)
+          return Promise.reject(new Error("Offline"));
+        return runtime2.runPromise(boundary.repositories.taskFolder(token2, input));
+      },
+      add(input) {
+        if (!token2 || !boundary.repositories)
+          return Promise.reject(new Error("Offline"));
+        return runtime2.runPromise(boundary.repositories.add(token2, input));
+      },
+      launch(input) {
+        if (!token2 || !boundary.repositories)
+          return Promise.reject(new Error("Offline"));
+        return runtime2.runPromise(boundary.repositories.launch(token2, input));
+      }
+    },
     files: {
       list(input) {
         if (!token2 || !boundary.files)
@@ -158655,6 +158693,7 @@ var utf82 = new TextEncoder;
 var fromUtf8 = new TextDecoder("utf-8", { ignoreBOM: true });
 
 // vendor/t3/packages/client-runtime/src/state/threadRepositories.ts
+var ROOT_SECTION_KEY = ".";
 var NO_REPOSITORY_CHANGES = Object.freeze([]);
 var NO_TURN_REPOSITORY_CHANGES = new Map;
 function isRepositoryCheckpointScope(scope3) {
@@ -158686,6 +158725,9 @@ function relativeFolderPath(from, to) {
     shared += 1;
   }
   return [...source.segments.slice(shared).map(() => ".."), ...target2.segments.slice(shared)].join("/");
+}
+function isRelativePathInsideFolder(relativePath, folder2) {
+  return relativePath !== ".." && !relativePath.startsWith("../") && !(folder2?.startsWith("/") ? relativePath.startsWith("/") : isAbsolutePath(relativePath));
 }
 function repositoryScope(scope3, repositoryPath, threadCwd) {
   const relativePath = threadCwd === undefined ? undefined : relativeFolderPath(threadCwd, scope3.cwd);
@@ -158754,6 +158796,32 @@ function deriveTurnRepositoryChanges(projection) {
     }
   }
   return stable;
+}
+function repositoryFilePath(relativePath, filePath) {
+  return relativePath === "" || relativePath === "." ? filePath : `${relativePath}/${filePath}`;
+}
+function turnDiffSections(diff, rootName) {
+  const root = diff.diff.trim() === "" ? [] : [
+    {
+      key: ROOT_SECTION_KEY,
+      name: rootName,
+      repositoryPath: null,
+      relativePath: "",
+      diff: diff.diff
+    }
+  ];
+  return [
+    ...root,
+    ...(diff.repositories ?? []).flatMap((repository) => repository.diff.trim() === "" ? [] : [
+      {
+        key: repository.repositoryPath,
+        name: repository.name,
+        repositoryPath: repository.repositoryPath,
+        relativePath: repository.relativePath,
+        diff: repository.diff
+      }
+    ])
+  ];
 }
 var NO_SECTIONS = Object.freeze({
   visible: Object.freeze([]),
@@ -158859,6 +158927,16 @@ function diffFiles(patch3) {
   }
   return files;
 }
+function threadDiffFiles(result3) {
+  return turnDiffSections(result3, "").flatMap((section) => {
+    const inside = section.relativePath && isRelativePathInsideFolder(section.relativePath);
+    const prefix = section.repositoryPath === null ? "" : inside ? section.relativePath : section.name;
+    return diffFiles(section.diff).map((file2) => ({
+      ...file2,
+      path: repositoryFilePath(prefix, file2.path)
+    }));
+  });
+}
 function DiffPanel({
   client,
   target: target2,
@@ -158876,7 +158954,7 @@ function DiffPanel({
   const latest = turns.at(-1) ?? 0;
   const hasProjection = !!projection;
   const [turn, setTurn] = import_react27.useState(target2?.turn);
-  const [patch3, setPatch] = import_react27.useState("");
+  const [parsed, setParsed] = import_react27.useState([]);
   const [pending, setPending] = import_react27.useState(false);
   const [error, setError] = import_react27.useState("");
   const [retry5, setRetry] = import_react27.useState(0);
@@ -158884,7 +158962,6 @@ function DiffPanel({
   const [opened, setOpened] = import_react27.useState(false);
   const [offset, setOffset] = import_react27.useState(0);
   const marks = client.boundary.marks;
-  const parsed = import_react27.useMemo(() => diffFiles(patch3), [patch3]);
   const { allFiles, remaining, files, showReviewed, setShowReviewed, isReviewed, toggle } = useReviewedFiles(parsed, marks, threadId ?? undefined, String(turn ?? "all"));
   function toggleReviewed() {
     if (!file2 || !threadId || !marks)
@@ -158908,7 +158985,7 @@ function DiffPanel({
   }
   import_react27.useEffect(() => {
     let active2 = true;
-    setPatch("");
+    setParsed([]);
     setError("");
     setPending(false);
     setIndex(0);
@@ -158926,8 +159003,9 @@ function DiffPanel({
     request2.then((result3) => {
       if (!active2)
         return;
-      setPatch(result3.diff);
-      const found = diffFiles(result3.diff).findIndex((f) => f.path === target2?.path);
+      const next2 = threadDiffFiles(result3);
+      setParsed(next2);
+      const found = next2.findIndex((f) => f.path === target2?.path);
       if (found >= 0) {
         setShowReviewed(true);
         setIndex(found);
@@ -159693,6 +159771,28 @@ More replies on host` : ""}`
 
 // src/client/git-workflows.tsx
 var import_react40 = __toESM(require_react(), 1);
+
+// src/client/repositories.ts
+var isMultiRepo = (project2) => !!project2?.trackedFolders?.length;
+async function readRepositories(client, projectId, worktreePath) {
+  const [{ folders }, task] = await Promise.all([
+    client.repositories.folders({ projectId }),
+    worktreePath ? client.repositories.taskFolder({ worktreePath }) : undefined
+  ]);
+  return folders.map((folder2) => {
+    const own2 = task?.taskFolder?.repositories.find((r) => r.repositoryPath === folder2.path);
+    const hasCommits = folder2.hasCommits !== false;
+    return {
+      name: folder2.name,
+      path: folder2.path,
+      cwd: own2?.worktreePath ?? folder2.path,
+      state: folder2.state,
+      hasCommits,
+      ownWorktree: !!own2,
+      addable: !!task?.taskFolder && !own2 && folder2.state === "git" && hasCommits
+    };
+  });
+}
 
 // src/client/workspace.tsx
 var import_react38 = __toESM(require_react(), 1);
@@ -163106,6 +163206,8 @@ function ModelPicker({
 }
 
 // src/client/workspace.tsx
+var NEW_WORKTREE = { branch: null, worktreePath: null, chooseRepositories: true };
+var choiceLabel = (row, root) => row.chooseRepositories ? "New worktree\u2026 (choose repositories)" : `${row.branch ?? "Project root"} \xB7 ${row.worktreePath ?? root}`;
 async function verifiedWorkspaceChoices(root, refs, known, status2) {
   const live2 = workspaceChoices(root, refs);
   const paths = new Set(live2.map((row) => row.worktreePath ?? root));
@@ -163370,6 +163472,76 @@ function NewThreadPicker({
     ]
   });
 }
+function RepositoryChecklist({
+  client,
+  projectId,
+  status: status2,
+  create,
+  back
+}) {
+  const { width: width2, height } = useTerminalDimensions();
+  const [folders, setFolders] = import_react38.useState();
+  const [ticked, setTicked] = import_react38.useState(new Set);
+  const [cursor, setCursor] = import_react38.useState(0);
+  const [error, setError] = import_react38.useState("");
+  import_react38.useEffect(() => {
+    let stale = false;
+    client.repositories.folders({ projectId }).then((result3) => {
+      if (stale)
+        return;
+      const usable = result3.folders.filter((f) => f.state === "git" && f.hasCommits !== false);
+      setFolders(usable);
+      if (usable.length <= TASK_FOLDER_DEFAULT_REPOSITORIES_MAX)
+        setTicked(new Set(usable.map((f) => f.path)));
+    }, () => !stale && setError("Could not list repositories. Esc back, then retry."));
+    return () => {
+      stale = true;
+    };
+  }, [client, projectId]);
+  const pick3 = (index3) => {
+    setCursor(index3);
+    if (!folders)
+      return;
+    if (index3 === 0) {
+      create(folders.filter((f) => ticked.has(f.path)).map((f) => ({ path: f.path })));
+      return;
+    }
+    const path = folders[index3 - 1].path;
+    setTicked((old) => {
+      const next2 = new Set(old);
+      if (!next2.delete(path))
+        next2.add(path);
+      return next2;
+    });
+  };
+  useKeyboard((key5) => {
+    if (key5.defaultPrevented)
+      return;
+    key5.preventDefault();
+    if (key5.name === "escape" || key5.name === "h")
+      back();
+    if (key5.name === "up" || key5.name === "k")
+      setCursor((n2) => Math.max(0, n2 - 1));
+    if (key5.name === "down" || key5.name === "j")
+      setCursor((n2) => Math.min(folders?.length ?? 0, n2 + 1));
+    if (key5.name === "return" || key5.name === "l" || key5.name === "space")
+      pick3(cursor);
+  });
+  return /* @__PURE__ */ import_jsx_runtime.jsx(CompactList, {
+    width: width2,
+    height,
+    title: "New worktree \xB7 repositories",
+    sub: error || status2 || (folders ? "Space/Enter ticks \xB7 Enter on Create starts the thread" : "Loading repositories\u2026"),
+    subColor: theme.plain,
+    texts: folders ? [
+      `Create thread (${ticked.size} of ${folders.length} repositories)`,
+      ...folders.map((f) => `[${ticked.has(f.path) ? "x" : " "}] ${f.name} \xB7 ${f.path}`)
+    ] : [],
+    cursor,
+    buttons: [{ label: "[Esc back]", onClick: back }],
+    onRow: pick3
+  });
+}
 function WorkspacePicker({
   client,
   target: target2,
@@ -163390,6 +163562,8 @@ function WorkspacePicker({
   const [error, setError] = import_react38.useState("");
   const [loading, setLoading] = import_react38.useState(true);
   const [busy, setBusy] = import_react38.useState(false);
+  const multi = isMultiRepo(project2);
+  const [choosing, setChoosing] = import_react38.useState(false);
   import_react38.useEffect(() => {
     let stale = false;
     setLoading(true);
@@ -163402,17 +163576,17 @@ function WorkspacePicker({
     client.workspaceRefs(root).then(async (refs) => {
       const choices = await verifiedWorkspaceChoices(root, refs, client.registry.get(client.snapshot)?.threads.filter((t2) => t2.projectId === project2?.id) ?? [], (cwd) => client.git("status", { cwd, localOnly: true }));
       if (!stale) {
-        setRows(choices);
+        setRows(multi ? [choices[0], NEW_WORKTREE, ...choices.slice(1)] : choices);
         setCursor(0);
-        if (chooseSoleRow && choices.length === 1)
+        if (chooseSoleRow && !multi && choices.length === 1)
           create(choices[0]);
       }
     }).catch(() => {
       if (!stale) {
         const projectRoot = { branch: null, worktreePath: null };
-        setRows([projectRoot]);
+        setRows(multi ? [projectRoot, NEW_WORKTREE] : [projectRoot]);
         setError("Workspace list unavailable. r Retry, Enter uses the project root.");
-        if (chooseSoleRow)
+        if (chooseSoleRow && !multi)
           create(projectRoot);
       }
     }).finally(() => {
@@ -163424,7 +163598,11 @@ function WorkspacePicker({
     };
   }, [client, root, attempt2]);
   function choose(index3) {
-    if (!loading && rows[index3])
+    if (loading || !rows[index3])
+      return;
+    if (rows[index3].chooseRepositories)
+      setChoosing(true);
+    else
       create(rows[index3]);
   }
   async function create(choice2) {
@@ -163443,7 +163621,7 @@ function WorkspacePicker({
     }
   }
   useKeyboard((key5) => {
-    if (key5.defaultPrevented)
+    if (choosing || key5.defaultPrevented)
       return;
     key5.preventDefault();
     if ((key5.name === "escape" || key5.name === "h") && !busy)
@@ -163457,6 +163635,18 @@ function WorkspacePicker({
     if (key5.name === "return" || key5.name === "l")
       choose(cursor);
   });
+  if (choosing && project2)
+    return /* @__PURE__ */ import_jsx_runtime.jsx(RepositoryChecklist, {
+      client,
+      projectId: project2.id,
+      status: busy ? "Creating\u2026" : error,
+      back: () => !busy && setChoosing(false),
+      create: (repositories) => void create({
+        branch: null,
+        worktreePath: null,
+        newWorktree: { baseRef: rows[0]?.branch ?? "HEAD", repositories }
+      })
+    });
   if (compact2)
     return /* @__PURE__ */ import_jsx_runtime.jsx(CompactList, {
       width: width2,
@@ -163464,7 +163654,7 @@ function WorkspacePicker({
       title: "New thread \xB7 choose workspace",
       sub: loading ? "Loading workspaces\u2026" : busy ? "Creating\u2026" : error || "j/k \xB7 l/Enter choose \xB7 h/Esc back \xB7 r Retry",
       subColor: theme.plain,
-      texts: loading ? [] : rows.map((row) => `${row.branch ?? "Project root"} \xB7 ${row.worktreePath ?? root}`),
+      texts: loading ? [] : rows.map((row) => choiceLabel(row, root)),
       cursor,
       buttons: [
         {
@@ -163504,8 +163694,8 @@ function WorkspacePicker({
             if (event.button === 0)
               choose(index3);
           },
-          children: `${index3 === cursor ? "\u203A " : "  "}${row.branch ?? "Project root"} \xB7 ${row.worktreePath ?? root}`
-        }, row.worktreePath ?? "root"))
+          children: `${index3 === cursor ? "\u203A " : "  "}${choiceLabel(row, root)}`
+        }, row.chooseRepositories ? "new" : row.worktreePath ?? "root"))
       }),
       /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
         flexDirection: "row",
@@ -163728,7 +163918,7 @@ function BranchPanel({ workflow: workflow2, target: target2, close: close2 }) {
     }
     if (creating || event.ctrl || event.meta)
       return;
-    if (event.name === "w") {
+    if (event.name === "w" && !target2?.repository) {
       event.preventDefault();
       setWorktrees((value4) => !value4);
       setCursor(0);
@@ -163773,7 +163963,7 @@ function BranchPanel({ workflow: workflow2, target: target2, close: close2 }) {
         flexDirection: "row",
         flexWrap: "wrap",
         children: [
-          /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+          !target2?.repository && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
             flexShrink: 0,
             fg: theme.accent,
             onMouseUp: () => {
@@ -163807,7 +163997,7 @@ function BranchPanel({ workflow: workflow2, target: target2, close: close2 }) {
         ]
       }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, {
         children: [
-          /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+          !target2?.repository && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
             flexShrink: 0,
             fg: theme.accent,
             onMouseUp: () => {
@@ -163828,7 +164018,7 @@ function BranchPanel({ workflow: workflow2, target: target2, close: close2 }) {
       /* @__PURE__ */ import_jsx_runtime.jsx("text", {
         flexShrink: 0,
         fg: theme.plain,
-        children: target2 ? workspaceCwd(target2) : "Select a thread first"
+        children: target2 ? `${target2.repository ? `repository ${target2.repository} \xB7 ` : ""}${workspaceCwd(target2)}` : "Select a thread first"
       }),
       data && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
         flexShrink: 0,
@@ -164447,7 +164637,20 @@ function createThreadActions(client) {
       }
       busy = true;
       try {
-        await client.dispatch(command2);
+        if (command2.type === "thread.create" && workspace?.newWorktree)
+          await client.repositories.launch({
+            commandId: command2.commandId,
+            creationSource: "web",
+            threadId: command2.threadId,
+            projectId: command2.projectId,
+            title: command2.title,
+            modelSelection: command2.modelSelection,
+            runtimeMode: command2.runtimeMode,
+            interactionMode: command2.interactionMode,
+            workspaceStrategy: { type: "worktree", ...workspace.newWorktree }
+          });
+        else
+          await client.dispatch(command2);
         undo = reverse2;
         if (open3 && command2.type === "thread.create" && command2.title === DEFAULT_THREAD_TITLE) {
           const ids = createdUnnamed.get(client) ?? new Set;
@@ -165757,6 +165960,7 @@ async function localMcpConfig(driver, cwd) {
 var toolTitles = {
   mcp: "MCP servers",
   skills: "Skills",
+  repos: "Repositories",
   tasks: "Agent checklist",
   health: "PC health",
   bookmarks: "Project bookmarks"
@@ -165807,13 +166011,16 @@ function ThreadTools({
   close: close2,
   height,
   signIns = [],
-  signIn
+  signIn,
+  repo,
+  useRepo
 }) {
   const [index3, setIndex] = import_react52.useState(0);
   const [expanded, setExpanded] = import_react52.useState();
   const [configured, setConfigured] = import_react52.useState([]);
   const [servers, setServers] = import_react52.useState();
   const [status2, setStatus] = import_react52.useState("");
+  const [repositories, setRepositories] = import_react52.useState();
   const [busy, setBusy] = import_react52.useState(false);
   const [revision, setRevision] = import_react52.useState(0);
   const scroll = import_react52.useRef(null);
@@ -165853,6 +166060,42 @@ function ThreadTools({
       active2 = false;
     };
   }, [page, client, thread?.id, revision, known]);
+  import_react52.useEffect(() => {
+    if (page !== "repos" || !thread)
+      return;
+    const project2 = client.registry.get(client.snapshot)?.projects.find((p) => p.id === thread.projectId);
+    if (!isMultiRepo(project2)) {
+      setStatus("This project has one folder, or the server is too old for several repositories.");
+      return;
+    }
+    let active2 = true;
+    if (!repositories)
+      setStatus("Reading repositories\u2026");
+    readRepositories(client, thread.projectId, thread.worktreePath).then((result3) => {
+      if (!active2)
+        return;
+      setRepositories(result3);
+      setStatus("");
+    }, () => active2 && setStatus("Could not list this project's repositories."));
+    return () => {
+      active2 = false;
+    };
+  }, [page, client, thread?.id, thread?.worktreePath, revision]);
+  async function addRepository(target2) {
+    if (!thread || busy)
+      return;
+    setBusy(true);
+    setStatus(`Adding ${target2.name}\u2026`);
+    try {
+      await client.repositories.add({ threadId: thread.id, repositoryPath: target2.path });
+      setStatus("");
+      setRevision((n2) => n2 + 1);
+    } catch (cause) {
+      setStatus(cause instanceof Error && cause.message ? cause.message : "Could not add it.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function toggle(kind, entry2) {
     if (!thread || busy)
       return;
@@ -165891,6 +166134,18 @@ function ThreadTools({
   if (page === "tasks") {
     rows = taskRows(projection);
   }
+  if (page === "repos")
+    for (const entry2 of repositories ?? []) {
+      const kind = entry2.state !== "git" ? entry2.state : entry2.ownWorktree ? "own worktree" : thread?.worktreePath ? "shared original" : "git";
+      rows.push({ label: `${entry2.name} \xB7 ${kind} \xB7 ${entry2.cwd}` });
+      if (entry2.state !== "missing" && useRepo)
+        rows.push(repo === entry2.cwd ? { label: "  In use \xB7 go back to the thread folder", run: () => useRepo() } : {
+          label: entry2.state === "git" ? "  Use for files, branches and pull requests" : "  Browse its files",
+          run: () => useRepo(entry2)
+        });
+      if (entry2.addable)
+        rows.push({ label: "  Add to this thread's worktrees", run: () => void addRepository(entry2) });
+    }
   if (page === "bookmarks" && thread) {
     try {
       rows = (client.boundary.marks?.bookmarks(thread.projectId) ?? []).map((mark2) => ({
@@ -166148,7 +166403,7 @@ function ThreadPalette({
     const detail = request2 && details[request2.id];
     return { key: thread.id, thread, label: `${thread.title} \xB7 ${label}${detail ? `: ${detail}` : ""}` };
   }) : [
-    ...openTools && mode2 === "palette" ? ["mcp", "skills", "bookmarks"].map((page) => ({
+    ...openTools && mode2 === "palette" ? ["mcp", "skills", "repos", "bookmarks"].filter((page) => page !== "repos" || isMultiRepo(client.registry.get(client.snapshot)?.projects.find((p) => p.id === target2?.projectId))).map((page) => ({
       key: page,
       toolPage: page,
       label: toolTitles[page]
@@ -180901,7 +181156,7 @@ function emojiChoices(query2) {
 }
 
 // src/client/composer.tsx
-var toolCommand = (text9) => text9.trim() === "/mcp" ? "mcp" : text9.trim() === "/skills" ? "skills" : undefined;
+var toolCommand = (text9) => ["mcp", "skills", "repos"].find((page) => text9.trim() === `/${page}`);
 function wrapRows(width2, labels2) {
   if (!labels2.length)
     return 0;
@@ -189773,9 +190028,11 @@ function AppFrame({
   const routedId = agentId ?? selected?.id;
   const route = useModelRoutes(client.boundary.modelRoutes, routedId ? [routedId] : []).get(routedId ?? "");
   const routeText = route ? routeParts(route).map((part2) => part2 === "REROUTED" ? `REROUTED to ${route.rerouted.got}` : part2).map((part2) => ` \xB7 ${part2}`).join("") : "";
+  const [repo, setRepo] = import_react71.useState();
+  const activeRepo = repo && repo.threadId === selected?.id ? repo : undefined;
   const allHeaderRows = selected ? [
     ...wrapName(`${modelLogo?.glyph} ${agentId ? "agent \xB7 " : ""}${modelSelection2?.model ?? "model unknown"} \xB7 effort ${effort ?? "default"}${routeText}`, width2),
-    ...wrapName(`${paneGlyphs.branch} ${selected.branch ?? "branch unknown"} \xB7 ${selected.worktreePath ?? snapshot2?.projects.find((p) => p.id === selected.projectId)?.workspaceRoot ?? "workspace unknown"}`, width2)
+    ...wrapName(`${paneGlyphs.branch} ${selected.branch ?? "branch unknown"} \xB7 ${selected.worktreePath ?? snapshot2?.projects.find((p) => p.id === selected.projectId)?.workspaceRoot ?? "workspace unknown"}${activeRepo ? ` \xB7 using repository ${activeRepo.name}` : ""}`, width2)
   ] : [];
   const infoToggle = compact2 && height < 30 && allHeaderRows.length > 0;
   const headerRows = !compact2 || height >= 30 || infoOpen ? allHeaderRows : [];
@@ -189856,6 +190113,15 @@ function AppFrame({
   const [overlay, setOverlay] = import_react71.useState(null);
   const [bookmarkJump, setBookmarkJump] = import_react71.useState();
   const health = useHostHealth(client.boundary.localHost ? snapshot2?.projects.find((p) => p.id === selected?.projectId)?.workspaceRoot ?? process.cwd() : undefined);
+  import_react71.useEffect(() => {
+    if (!activeRepo || overlay !== "branches" && overlay !== "pullRequests")
+      return;
+    let live2 = true;
+    client.git("status", { cwd: activeRepo.cwd, localOnly: true }).then((status3) => live2 && setRepo((old) => old && { ...old, branch: status3.refName }), () => {});
+    return () => {
+      live2 = false;
+    };
+  }, [overlay, activeRepo?.cwd]);
   function openTools(page) {
     if (page === "tasks") {
       setRight("tasks");
@@ -189925,13 +190191,22 @@ function AppFrame({
   branchTarget.current = selected && cwd ? {
     projectId: selected.projectId,
     threadId: selected.id,
-    projectCwd: snapshot2.projects.find((p) => p.id === selected.projectId).workspaceRoot,
-    worktreePath: selected.worktreePath,
-    branch: selected.branch,
-    knownWorkspaces: snapshot2?.threads.filter((t2) => t2.projectId === selected.projectId),
-    running: busyWorkspace(cwd)
+    ...activeRepo ? {
+      projectCwd: activeRepo.cwd,
+      worktreePath: null,
+      branch: activeRepo.branch,
+      repository: activeRepo.name,
+      running: busyWorkspace(cwd) || busyWorkspace(activeRepo.cwd)
+    } : {
+      projectCwd: snapshot2.projects.find((p) => p.id === selected.projectId).workspaceRoot,
+      worktreePath: selected.worktreePath,
+      branch: selected.branch,
+      knownWorkspaces: snapshot2?.threads.filter((t2) => t2.projectId === selected.projectId),
+      running: busyWorkspace(cwd)
+    }
   } : undefined;
-  const branchWorkflow = import_react71.useMemo(() => createBranchWorkflow(client, () => branchTarget.current, (path2) => busyWorkspaceRef.current(path2)), [client]);
+  const forBranches = (target2) => target2?.repository ? { ...target2, threadId: undefined } : target2;
+  const branchWorkflow = import_react71.useMemo(() => createBranchWorkflow(client, () => forBranches(branchTarget.current), (path2) => busyWorkspaceRef.current(path2)), [client]);
   const pullRequestWorkflow = import_react71.useMemo(() => createPullRequestWorkflow(client, () => branchTarget.current), [client]);
   const runShell = () => Promise.resolve().then(() => {
     if (!cwd || !effects?.shell)
@@ -190488,16 +190763,17 @@ function AppFrame({
               }, selectedId) : right === "files" ? /* @__PURE__ */ import_jsx_runtime.jsx(FilesPanel, {
                 api: client.files,
                 edit: effects?.embeddedEditor ? (path2) => {
-                  if (!cwd)
+                  const folder2 = activeRepo?.cwd ?? cwd;
+                  if (!folder2)
                     return;
-                  effects.embeddedEditor({ cwd, path: path2 }).then((session) => {
+                  effects.embeddedEditor({ cwd: folder2, path: path2 }).then((session) => {
                     setEditorSession(session);
                     setRight("editor");
                     setFocus("right");
                     setActionError("");
                   }).catch((error) => setActionError(failureText(error, "Editor failed")));
                 } : undefined,
-                cwd: selected?.worktreePath ?? snapshot2?.projects.find((p) => p.id === selected?.projectId)?.workspaceRoot,
+                cwd: activeRepo?.cwd ?? cwd,
                 path: filePath?.threadId === selectedId ? filePath.path : undefined,
                 enabled: !overlay && focus === "right",
                 effects,
@@ -190614,6 +190890,17 @@ function AppFrame({
             height,
             signIns: mcpSignIn.pending,
             signIn: openSignIn,
+            repo: activeRepo?.cwd,
+            useRepo: (next2) => {
+              setOverlay(null);
+              if (!next2 || !selected) {
+                setRepo(undefined);
+                return;
+              }
+              setRepo({ threadId: selected.id, name: next2.name, cwd: next2.cwd, branch: null });
+              setRight("files");
+              setFocus("right");
+            },
             close: () => setOverlay(null),
             jump: (mark2) => {
               setAgentStack([]);
@@ -190647,7 +190934,7 @@ function AppFrame({
           }),
           overlay === "branches" && /* @__PURE__ */ import_jsx_runtime.jsx(BranchPanel, {
             workflow: branchWorkflow,
-            target: branchTarget.current,
+            target: forBranches(branchTarget.current),
             close: () => setOverlay(null)
           }),
           overlay === "workspace" && /* @__PURE__ */ import_jsx_runtime.jsx(NewThreadPicker, {

@@ -191,7 +191,19 @@ export function createThreadActions(client: Client) {
       }
       busy = true;
       try {
-        await client.dispatch(command);
+        if (command.type === "thread.create" && workspace?.newWorktree)
+          await client.repositories.launch({
+            commandId: command.commandId,
+            creationSource: "web",
+            threadId: command.threadId,
+            projectId: command.projectId,
+            title: command.title,
+            modelSelection: command.modelSelection,
+            runtimeMode: command.runtimeMode,
+            interactionMode: command.interactionMode,
+            workspaceStrategy: { type: "worktree", ...workspace.newWorktree },
+          });
+        else await client.dispatch(command);
         undo = reverse;
         if (open && command.type === "thread.create" && command.title === DEFAULT_THREAD_TITLE) {
           const ids = createdUnnamed.get(client) ?? new Set<string>();

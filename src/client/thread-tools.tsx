@@ -1,3 +1,4 @@
+import { isMultiRepo, readRepositories, type Repository } from "./repositories";
 import { useEffect, useRef, useState } from "react";
 import type { ScrollBoxRenderable } from "@opentui/core";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
@@ -16,6 +17,7 @@ import type { Bookmark } from "./thread-marks";
 export const toolTitles = {
   mcp: "MCP servers",
   skills: "Skills",
+  repos: "Repositories",
   tasks: "Agent checklist",
   health: "PC health",
   bookmarks: "Project bookmarks",
@@ -94,7 +96,12 @@ export function ThreadTools({
   height,
   signIns = [],
   signIn,
+  repo,
+  useRepo,
 }: {
+  /** The repository folder files, branches and pull requests are pointed at, if not the thread's. */
+  repo?: string;
+  useRepo?: (repo?: Repository) => void;
   page: ToolPage;
   client: Client;
   thread?: OrchestrationV2ThreadShell;
@@ -112,6 +119,7 @@ export function ThreadTools({
   const [servers, setServers] =
     useState<Awaited<ReturnType<Client["threadTools"]>>>();
   const [status, setStatus] = useState("");
+  const [repositories, setRepositories] = useState<Repository[]>();
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const scroll = useRef<ScrollBoxRenderable>(null);
@@ -164,6 +172,43 @@ export function ThreadTools({
       active = false;
     };
   }, [page, client, thread?.id, revision, known]);
+  useEffect(() => {
+    if (page !== "repos" || !thread) return;
+    const project = client.registry
+      .get(client.snapshot)
+      ?.projects.find((p) => p.id === thread.projectId);
+    if (!isMultiRepo(project)) {
+      setStatus("This project has one folder, or the server is too old for several repositories.");
+      return;
+    }
+    let active = true;
+    if (!repositories) setStatus("Reading repositories…");
+    readRepositories(client, thread.projectId, thread.worktreePath).then(
+      (result) => {
+        if (!active) return;
+        setRepositories(result);
+        setStatus("");
+      },
+      () => active && setStatus("Could not list this project's repositories."),
+    );
+    return () => {
+      active = false;
+    };
+  }, [page, client, thread?.id, thread?.worktreePath, revision]);
+  async function addRepository(target: Repository) {
+    if (!thread || busy) return;
+    setBusy(true);
+    setStatus(`Adding ${target.name}…`);
+    try {
+      await client.repositories.add({ threadId: thread.id, repositoryPath: target.path });
+      setStatus("");
+      setRevision((n) => n + 1);
+    } catch (cause) {
+      setStatus(cause instanceof Error && cause.message ? cause.message : "Could not add it.");
+    } finally {
+      setBusy(false);
+    }
+  }
   /** Flips one server or skill for this thread; matching settings again drops the override. */
   async function toggle(kind: "mcpServers" | "skills", entry: Switch) {
     if (!thread || busy) return;
@@ -204,6 +249,27 @@ export function ThreadTools({
   if (page === "tasks") {
     rows = taskRows(projection);
   }
+  if (page === "repos")
+    for (const entry of repositories ?? []) {
+      const kind = entry.state !== "git" ? entry.state
+        : entry.ownWorktree ? "own worktree"
+        : thread?.worktreePath ? "shared original" : "git";
+      rows.push({ label: `${entry.name} · ${kind} · ${entry.cwd}` });
+      if (entry.state !== "missing" && useRepo)
+        rows.push(
+          repo === entry.cwd
+            ? { label: "  In use · go back to the thread folder", run: () => useRepo() }
+            : {
+                label:
+                  entry.state === "git"
+                    ? "  Use for files, branches and pull requests"
+                    : "  Browse its files",
+                run: () => useRepo(entry),
+              },
+        );
+      if (entry.addable)
+        rows.push({ label: "  Add to this thread's worktrees", run: () => void addRepository(entry) });
+    }
   if (page === "bookmarks" && thread) {
     try {
       rows = (client.boundary.marks?.bookmarks(thread.projectId) ?? []).map(

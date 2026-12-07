@@ -67,6 +67,12 @@ export interface Boundary {
       signal?: AbortSignal,
     ) => Promise<string>;
   };
+  repositories?: {
+    [K in keyof typeof import("./connection").repositoryMethods]: (
+      token: string,
+      input: Parameters<(typeof import("./connection").repositoryMethods)[K]>[2],
+    ) => ReturnType<(typeof import("./connection").repositoryMethods)[K]>;
+  };
   diffs?: {
     [K in keyof typeof import("./connection").diffMethods]: (
       token: string,
@@ -479,6 +485,24 @@ export function createClient(
       turn(input: import("@t3tools/contracts").OrchestrationGetTurnDiffInput) {
         if (!token || !boundary.diffs) return Promise.reject(new Error("Offline"));
         return runtime.runPromise(boundary.diffs.turn(token, input));
+      },
+    },
+    repositories: {
+      folders(input: import("@t3tools/contracts").WorkspaceListFoldersInput) {
+        if (!token || !boundary.repositories) return Promise.reject(new Error("Offline"));
+        return runtime.runPromise(boundary.repositories.folders(token, input));
+      },
+      taskFolder(input: import("@t3tools/contracts").WorkspaceTaskFolderInput) {
+        if (!token || !boundary.repositories) return Promise.reject(new Error("Offline"));
+        return runtime.runPromise(boundary.repositories.taskFolder(token, input));
+      },
+      add(input: import("@t3tools/contracts").WorkspaceAddTaskFolderRepositoryInput) {
+        if (!token || !boundary.repositories) return Promise.reject(new Error("Offline"));
+        return runtime.runPromise(boundary.repositories.add(token, input));
+      },
+      launch(input: import("@t3tools/contracts").OrchestrationV2ThreadLaunchInput) {
+        if (!token || !boundary.repositories) return Promise.reject(new Error("Offline"));
+        return runtime.runPromise(boundary.repositories.launch(token, input));
       },
     },
     files: {

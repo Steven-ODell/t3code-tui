@@ -4,7 +4,12 @@ import { hintFor } from "./keymap";
 import { fileIcon } from "./icons";
 import { useEffect, useMemo, useState } from "react";
 import { useKeyboard } from "@opentui/react";
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId, ThreadTurnRepositoryDiff } from "@t3tools/contracts";
+import {
+  isRelativePathInsideFolder,
+  repositoryFilePath,
+  turnDiffSections,
+} from "@t3tools/client-runtime/state/thread-repositories";
 import { deriveThreadCheckpointSummaries } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
 import type { Client } from "./runtime";
@@ -51,6 +56,24 @@ export function diffFiles(patch: string): DiffFile[] {
   return files;
 }
 
+/**
+ * The thread folder's files, then each changed repository's, named by where the repository sits
+ * (or by its name when it is outside the thread folder).
+ */
+export function threadDiffFiles(result: {
+  diff: string;
+  repositories?: readonly ThreadTurnRepositoryDiff[] | undefined;
+}): DiffFile[] {
+  return turnDiffSections(result, "").flatMap((section) => {
+    const inside = section.relativePath && isRelativePathInsideFolder(section.relativePath);
+    const prefix = section.repositoryPath === null ? "" : inside ? section.relativePath : section.name;
+    return diffFiles(section.diff).map((file) => ({
+      ...file,
+      path: repositoryFilePath(prefix, file.path),
+    }));
+  });
+}
+
 export function DiffPanel({
   client,
   target,
@@ -77,7 +100,7 @@ export function DiffPanel({
   const latest = turns.at(-1) ?? 0;
   const hasProjection = !!projection;
   const [turn, setTurn] = useState(target?.turn);
-  const [patch, setPatch] = useState("");
+  const [parsed, setParsed] = useState<DiffFile[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -85,7 +108,6 @@ export function DiffPanel({
   const [opened, setOpened] = useState(false);
   const [offset, setOffset] = useState(0);
   const marks = client.boundary.marks;
-  const parsed = useMemo(() => diffFiles(patch), [patch]);
   const { allFiles, remaining, files, showReviewed, setShowReviewed, isReviewed, toggle } =
     useReviewedFiles(parsed, marks, threadId ?? undefined, String(turn ?? "all"));
   function toggleReviewed() {
@@ -98,7 +120,7 @@ export function DiffPanel({
   function toggleFilter() { setShowReviewed(!showReviewed); setIndex(0); setOpened(false); setOffset(0); }
   useEffect(() => {
     let active = true;
-    setPatch("");
+    setParsed([]);
     setError("");
     setPending(false);
     setIndex(0);
@@ -118,8 +140,9 @@ export function DiffPanel({
     void request
       .then((result) => {
         if (!active) return;
-        setPatch(result.diff);
-        const found = diffFiles(result.diff).findIndex((f) => f.path === target?.path);
+        const next = threadDiffFiles(result);
+        setParsed(next);
+        const found = next.findIndex((f) => f.path === target?.path);
         if (found >= 0) {
           setShowReviewed(true);
           setIndex(found);

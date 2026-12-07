@@ -1,4 +1,5 @@
 import { toolTitles, type ToolPage } from "./thread-tools";
+import { isMultiRepo } from "./repositories";
 import { theme } from "./theme";
 import { useEffect, useState } from "react";
 import { useKeyboard } from "@opentui/react";
@@ -169,7 +170,9 @@ export function ThreadPalette({
           return { key: thread.id, thread, label: `${thread.title} · ${label}${detail ? `: ${detail}` : ""}` };
         })
       : [
-          ...(openTools && mode === "palette" ? (["mcp", "skills", "bookmarks"] as const).map(page => ({
+          ...(openTools && mode === "palette" ? (["mcp", "skills", "repos", "bookmarks"] as const).filter((page) => page !== "repos" || isMultiRepo(
+            client.registry.get(client.snapshot)?.projects.find((p) => p.id === target?.projectId),
+          )).map(page => ({
             key: page, toolPage:page,label:toolTitles[page],
           })) : []),
           ...[...threadActions, "undo" as const].filter((action) =>
