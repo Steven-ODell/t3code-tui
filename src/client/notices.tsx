@@ -30,28 +30,43 @@ const SUCCESS_MS = 4000;
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : typeof error === "string" ? error : "request failed";
 
+/** Adds to the stored dismissals without dropping what another notice wrote. */
+export function rememberDismissed(client: Client, key: string) {
+  const store = client.boundary.noticeDismissals;
+  if (!store) return;
+  writes = writes
+    .then(async () => store.write([...new Set([...(await store.read()), key])]))
+    .catch(() => {});
+}
+let writes: Promise<unknown> = Promise.resolve();
+
+/** Dismissed notice keys: the stored ones plus this run's. */
+export function useDismissed(client: Client) {
+  const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
+  const store = client.boundary.noticeDismissals;
+  useEffect(() => {
+    void store
+      ?.read()
+      .then((stored) => setKeys((now) => new Set([...now, ...stored])))
+      .catch(() => {});
+  }, [store]);
+  const add = (key: string) => {
+    setKeys((now) => new Set(now).add(key));
+    rememberDismissed(client, key);
+  };
+  return { keys, add };
+}
+
 /** The provider update offer, then its progress and outcome, like web's update popup. */
 export function useProviderUpdateNotice(client: Client): Notice | null {
   const providers = useClientAtom(client, client.providers);
   const candidates = useMemo(() => updateCandidates(providers), [providers]);
   const key = updateKey(candidates);
   const oneClick = candidates.filter((c) => canOneClick(c, providers));
-  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
+  const dismissed = useDismissed(client);
   const [run, setRun] = useState<UpdateRun | null>(null);
-  const store = client.boundary.noticeDismissals;
-  useEffect(() => {
-    void store
-      ?.read()
-      .then((keys) => setDismissed((now) => new Set([...now, ...keys])))
-      .catch(() => {});
-  }, [store]);
   const dismissKey = (k: string | null) => {
-    if (!k) return;
-    setDismissed((now) => {
-      const next = new Set(now).add(k);
-      void store?.write([...next]).catch(() => {});
-      return next;
-    });
+    if (k) dismissed.add(k);
   };
   const outcome = run ? updateOutcome(run, providers) : null;
   // A success says so briefly, then leaves.
@@ -90,7 +105,7 @@ export function useProviderUpdateNotice(client: Client): Notice | null {
       ...(outcome.phase === "running" ? {} : { dismiss: close }),
     };
   }
-  if (!key || dismissed.has(key)) return null;
+  if (!key || dismissed.keys.has(key)) return null;
   return {
     id: "provider-update",
     text: offerText(candidates, oneClick.length > 0),

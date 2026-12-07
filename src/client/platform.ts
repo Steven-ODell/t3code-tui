@@ -35,6 +35,8 @@ import {
   answerSecret,
   refreshModelCatalog,
   updateProvider,
+  mcpSignInStart,
+  mcpSignInComplete,
   searchThreads,
   followShell,
   followThread,
@@ -152,6 +154,12 @@ export function platform(
     refreshModels: (token: string) => refreshModelCatalog(config.url, token),
     updateProvider: (token: string, input: import("@t3tools/contracts").ServerProviderUpdateInput) =>
       updateProvider(config.url, token, input),
+    mcpSignIn: {
+      start: (token: string, input: import("@t3tools/contracts").ProviderMcpSignInStartInput) =>
+        mcpSignInStart(config.url, token, input),
+      complete: (token: string, input: import("@t3tools/contracts").ProviderMcpSignInCompleteInput) =>
+        mcpSignInComplete(config.url, token, input),
+    },
     noticeDismissals: {
       async read() {
         const text = await readOptional(dismissalPath).catch(() => undefined);
@@ -324,6 +332,7 @@ export function platform(
       marks: undefined,
       dispatch: blocked,
       updateProvider: blocked,
+      mcpSignIn: { start: blocked, complete: blocked },
       uploadImage: blocked,
       speech: undefined,
       answerSecret: blocked,

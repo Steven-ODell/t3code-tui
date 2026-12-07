@@ -6,6 +6,7 @@ import {
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
+import type { McpSignInTarget } from "./mcp-sign-in";
 import type { Client } from "./runtime";
 import { localMcpConfig } from "./mcp-config";
 import { theme } from "./theme";
@@ -86,6 +87,8 @@ export function ThreadTools({
   jump,
   close,
   height,
+  signIns = [],
+  signIn,
 }: {
   page: ToolPage;
   client: Client;
@@ -95,6 +98,8 @@ export function ThreadTools({
   jump: (mark: Bookmark) => void;
   close: () => void;
   height: number;
+  signIns?: readonly McpSignInTarget[];
+  signIn?: (target: McpSignInTarget) => void;
 }) {
   const [index, setIndex] = useState(0);
   const [expanded, setExpanded] = useState<string>();
@@ -198,6 +203,9 @@ export function ThreadTools({
           " default " +
           (server.settingsEnabled ? "on" : "off"),
       );
+    // Open sign-in warnings first, so a dismissed banner still has a way in.
+    for (const target of signIns)
+      rows.push({ label: "! Sign in to " + target.input.server, run: () => signIn?.(target) });
     for (const [name, label] of labels) {
       rows.push({
         label: (expanded === name ? "▾ " : "▸ ") + label,

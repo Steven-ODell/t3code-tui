@@ -211,6 +211,19 @@ export function updateProvider(url: string, token: string, input: C.ServerProvid
   );
 }
 
+/** Starts an MCP server's sign-in: the page to approve on, or null when none is needed. */
+export function mcpSignInStart(url: string, token: string, input: C.ProviderMcpSignInStartInput) {
+  return withConnection(url, token, (session) =>
+    session.client[WS_METHODS.providerMcpSignInStart](input),
+  );
+}
+
+export function mcpSignInComplete(url: string, token: string, input: C.ProviderMcpSignInCompleteInput) {
+  return withConnection(url, token, (session) =>
+    session.client[WS_METHODS.providerMcpSignInComplete](input),
+  );
+}
+
 export function answerSecret(
   url: string,
   token: string,

@@ -84690,6 +84690,7 @@ var COMMANDS = [
   { id: "dismissNotice", keys: "Alt+x", label: "Dismiss notice", needs: "notice" },
   { id: "updateProviders", keys: "Alt+n", label: "Update providers", needs: "providerUpdate" },
   { id: "autoContinue", keys: "Alt+z", label: "Auto-continue at usage reset", needs: "limit" },
+  { id: "mcpSignIn", keys: "Alt+k", label: "Sign in to an MCP server", needs: "mcpSignIn" },
   { id: "close", keys: "Esc", label: "Close overlay / next pane", fixed: true },
   { id: "quit", keys: "Ctrl+c", label: "Quit", fixed: true, twice: true },
   { id: "pullRequests", keys: "Alt+w", label: "Pull requests" },
@@ -154099,6 +154100,12 @@ function refreshModelCatalog(url, token2) {
 function updateProvider(url, token2, input) {
   return withConnection(url, token2, (session) => session.client[WS_METHODS.serverUpdateProvider](input));
 }
+function mcpSignInStart(url, token2, input) {
+  return withConnection(url, token2, (session) => session.client[WS_METHODS.providerMcpSignInStart](input));
+}
+function mcpSignInComplete(url, token2, input) {
+  return withConnection(url, token2, (session) => session.client[WS_METHODS.providerMcpSignInComplete](input));
+}
 function answerSecret(url, token2, input) {
   return withConnection(url, token2, (session) => session.client[WS_METHODS.secretsAnswerRequest](input));
 }
@@ -154307,6 +154314,10 @@ function platform(config, sshHost, env = process.env) {
     answerSecret: (token2, input) => answerSecret(config.url, token2, input),
     refreshModels: (token2) => refreshModelCatalog(config.url, token2),
     updateProvider: (token2, input) => updateProvider(config.url, token2, input),
+    mcpSignIn: {
+      start: (token2, input) => mcpSignInStart(config.url, token2, input),
+      complete: (token2, input) => mcpSignInComplete(config.url, token2, input)
+    },
     noticeDismissals: {
       async read() {
         const text4 = await readOptional(dismissalPath).catch(() => {
@@ -154449,6 +154460,7 @@ function platform(config, sshHost, env = process.env) {
       marks: undefined,
       dispatch: blocked,
       updateProvider: blocked,
+      mcpSignIn: { start: blocked, complete: blocked },
       uploadImage: blocked,
       speech: undefined,
       answerSecret: blocked,
@@ -158178,6 +158190,7 @@ function createClient(boundary, managedToken, now3 = Date.now) {
   const newRuntimeMode = exports_Atom.make(null).pipe(exports_Atom.keepAlive);
   const providers = exports_Atom.make([]).pipe(exports_Atom.keepAlive);
   const environment2 = exports_Atom.make(null).pipe(exports_Atom.keepAlive);
+  const mcpSignedIn = exports_Atom.make(new Set).pipe(exports_Atom.keepAlive);
   const message = exports_Atom.make("").pipe(exports_Atom.keepAlive);
   const threadCount = exports_Atom.make((get15) => get15(snapshot2)?.threads.length ?? 0);
   const selectedThreadId = exports_Atom.make(null).pipe(exports_Atom.keepAlive);
@@ -158400,6 +158413,16 @@ function createClient(boundary, managedToken, now3 = Date.now) {
         return Promise.reject(new Error("Offline"));
       return runtime2.runPromise(boundary.updateProvider(token2, input));
     },
+    mcpSignInStart(input) {
+      if (!token2 || !boundary.mcpSignIn)
+        return Promise.reject(new Error("Offline"));
+      return runtime2.runPromise(boundary.mcpSignIn.start(token2, input));
+    },
+    mcpSignInComplete(input) {
+      if (!token2 || !boundary.mcpSignIn)
+        return Promise.reject(new Error("Offline"));
+      return runtime2.runPromise(boundary.mcpSignIn.complete(token2, input));
+    },
     async refreshModels() {
       if (!token2 || !boundary.refreshModels)
         return;
@@ -158441,6 +158464,7 @@ function createClient(boundary, managedToken, now3 = Date.now) {
     snapshot: snapshot2,
     providers,
     environment: environment2,
+    mcpSignedIn,
     now: now3,
     message,
     threadCount,
@@ -165781,7 +165805,9 @@ function ThreadTools({
   health,
   jump,
   close: close2,
-  height
+  height,
+  signIns = [],
+  signIn
 }) {
   const [index3, setIndex] = import_react52.useState(0);
   const [expanded, setExpanded] = import_react52.useState();
@@ -165858,6 +165884,8 @@ function ThreadTools({
     }
     for (const server2 of servers?.mcpServers ?? [])
       labels2.set(server2.name, (server2.enabled ? "\u2713 " : "\u25A1 ") + server2.name + " \xB7 " + server2.definedBy + " default " + (server2.settingsEnabled ? "on" : "off"));
+    for (const target2 of signIns)
+      rows.push({ label: "! Sign in to " + target2.input.server, run: () => signIn?.(target2) });
     for (const [name, label] of labels2) {
       rows.push({
         label: (expanded === name ? "\u25BE " : "\u25B8 ") + label,
@@ -188549,7 +188577,7 @@ ${detail.message}` } : message;
 }
 
 // src/client/frame.tsx
-var import_react69 = __toESM(require_react(), 1);
+var import_react71 = __toESM(require_react(), 1);
 
 // src/client/context-content.ts
 function textBytes(text9) {
@@ -189074,6 +189102,9 @@ function ContextDropdown({
   });
 }
 
+// src/client/mcp-sign-in.tsx
+var import_react68 = __toESM(require_react(), 1);
+
 // src/client/notices.tsx
 var import_react67 = __toESM(require_react(), 1);
 
@@ -189171,25 +189202,35 @@ function limitText(notice, now3 = Date.now()) {
 // src/client/notices.tsx
 var SUCCESS_MS = 4000;
 var errorText = (error) => error instanceof Error ? error.message : typeof error === "string" ? error : "request failed";
+function rememberDismissed(client, key5) {
+  const store = client.boundary.noticeDismissals;
+  if (!store)
+    return;
+  writes = writes.then(async () => store.write([...new Set([...await store.read(), key5])])).catch(() => {});
+}
+var writes = Promise.resolve();
+function useDismissed(client) {
+  const [keys3, setKeys] = import_react67.useState(new Set);
+  const store = client.boundary.noticeDismissals;
+  import_react67.useEffect(() => {
+    store?.read().then((stored) => setKeys((now3) => new Set([...now3, ...stored]))).catch(() => {});
+  }, [store]);
+  const add5 = (key5) => {
+    setKeys((now3) => new Set(now3).add(key5));
+    rememberDismissed(client, key5);
+  };
+  return { keys: keys3, add: add5 };
+}
 function useProviderUpdateNotice(client) {
   const providers = useClientAtom(client, client.providers);
   const candidates2 = import_react67.useMemo(() => updateCandidates(providers), [providers]);
   const key5 = updateKey(candidates2);
   const oneClick = candidates2.filter((c2) => canOneClick(c2, providers));
-  const [dismissed, setDismissed] = import_react67.useState(new Set);
+  const dismissed = useDismissed(client);
   const [run4, setRun] = import_react67.useState(null);
-  const store = client.boundary.noticeDismissals;
-  import_react67.useEffect(() => {
-    store?.read().then((keys3) => setDismissed((now3) => new Set([...now3, ...keys3]))).catch(() => {});
-  }, [store]);
   const dismissKey = (k) => {
-    if (!k)
-      return;
-    setDismissed((now3) => {
-      const next2 = new Set(now3).add(k);
-      store?.write([...next2]).catch(() => {});
-      return next2;
-    });
+    if (k)
+      dismissed.add(k);
   };
   const outcome = run4 ? updateOutcome(run4, providers) : null;
   import_react67.useEffect(() => {
@@ -189227,7 +189268,7 @@ function useProviderUpdateNotice(client) {
       ...outcome.phase === "running" ? {} : { dismiss: close2 }
     };
   }
-  if (!key5 || dismissed.has(key5))
+  if (!key5 || dismissed.keys.has(key5))
     return null;
   return {
     id: "provider-update",
@@ -189339,13 +189380,238 @@ function NoticeRows({ layout }) {
   });
 }
 
+// src/client/mcp-sign-in.tsx
+function mcpSignInTargets(projection) {
+  const latest = new Map;
+  for (const { item } of projection?.visibleTurnItems ?? []) {
+    if (item.type !== "system_notice" || !item.mcpSignIn || item.providerThreadId === null)
+      continue;
+    const { server: server2 } = item.mcpSignIn;
+    latest.delete(server2);
+    latest.set(server2, {
+      key: `mcp:${item.threadId}:${server2}:${toEpochMillis2(item.updatedAt)}`,
+      message: item.message,
+      input: { threadId: item.threadId, providerThreadId: item.providerThreadId, server: server2 }
+    });
+  }
+  return [...latest.values()].reverse();
+}
+function useMcpSignInNotice(client, projection, open3) {
+  const signedIn = useClientAtom(client, client.mcpSignedIn);
+  const dismissed = useDismissed(client);
+  const pending2 = mcpSignInTargets(projection).filter((t2) => !signedIn.has(t2.key));
+  const target2 = pending2.find((t2) => !dismissed.keys.has(t2.key));
+  return {
+    pending: pending2,
+    notice: target2 ? {
+      id: target2.key,
+      text: target2.message,
+      tone: "warning",
+      buttons: [{ label: "Sign in", command: "mcpSignIn", run: () => open3(target2) }],
+      dismiss: () => dismissed.add(target2.key)
+    } : null
+  };
+}
+var errorText2 = (error) => error instanceof Error ? error.message : typeof error === "string" ? error : "request failed";
+var chunks = (text9, size6) => Array.from({ length: Math.ceil(text9.length / size6) }, (_, i) => text9.slice(i * size6, (i + 1) * size6));
+function McpSignInDialog({
+  client,
+  effects,
+  target: target2,
+  close: close2,
+  width: width2,
+  height
+}) {
+  const { server: server2 } = target2.input;
+  const [phase, setPhase] = import_react68.useState({ step: "starting" });
+  const [callback4, setCallback] = import_react68.useState("");
+  const [note, setNote] = import_react68.useState("");
+  const alive = import_react68.useRef(true);
+  const busy = import_react68.useRef(false);
+  const done4 = () => {
+    client.registry.set(client.mcpSignedIn, new Set(client.registry.get(client.mcpSignedIn)).add(target2.key));
+    rememberDismissed(client, target2.key);
+    if (alive.current)
+      setPhase({ step: "done" });
+  };
+  const begin = () => {
+    setPhase({ step: "starting" });
+    client.mcpSignInStart(target2.input).then((result3) => {
+      if (result3.authorizationUrl === null)
+        done4();
+      else if (alive.current)
+        setPhase({ step: "ready", url: result3.authorizationUrl });
+    }, (error) => alive.current && setPhase({ step: "failed", error: errorText2(error) }));
+  };
+  import_react68.useEffect(() => {
+    alive.current = true;
+    begin();
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const url = phase.step === "ready" || phase.step === "finishing" ? phase.url : null;
+  const finish = () => {
+    const callbackUrl = callback4.trim();
+    if (!url || !callbackUrl || busy.current)
+      return;
+    busy.current = true;
+    setPhase({ step: "finishing", url });
+    client.mcpSignInComplete({ ...target2.input, callbackUrl }).then(done4, (error) => {
+      if (alive.current)
+        setPhase({ step: "ready", url, error: errorText2(error) });
+    }).finally(() => {
+      busy.current = false;
+    });
+  };
+  const copy3 = () => {
+    if (!url || !effects)
+      return;
+    Promise.resolve().then(() => effects.copy(url)).then(() => setNote("Link copied."), () => setNote("Copy failed; select the link above."));
+  };
+  const openPage = () => {
+    if (!url || !effects?.openUrl)
+      return;
+    effects.openUrl(url).then(() => setNote("Opened in the browser."), () => setNote("Could not open a browser here; copy the link instead."));
+  };
+  useKeyboard((key5) => {
+    if (key5.defaultPrevented)
+      return;
+    if (key5.name === "escape")
+      close2();
+    else if (key5.ctrl && key5.name === "y")
+      copy3();
+    else if (key5.ctrl && key5.name === "o")
+      openPage();
+    else if (key5.name === "return") {
+      if (phase.step === "failed")
+        begin();
+      else if (phase.step === "done")
+        close2();
+      else
+        finish();
+    } else
+      return;
+    key5.preventDefault();
+  });
+  const button2 = (label, run4) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+    fg: theme.accent,
+    selectable: false,
+    marginRight: 1,
+    onMouseUp: (event) => {
+      if (event.button === 0)
+        run4();
+    },
+    children: `[ ${label} ]`
+  }, label);
+  const inner = Math.max(10, Math.floor(width2 * 0.9) - 4);
+  return /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+    position: "absolute",
+    top: 1,
+    left: "5%",
+    width: "90%",
+    maxHeight: Math.max(8, height - 2),
+    zIndex: 20,
+    backgroundColor: theme.canvas,
+    border: true,
+    title: `Sign in to ${server2}`,
+    titleColor: theme.accent,
+    flexDirection: "column",
+    paddingLeft: 1,
+    paddingRight: 1,
+    children: [
+      phase.step === "starting" && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        fg: theme.muted,
+        children: "Starting the sign-in\u2026"
+      }),
+      phase.step === "done" && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        fg: theme.green,
+        children: `\u2713 Signed in to ${server2}`
+      }),
+      phase.step === "failed" && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        fg: theme.red,
+        children: phase.error
+      }),
+      url !== null && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, {
+        children: [
+          /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.plain,
+            flexShrink: 0,
+            children: "Approve access in a browser on any machine. It then opens a page that may not load: copy that page's address and paste it below."
+          }),
+          /* @__PURE__ */ import_jsx_runtime.jsx("scrollbox", {
+            flexShrink: 1,
+            minHeight: 2,
+            maxHeight: Math.min(8, chunks(url, inner).length),
+            children: chunks(url, inner).map((part2, i) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+              fg: theme.muted,
+              children: /* @__PURE__ */ import_jsx_runtime.jsx("a", {
+                href: url,
+                children: part2
+              })
+            }, i))
+          }),
+          /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+            height: 1,
+            flexDirection: "row",
+            flexShrink: 0,
+            children: [
+              button2("Copy link (Ctrl+y)", copy3),
+              effects?.openUrl && button2("Open here (Ctrl+o)", openPage)
+            ]
+          }),
+          note && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.muted,
+            flexShrink: 0,
+            children: note
+          }),
+          /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.accent,
+            flexShrink: 0,
+            children: "Address of the page your browser opened:"
+          }),
+          /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+            focused: true,
+            flexShrink: 0,
+            maxLength: 16384,
+            value: callback4,
+            onInput: setCallback,
+            placeholderColor: theme.muted,
+            placeholder: "http://localhost\u2026"
+          }),
+          phase.step === "ready" && phase.error && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.red,
+            flexShrink: 0,
+            children: phase.error
+          }),
+          phase.step === "finishing" && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.muted,
+            flexShrink: 0,
+            children: "Finishing\u2026"
+          })
+        ]
+      }),
+      /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+        height: 1,
+        flexDirection: "row",
+        flexShrink: 0,
+        children: [
+          url !== null && button2("Enter Finish sign-in", finish),
+          phase.step === "failed" && button2("Enter Try again", begin),
+          button2("Esc Close", close2)
+        ]
+      })
+    ]
+  });
+}
+
 // src/client/host-health.ts
-var import_react68 = __toESM(require_react(), 1);
+var import_react70 = __toESM(require_react(), 1);
 import { cpus, freemem, hostname, totalmem } from "os";
 import { statfs } from "fs/promises";
 function useHostHealth(path2) {
-  const [health, setHealth] = import_react68.useState();
-  import_react68.useEffect(() => {
+  const [health, setHealth] = import_react70.useState();
+  import_react70.useEffect(() => {
     setHealth(undefined);
     if (!path2)
       return;
@@ -189420,13 +189686,13 @@ function AppFrame({
   const selectedId = useClientAtom(client, client.selectedThreadId);
   const snapshot2 = useClientAtom(client, client.snapshot);
   const visitedThreads = useClientAtom(client, client.visitedThreads);
-  const attentionCount = import_react69.useMemo(() => {
+  const attentionCount = import_react71.useMemo(() => {
     const now3 = new Date(client.now()).toISOString();
     return snapshot2?.threads.filter((thread) => attentionReason(thread, visitedThreads.get(thread.id), now3)).length ?? 0;
   }, [client, snapshot2, visitedThreads]);
   const attentionLabel = attentionCount ? `[! ${attentionCount}]` : "[!]";
   useClientAtom(client, client.transcripts);
-  const [agentStack, setAgentStack] = import_react69.useState([]);
+  const [agentStack, setAgentStack] = import_react71.useState([]);
   const agentId = agentStack.at(-1) ?? null;
   const agentCard = agentId ? pendingCard(client.getThread(agentId).projection) : undefined;
   const hasCard = !!(agentId ? agentCard : selectedId && pendingCard(client.getThread(selectedId).projection));
@@ -189435,7 +189701,7 @@ function AppFrame({
   const agentThread = agentId ? snapshot2?.threads.find((thread) => thread.id === agentId) ?? client.registry.get(client.archives).find((thread) => thread.id === agentId) : undefined;
   const selected = snapshot2?.threads.find((thread) => thread.id === selectedId);
   const providers = useClientAtom(client, client.providers);
-  import_react69.useEffect(() => {
+  import_react71.useEffect(() => {
     client.refreshModels();
     const timer = setInterval(() => void client.refreshModels(), MODEL_WATCH_MS);
     return () => clearInterval(timer);
@@ -189455,14 +189721,14 @@ function AppFrame({
   const effort = modelSelection2?.options?.find((option3) => ["reasoningEffort", "effort", "variant"].includes(option3.id))?.value;
   const statusText = `t3t \xB7 ${status2} \xB7 threads=${count}${selected ? ` \xB7 ${runtimeModeLabels[selected.runtimeMode] ?? selected.runtimeMode}` : ""}`;
   const agentsText = runningAgents > 0 ? `${runningAgents} ${runningAgents === 1 ? "agent" : "agents"} running` : "";
-  const [layoutMode, setLayoutMode] = import_react69.useState("auto");
-  import_react69.useEffect(() => {
+  const [layoutMode, setLayoutMode] = import_react71.useState("auto");
+  import_react71.useEffect(() => {
     client.boundary.layoutMode?.().then(setLayoutMode).catch(() => {});
   }, [client]);
   const layout = layoutFor({ width: width2, height, mode: layoutMode });
   const compact2 = layout.compact;
   const oneView = layout.narrow && compact2;
-  const [infoOpen, setInfoOpen] = import_react69.useState(false);
+  const [infoOpen, setInfoOpen] = import_react71.useState(false);
   const routedId = agentId ?? selected?.id;
   const route = useModelRoutes(client.boundary.modelRoutes, routedId ? [routedId] : []).get(routedId ?? "");
   const routeText = route ? routeParts(route).map((part2) => part2 === "REROUTED" ? `REROUTED to ${route.rerouted.got}` : part2).map((part2) => ` \xB7 ${part2}`).join("") : "";
@@ -189472,23 +189738,29 @@ function AppFrame({
   ] : [];
   const infoToggle = compact2 && height < 30 && allHeaderRows.length > 0;
   const headerRows = !compact2 || height >= 30 || infoOpen ? allHeaderRows : [];
-  const notice = import_react69.useContext(ServerNotice);
+  const notice = import_react71.useContext(ServerNotice);
   const noticeRows = notice ? wrapName(`! ${notice.text} [ Dismiss${hintFor("dismissNotice") === "none" ? "" : ` (${hintFor("dismissNotice")})`} ]`, width2) : [];
   const providerNotice = useProviderUpdateNotice(client);
   const limitBanner = useLimitNotice(client, agentId ? undefined : selected);
-  const extraNotices = [providerNotice, limitBanner].filter((n2) => n2 !== null);
+  const [signInTarget, setSignInTarget] = import_react71.useState();
+  const openSignIn = (target2) => {
+    setSignInTarget(target2);
+    setOverlay("mcpSignIn");
+  };
+  const mcpSignIn = useMcpSignInNotice(client, agentId ? undefined : projection, openSignIn);
+  const extraNotices = [providerNotice, limitBanner, mcpSignIn.notice].filter((n2) => n2 !== null);
   const extraLayout = noticeLayout(extraNotices, width2);
   const dismissable = !!notice || extraNotices.some((n2) => n2.dismiss);
   const noticeButton = (command2) => extraNotices.flatMap((n2) => n2.buttons).find((b) => b.command === command2);
   const topRows = headerRows.length + noticeRows.length + extraLayout.reduce((sum3, l) => sum3 + l.rows, 0);
-  const [hintsShown, setHintsShown] = import_react69.useState(true);
-  import_react69.useEffect(() => {
+  const [hintsShown, setHintsShown] = import_react71.useState(true);
+  import_react71.useEffect(() => {
     client.boundary.showHints?.().then(setHintsShown).catch(() => {});
   }, [client]);
   const chromeRows = topRows + (hintsShown && !compact2 ? 2 : 0);
-  const [sidebarWanted, setSidebar] = import_react69.useState(!attached);
-  const [focus, setFocusPane] = import_react69.useState(attached ? "composer" : "sidebar");
-  const [sent, setSent] = import_react69.useState(false);
+  const [sidebarWanted, setSidebar] = import_react71.useState(!attached);
+  const [focus, setFocusPane] = import_react71.useState(attached ? "composer" : "sidebar");
+  const [sent, setSent] = import_react71.useState(false);
   const setFocus = (next2) => {
     if (next2 === "composer")
       setSent(false);
@@ -189496,18 +189768,18 @@ function AppFrame({
   };
   const hasQueued = !agentId && !!selectedId && !!client.getThread(selectedId).projection?.runs.some((run4) => run4.status === "queued");
   const composerCollapsed = !hasCard && !hasQueued && (!!agentId || focus !== "composer" || sent);
-  const [composerRows, setComposerRows] = import_react69.useState(() => compactComposerRows(40, {}));
+  const [composerRows, setComposerRows] = import_react71.useState(() => compactComposerRows(40, {}));
   const panesRows = height - 2 - chromeRows;
   const composerHeight = hasCard ? Math.min(19, Math.max(15, height - 5 - chromeRows)) : composerCollapsed ? 3 : compact2 ? Math.max(3, panesRows < 14 ? panesRows - 2 : Math.min(composerRows + 4, panesRows - 2)) : 9;
-  const [filePath, setFilePath] = import_react69.useState();
-  const [diffTarget, setDiffTarget] = import_react69.useState();
-  const [diffSerial, setDiffSerial] = import_react69.useState(0);
-  const [editorSession, setEditorSession] = import_react69.useState();
-  const [right, setRight] = import_react69.useState(null);
+  const [filePath, setFilePath] = import_react71.useState();
+  const [diffTarget, setDiffTarget] = import_react71.useState();
+  const [diffSerial, setDiffSerial] = import_react71.useState(0);
+  const [editorSession, setEditorSession] = import_react71.useState();
+  const [right, setRight] = import_react71.useState(null);
   const sidebarWidth = oneView ? width2 : width2 < 100 ? 22 : 30;
   const tuckSidebar = width2 >= 70 && (right === "files" || right === "diff") && width2 - sidebarWidth - rightWidth(right, width2) - 2 < 60;
-  const [compactSidebar, setCompactSidebar] = import_react69.useState(false);
-  import_react69.useEffect(() => setCompactSidebar(false), [right, tuckSidebar]);
+  const [compactSidebar, setCompactSidebar] = import_react71.useState(false);
+  import_react71.useEffect(() => setCompactSidebar(false), [right, tuckSidebar]);
   const sidebar = oneView ? focus === "sidebar" : tuckSidebar ? compactSidebar : sidebarWanted;
   const inChat = focus === "transcript" || focus === "composer";
   const hasSidebar = oneView ? !attached : sidebar;
@@ -189520,14 +189792,14 @@ function AppFrame({
   ];
   const tabsText = [...tabs.map((tab) => `[${tab.label}]`), ...infoToggle ? ["[Info]"] : []].join(" ");
   const chipColumns = oneView ? width2 - Bun.stringWidth(tabsText) - 2 : width2 - Bun.stringWidth(statusText) - (agentsText ? 2 + Bun.stringWidth(agentsText) : 0) - 2;
-  import_react69.useEffect(() => {
+  import_react71.useEffect(() => {
     if (!sidebar && focus === "sidebar")
       setFocusPane(right ? "right" : "transcript");
   }, [sidebar, focus, right]);
-  const [queuedRun, setQueuedRun] = import_react69.useState();
-  const runThread = import_react69.useRef(selectedId);
+  const [queuedRun, setQueuedRun] = import_react71.useState();
+  const runThread = import_react71.useRef(selectedId);
   runThread.current = selectedId;
-  const effects = import_react69.useMemo(() => !configured || configured.run || !client.terminalAvailable ? configured : {
+  const effects = import_react71.useMemo(() => !configured || configured.run || !client.terminalAvailable ? configured : {
     ...configured,
     run: ({ command: command2 }) => {
       setQueuedRun((last) => ({
@@ -189540,8 +189812,8 @@ function AppFrame({
       return Promise.resolve();
     }
   }, [configured, client]);
-  const [overlay, setOverlay] = import_react69.useState(null);
-  const [bookmarkJump, setBookmarkJump] = import_react69.useState();
+  const [overlay, setOverlay] = import_react71.useState(null);
+  const [bookmarkJump, setBookmarkJump] = import_react71.useState();
   const health = useHostHealth(client.boundary.localHost ? snapshot2?.projects.find((p) => p.id === selected?.projectId)?.workspaceRoot ?? process.cwd() : undefined);
   function openTools(page) {
     if (page === "tasks") {
@@ -189553,19 +189825,19 @@ function AppFrame({
   }
   const activeProviderThreadId = selected?.activeProviderThreadId;
   const hasMoreHistory = transcript?.history.hasMoreHistory ?? false;
-  const contextContent = import_react69.useMemo(() => overlay === "context" && projection ? contextContentOf(projection, activeProviderThreadId, hasMoreHistory) : null, [overlay, projection, activeProviderThreadId, hasMoreHistory]);
-  const actions = import_react69.useMemo(() => createThreadActions(client), [client]);
-  import_react69.useEffect(() => {
+  const contextContent = import_react71.useMemo(() => overlay === "context" && projection ? contextContentOf(projection, activeProviderThreadId, hasMoreHistory) : null, [overlay, projection, activeProviderThreadId, hasMoreHistory]);
+  const actions = import_react71.useMemo(() => createThreadActions(client), [client]);
+  import_react71.useEffect(() => {
     client.viewThread(agentId);
   }, [client, agentId]);
-  import_react69.useEffect(() => setAgentStack([]), [selectedId]);
-  import_react69.useEffect(() => setQueuedRun(undefined), [selectedId]);
-  import_react69.useEffect(() => {
+  import_react71.useEffect(() => setAgentStack([]), [selectedId]);
+  import_react71.useEffect(() => setQueuedRun(undefined), [selectedId]);
+  import_react71.useEffect(() => {
     if (right !== "terminal")
       setQueuedRun(undefined);
   }, [right]);
   const agentCardKey = agentId && agentCard ? `${agentId}:${requestKey(agentCard)}` : undefined;
-  import_react69.useEffect(() => {
+  import_react71.useEffect(() => {
     if (agentCardKey)
       setFocus("composer");
   }, [agentCardKey]);
@@ -189578,19 +189850,19 @@ function AppFrame({
     setAgentStack((stack) => stack.slice(0, -1));
     setFocus("transcript");
   };
-  const [menuTarget, setMenuTarget] = import_react69.useState();
-  const [actionError, setActionError] = import_react69.useState("");
-  const dictation = import_react69.useMemo(() => createDictation(client, effects), [client, effects]);
-  const micMessage = import_react69.useSyncExternalStore(dictation.subscribe, dictation.getMessage);
-  import_react69.useEffect(() => () => dictation.dispose(), [dictation]);
-  import_react69.useEffect(() => onMediaNotice(setActionError), []);
-  const [quitArmed, setQuitArmed] = import_react69.useState(false);
-  import_react69.useEffect(() => {
+  const [menuTarget, setMenuTarget] = import_react71.useState();
+  const [actionError, setActionError] = import_react71.useState("");
+  const dictation = import_react71.useMemo(() => createDictation(client, effects), [client, effects]);
+  const micMessage = import_react71.useSyncExternalStore(dictation.subscribe, dictation.getMessage);
+  import_react71.useEffect(() => () => dictation.dispose(), [dictation]);
+  import_react71.useEffect(() => onMediaNotice(setActionError), []);
+  const [quitArmed, setQuitArmed] = import_react71.useState(false);
+  import_react71.useEffect(() => {
     if (oneView && focus === "right" && !right)
       setFocusPane("transcript");
   }, [oneView, focus, right]);
-  const center = import_react69.useRef("transcript");
-  import_react69.useEffect(() => {
+  const center = import_react71.useRef("transcript");
+  import_react71.useEffect(() => {
     if (focus === "transcript" || focus === "composer")
       center.current = focus;
   }, [focus]);
@@ -189606,9 +189878,9 @@ function AppFrame({
   ];
   const cwd = selected?.worktreePath ?? snapshot2?.projects.find((p) => p.id === selected?.projectId)?.workspaceRoot;
   const busyWorkspace = (path2) => (snapshot2?.threads ?? []).filter((t2) => (t2.worktreePath ?? snapshot2?.projects.find((p) => p.id === t2.projectId)?.workspaceRoot) === path2).some((t2) => !!t2.activeRunId || !!t2.activityRunStatus || client.getThread(t2.id).projection?.runs.some((run4) => !["completed", "failed", "cancelled", "interrupted", "rolled_back"].includes(run4.status)));
-  const busyWorkspaceRef = import_react69.useRef(busyWorkspace);
+  const busyWorkspaceRef = import_react71.useRef(busyWorkspace);
   busyWorkspaceRef.current = busyWorkspace;
-  const branchTarget = import_react69.useRef(undefined);
+  const branchTarget = import_react71.useRef(undefined);
   branchTarget.current = selected && cwd ? {
     projectId: selected.projectId,
     threadId: selected.id,
@@ -189618,8 +189890,8 @@ function AppFrame({
     knownWorkspaces: snapshot2?.threads.filter((t2) => t2.projectId === selected.projectId),
     running: busyWorkspace(cwd)
   } : undefined;
-  const branchWorkflow = import_react69.useMemo(() => createBranchWorkflow(client, () => branchTarget.current, (path2) => busyWorkspaceRef.current(path2)), [client]);
-  const pullRequestWorkflow = import_react69.useMemo(() => createPullRequestWorkflow(client, () => branchTarget.current), [client]);
+  const branchWorkflow = import_react71.useMemo(() => createBranchWorkflow(client, () => branchTarget.current, (path2) => busyWorkspaceRef.current(path2)), [client]);
+  const pullRequestWorkflow = import_react71.useMemo(() => createPullRequestWorkflow(client, () => branchTarget.current), [client]);
   const runShell = () => Promise.resolve().then(() => {
     if (!cwd || !effects?.shell)
       throw new Error("Unavailable");
@@ -189658,7 +189930,7 @@ function AppFrame({
         extraNotices.find((n2) => n2.dismiss)?.dismiss?.();
       return;
     }
-    if (command2 === "updateProviders" || command2 === "autoContinue") {
+    if (command2 === "updateProviders" || command2 === "autoContinue" || command2 === "mcpSignIn") {
       noticeButton(command2)?.run();
       return;
     }
@@ -189743,8 +190015,8 @@ function AppFrame({
         setFocus(target2);
     }
   };
-  const [pending2, setPending] = import_react69.useState(null);
-  import_react69.useEffect(() => {
+  const [pending2, setPending] = import_react71.useState(null);
+  import_react71.useEffect(() => {
     if (!pending2 || overlay)
       return;
     setPending(null);
@@ -189761,7 +190033,7 @@ function AppFrame({
     if (renderer.currentFocusedRenderable?.id === "transcript-search")
       return;
     const found = commandForKey(key5);
-    const command2 = found === "shell" && !effects?.shell || found === "dictation" && !hasDictation(effects) || found === "screenshot" && !effects?.captureRegion || found === "attach" && !effects?.pickFiles || found === "spell" && !effects?.spell || found === "dismissNotice" && !dismissable || found === "updateProviders" && !noticeButton("updateProviders") || found === "autoContinue" && !noticeButton("autoContinue") ? undefined : found;
+    const command2 = found === "shell" && !effects?.shell || found === "dictation" && !hasDictation(effects) || found === "screenshot" && !effects?.captureRegion || found === "attach" && !effects?.pickFiles || found === "spell" && !effects?.spell || found === "dismissNotice" && !dismissable || found === "updateProviders" && !noticeButton("updateProviders") || found === "autoContinue" && !noticeButton("autoContinue") || found === "mcpSignIn" && !noticeButton("mcpSignIn") ? undefined : found;
     if (command2 === "quit" && focus === "composer" && renderer.currentFocusedEditor?.hasSelection()) {
       setQuitArmed(false);
       return;
@@ -189780,6 +190052,8 @@ function AppFrame({
     if (key5.defaultPrevented)
       return;
     if (overlay === "pullRequests" && command2 !== "pullRequests" && command2 !== "quit")
+      return;
+    if (overlay === "mcpSignIn" && command2 !== "quit")
       return;
     if (focus === "composer" && key5.name === "escape" && !effects?.toggleDictation && ["recording", "transcribing"].includes(dictation.getSnapshot())) {
       key5.preventDefault();
@@ -189818,6 +190092,7 @@ function AppFrame({
     notice: dismissable,
     providerUpdate: !!noticeButton("updateProviders"),
     limit: !!noticeButton("autoContinue"),
+    mcpSignIn: !!noticeButton("mcpSignIn"),
     screenshot: !!effects?.captureRegion,
     attach: !!effects?.pickFiles,
     spell: !!effects?.spell
@@ -190296,6 +190571,8 @@ function AppFrame({
             projection,
             health: health?.text,
             height,
+            signIns: mcpSignIn.pending,
+            signIn: openSignIn,
             close: () => setOverlay(null),
             jump: (mark2) => {
               setAgentStack([]);
@@ -190305,6 +190582,14 @@ function AppFrame({
               setFocus("transcript");
             }
           }, overlay + selectedId),
+          overlay === "mcpSignIn" && signInTarget && /* @__PURE__ */ import_jsx_runtime.jsx(McpSignInDialog, {
+            client,
+            effects,
+            target: signInTarget,
+            width: width2,
+            height,
+            close: () => setOverlay(null)
+          }, signInTarget.key),
           (overlay === "model" || overlay === "effort") && /* @__PURE__ */ import_jsx_runtime.jsx(ModelPicker, {
             client,
             effort: overlay === "effort",

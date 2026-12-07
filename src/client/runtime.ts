@@ -92,6 +92,17 @@ export interface Boundary {
     token: string,
     input: import("@t3tools/contracts").ServerProviderUpdateInput,
   ) => Effect.Effect<unknown, unknown>;
+  /** `provider.mcpSignIn.*`: signing an agent's MCP server in from a thread warning. */
+  mcpSignIn?: {
+    start: (
+      token: string,
+      input: import("@t3tools/contracts").ProviderMcpSignInStartInput,
+    ) => Effect.Effect<import("@t3tools/contracts").ProviderMcpSignInStartResult, unknown>;
+    complete: (
+      token: string,
+      input: import("@t3tools/contracts").ProviderMcpSignInCompleteInput,
+    ) => Effect.Effect<unknown, unknown>;
+  };
   /** Provider update offers the user dismissed (web keeps them in local storage). */
   noticeDismissals?: {
     read: () => Promise<string[]>;
@@ -214,6 +225,8 @@ export function createClient(
   const environment = Atom.make<import("@t3tools/contracts").ExecutionEnvironmentDescriptor | null>(
     null,
   ).pipe(Atom.keepAlive);
+  /** Sign-in warnings already dealt with in this run (see mcp-sign-in.tsx). */
+  const mcpSignedIn = Atom.make<ReadonlySet<string>>(new Set<string>()).pipe(Atom.keepAlive);
   const message = Atom.make("").pipe(Atom.keepAlive);
   const threadCount = Atom.make((get) => get(snapshot)?.threads.length ?? 0);
   const selectedThreadId = Atom.make<ThreadId | null>(null).pipe(Atom.keepAlive);
@@ -495,6 +508,14 @@ export function createClient(
       if (!token || !boundary.updateProvider) return Promise.reject(new Error("Offline"));
       return runtime.runPromise(boundary.updateProvider(token, input));
     },
+    mcpSignInStart(input: import("@t3tools/contracts").ProviderMcpSignInStartInput) {
+      if (!token || !boundary.mcpSignIn) return Promise.reject(new Error("Offline"));
+      return runtime.runPromise(boundary.mcpSignIn.start(token, input));
+    },
+    mcpSignInComplete(input: import("@t3tools/contracts").ProviderMcpSignInCompleteInput) {
+      if (!token || !boundary.mcpSignIn) return Promise.reject(new Error("Offline"));
+      return runtime.runPromise(boundary.mcpSignIn.complete(token, input));
+    },
     async refreshModels() {
       if (!token || !boundary.refreshModels) return;
       await runtime.runPromise(boundary.refreshModels(token)).catch(() => undefined);
@@ -534,6 +555,7 @@ export function createClient(
     snapshot,
     providers,
     environment,
+    mcpSignedIn,
     now,
     message,
     threadCount,

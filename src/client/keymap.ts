@@ -44,6 +44,7 @@ export const COMMANDS = [
   { id: "dismissNotice", keys: "Alt+x", label: "Dismiss notice", needs: "notice" },
   { id: "updateProviders", keys: "Alt+n", label: "Update providers", needs: "providerUpdate" },
   { id: "autoContinue", keys: "Alt+z", label: "Auto-continue at usage reset", needs: "limit" },
+  { id: "mcpSignIn", keys: "Alt+k", label: "Sign in to an MCP server", needs: "mcpSignIn" },
   { id: "close", keys: "Esc", label: "Close overlay / next pane", fixed: true },
   { id: "quit", keys: "Ctrl+c", label: "Quit", fixed: true, twice: true },
   { id: "pullRequests", keys: "Alt+w", label: "Pull requests" },
@@ -66,7 +67,7 @@ export interface Binding {
   chord?: Chord;
   /** How the key is written in hints and help, e.g. "Alt+t" or "Ctrl+c ×2". */
   hint: string;
-  needs?: "shell" | "dictation" | "notice" | "screenshot" | "attach" | "spell" | "providerUpdate" | "limit";
+  needs?: "shell" | "dictation" | "notice" | "screenshot" | "attach" | "spell" | "providerUpdate" | "limit" | "mcpSignIn";
 }
 
 /**
@@ -277,7 +278,7 @@ export function cheatSheet(
     dictation?: boolean;
     notice?: boolean;
     providerUpdate?: boolean;
-    limit?: boolean;
+    limit?: boolean; mcpSignIn?: boolean;
     screenshot?: boolean;
     attach?: boolean;
     spell?: boolean;

@@ -47,6 +47,7 @@ import { ConnectionScreen, ServerNotice, useClientAtom } from "./screen";
 import { cheatSheet, commandForKey, hintFor, HintsShown, keymap, type Command } from "./keymap";
 import { targetKeys } from "../actions";
 import { onMediaNotice } from "./media";
+import { McpSignInDialog, useMcpSignInNotice, type McpSignInTarget } from "./mcp-sign-in";
 import { NoticeRows, noticeLayout, useLimitNotice, useProviderUpdateNotice, type Notice } from "./notices";
 
 import { Checklist, ThreadTools, toolTitles, type ToolPage } from "./thread-tools";
@@ -56,7 +57,7 @@ import { useHostHealth } from "./host-health";
 type Pane = "sidebar" | "transcript" | "composer" | "right";
 type RightPanel = "tasks" | "files" | "diff" | "launchers" | "terminal" | "editor";
 type Overlay = ToolPage |
-  "pullRequests" | "branches" | "workspace" | "model" | "effort" | "palette" | "attention" | "search" | "menu" | "help" | "keys" | "context";
+  "pullRequests" | "branches" | "workspace" | "model" | "effort" | "palette" | "attention" | "search" | "menu" | "help" | "keys" | "context" | "mcpSignIn";
 
 /** Outer width of the right pane. Files and diff show file contents, so they take a real share. */
 function rightWidth(kind: RightPanel, width: number) {
@@ -210,7 +211,14 @@ export function AppFrame({
   // Provider updates and the selected thread's usage limit get banners below it.
   const providerNotice = useProviderUpdateNotice(client);
   const limitBanner = useLimitNotice(client, agentId ? undefined : selected);
-  const extraNotices = [providerNotice, limitBanner].filter((n): n is Notice => n !== null);
+  const [signInTarget, setSignInTarget] = useState<McpSignInTarget>();
+  // `setOverlay` is declared below; this only runs from a click or a key, after the render.
+  const openSignIn = (target: McpSignInTarget) => {
+    setSignInTarget(target);
+    setOverlay("mcpSignIn");
+  };
+  const mcpSignIn = useMcpSignInNotice(client, agentId ? undefined : projection, openSignIn);
+  const extraNotices = [providerNotice, limitBanner, mcpSignIn.notice].filter((n): n is Notice => n !== null);
   const extraLayout = noticeLayout(extraNotices, width);
   const dismissable = !!notice || extraNotices.some((n) => n.dismiss);
   const noticeButton = (command: Command) =>
@@ -441,7 +449,7 @@ export function AppFrame({
       else extraNotices.find((n) => n.dismiss)?.dismiss?.();
       return;
     }
-    if (command === "updateProviders" || command === "autoContinue") {
+    if (command === "updateProviders" || command === "autoContinue" || command === "mcpSignIn") {
       noticeButton(command)?.run();
       return;
     }
@@ -583,7 +591,8 @@ export function AppFrame({
       (found === "spell" && !effects?.spell) ||
       (found === "dismissNotice" && !dismissable) ||
       (found === "updateProviders" && !noticeButton("updateProviders")) ||
-      (found === "autoContinue" && !noticeButton("autoContinue"))
+      (found === "autoContinue" && !noticeButton("autoContinue")) ||
+      (found === "mcpSignIn" && !noticeButton("mcpSignIn"))
         ? undefined
         : found;
     // The frame may receive the key before the composer hook. Let its selection own Copy.
@@ -613,6 +622,8 @@ export function AppFrame({
     if (key.defaultPrevented) return;
     // PR drafts and nested Back own Esc and review chords while this overlay is open.
     if (overlay === "pullRequests" && command !== "pullRequests" && command !== "quit") return;
+    // The sign-in dialog owns its input, Esc and Ctrl chords.
+    if (overlay === "mcpSignIn" && command !== "quit") return;
     if (
       focus === "composer" &&
       key.name === "escape" &&
@@ -672,6 +683,7 @@ export function AppFrame({
       notice: dismissable,
       providerUpdate: !!noticeButton("updateProviders"),
       limit: !!noticeButton("autoContinue"),
+      mcpSignIn: !!noticeButton("mcpSignIn"),
       screenshot: !!effects?.captureRegion,
       attach: !!effects?.pickFiles,
       spell: !!effects?.spell,
@@ -1228,10 +1240,15 @@ export function AppFrame({
         )}
         {overlay && Object.hasOwn(toolTitles, overlay) && <ThreadTools key={overlay + selectedId} page={overlay as ToolPage}
           client={client} thread={selected} projection={projection} health={health?.text} height={height}
+          signIns={mcpSignIn.pending} signIn={openSignIn}
           close={()=>setOverlay(null)} jump={mark=>{
             setAgentStack([]); client.openThread(mark.thread as ThreadId); setBookmarkJump(mark);
             setOverlay(null); setFocus("transcript");
           }} />}
+        {overlay === "mcpSignIn" && signInTarget && (
+          <McpSignInDialog key={signInTarget.key} client={client} effects={effects} target={signInTarget}
+            width={width} height={height} close={() => setOverlay(null)} />
+        )}
         {(overlay === "model" || overlay === "effort") && (
           <ModelPicker
             key={overlay}
