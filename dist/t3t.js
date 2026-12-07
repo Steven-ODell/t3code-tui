@@ -84941,6 +84941,7 @@ var defaultSettings = () => ({
   keys: {},
   icons: "unicode",
   layout: "auto",
+  messages: "bubbles",
   defaults: { sendShortcut: "enter", favorites: [], autoFavorites: [], sidebarWorkingShelf: false, sidebarRecentFirst: false, hints: true },
   launchers: {},
   media: { protocol: "auto", video: "player", pageShots: true },
@@ -85232,6 +85233,7 @@ var schema = struct({
   keys: record(/^[A-Za-z][\w.-]*$/, "action names use letters, digits, ., _ and -", text2),
   icons: oneOf(ICON_MODES),
   layout: oneOf(LAYOUT_MODES),
+  messages: oneOf(["bubbles", "labels"]),
   defaults: struct({
     provider: text2,
     model: text2,
@@ -85307,6 +85309,7 @@ function parseSettings(source, path, where, warnings) {
     keys: { ...base.keys, ...raw.keys },
     icons: raw.icons ?? base.icons,
     layout: raw.layout ?? base.layout,
+    messages: raw.messages ?? base.messages,
     defaults: { ...base.defaults, ...raw.defaults },
     launchers: { ...base.launchers, ...raw.launchers },
     media: { ...base.media, ...raw.media },
@@ -86638,7 +86641,67 @@ function tableRows(item, start, table, width, color2) {
   });
   return rows;
 }
+var timestampText = (item) => item.timestamp !== undefined && Number.isFinite(item.timestamp) ? `${messageDate.format(item.timestamp)}, ${messageClock.format(item.timestamp)}` : undefined;
+var messageStyle = "bubbles";
+var setMessageStyle = (style) => {
+  messageStyle = style;
+};
+var BUBBLE_MIN_WIDTH = 12;
+var bubbleLimit = (width) => width < 60 ? width - 2 : Math.floor(width * 0.75);
 function measureMarkdown(item, width, imageHeight = 12, offered = []) {
+  const bubbles = messageStyle === "bubbles";
+  if (!bubbles || item.kind !== "user" || width < BUBBLE_MIN_WIDTH)
+    return layoutRows(item, width, imageHeight, offered, bubbles && item.kind === "assistant");
+  const inner = bubbleLimit(width) - FRAME_SIDE * 2;
+  return bubble(item, width, inner, layoutRows(item, inner, imageHeight, offered, true));
+}
+function bubble(item, width, inner, content) {
+  const text3 = (row) => row.spans.map((span) => span.text).join("");
+  const blank = (row) => !row.chrome && !row.framed && !text3(row).trim();
+  const cells = content.some((row) => row.chrome && !row.image || row.framed) ? inner : Math.max(1, ...content.filter((row) => !row.image).map((row) => Bun.stringWidth(text3(row))));
+  const left = Math.max(0, width - cells - FRAME_SIDE * 2);
+  const rows = [];
+  let run = [];
+  let boxes = 0;
+  const edge = (id, open, close) => ({
+    id: `${item.id}:${id}:0`,
+    separator: true,
+    spans: [
+      { text: `${" ".repeat(left)}${open}${"\u2500".repeat(cells + 2)}${close}`, color: theme.muted }
+    ]
+  });
+  const flush = () => {
+    while (run.length && blank(run.at(-1)))
+      run.pop();
+    while (run.length && blank(run[0]))
+      run.shift();
+    if (run.length) {
+      rows.push(edge(boxes ? `top${boxes}` : "0", "\u256D", "\u256E"));
+      for (const row of run)
+        rows.push({ ...row, inset: { left, width: cells } });
+      rows.push(edge(`bottom${boxes++}`, "\u2570", "\u256F"));
+    }
+    run = [];
+  };
+  for (const row of content)
+    if (row.image) {
+      flush();
+      rows.push(row);
+    } else
+      run.push(row);
+  flush();
+  const timestamp = timestampText(item);
+  if (timestamp) {
+    const shown = fit(timestamp, width);
+    rows.push({
+      id: `${item.id}:timestamp:0`,
+      separator: true,
+      spans: [{ text: " ".repeat(width - Bun.stringWidth(shown)) + shown, color: theme.plain }]
+    });
+  }
+  return rows;
+}
+function layoutRows(item, width, imageHeight, offered, bare) {
   const rows = [];
   const messageColor = item.kind === "assistant" ? theme.assistant : item.kind === "user" ? theme.user : undefined;
   let fence = null;
@@ -86650,7 +86713,7 @@ function measureMarkdown(item, width, imageHeight = 12, offered = []) {
   ];
   let tableEnd = 0;
   lines.forEach((line, lineIndex) => {
-    if (lineIndex < tableEnd)
+    if (lineIndex < tableEnd || bare && lineIndex === 0)
       return;
     if (!fence && lineIndex > 0 && !FENCE_LINE.test(line)) {
       const table = readTable(lines, lineIndex);
@@ -86727,8 +86790,8 @@ function measureMarkdown(item, width, imageHeight = 12, offered = []) {
       });
       offset += wrapped.cells;
     }
-    if (lineIndex === 0 && item.timestamp !== undefined && Number.isFinite(item.timestamp)) {
-      const timestamp = `${messageDate.format(item.timestamp)}, ${messageClock.format(item.timestamp)}`;
+    const timestamp = lineIndex === 0 ? timestampText(item) : undefined;
+    if (timestamp) {
       rows.push({
         id: `${item.id}:timestamp:0`,
         separator: true,
@@ -86736,6 +86799,13 @@ function measureMarkdown(item, width, imageHeight = 12, offered = []) {
       });
     }
   });
+  const sent = bare && item.kind === "assistant" ? timestampText(item) : undefined;
+  if (sent)
+    rows.push({
+      id: `${item.id}:timestamp:0`,
+      separator: true,
+      spans: [{ text: fit(sent, width), color: theme.plain }]
+    });
   if (item.kind === "assistant" && item.text.trim() && offered.includes("__readback")) {
     const target2 = { kind: "message", text: item.text, id: String(item.id) };
     rows.push({
@@ -86758,8 +86828,16 @@ function separatorRows(id, width) {
     }
   ];
 }
-function changesSpeaker(previous, item) {
-  return previous !== undefined && (previous.kind === "user" || item.kind === "user");
+function separatorFor(previous, item, rows) {
+  if (previous === undefined)
+    return [];
+  if (messageStyle === "labels")
+    return previous.kind === "user" || item.kind === "user" ? rows : [];
+  if (previous.kind === "user" || item.kind === "user")
+    return rows.slice(0, 1);
+  if (previous.kind === "assistant" && item.kind === "assistant")
+    return rows.slice(0, 1);
+  return previous.action && item.kind === "assistant" ? rows.slice(1) : [];
 }
 
 class MarkdownCache {
@@ -86816,7 +86894,8 @@ class MarkdownCache {
       };
       this.cache.set(item.id, cached);
     }
-    return separator && changesSpeaker(items[index2 - 1], item) ? [...cached.separator, ...cached.rows] : cached.rows;
+    const above = separator ? separatorFor(items[index2 - 1], item, cached.separator) : [];
+    return above.length ? [...above, ...cached.rows] : cached.rows;
   }
   finish(items, width, result) {
     this.previous = items;
@@ -188043,8 +188122,9 @@ function TranscriptViewport({
     if (!jumpMessage)
       return;
     const index4 = rows.findIndex((row) => rowMessage(row) === jumpMessage);
+    const text9 = rows.findIndex((row) => rowMessage(row) === jumpMessage && isText2(row));
     if (index4 >= 0) {
-      put3({ row: index4, col: 0 });
+      put3({ row: text9 >= 0 ? text9 : index4, col: 0 });
       setAnchor(rows[index4].id);
       setFeedback("\u2605 Bookmark");
       jumpDone?.();
@@ -188476,7 +188556,7 @@ function TranscriptViewport({
               to: columns?.[1],
               cursor: cursorAt?.row === index4 ? cursorAt.col : undefined,
               place: enabled ? (col) => put3({ row: index4, col }) : undefined,
-              ...row.framed ? { width: Math.max(2, width2 - FRAME_SIDE * 2) } : {},
+              ...row.framed ? { width: Math.max(2, (row.inset?.width ?? width2) - FRAME_SIDE * 2) } : row.inset ? { width: row.inset.width } : {},
               press: enabled && effects ? (action, value4) => {
                 setTarget(value4);
                 perform(action, value4);
@@ -188494,9 +188574,7 @@ function TranscriptViewport({
                 activate?.(rowMessage(row));
               } : undefined
             }, row.id);
-            if (!row.framed)
-              return cells;
-            return /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+            const bordered = (body, left) => /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
               height: 1,
               flexShrink: 0,
               flexDirection: "row",
@@ -188505,9 +188583,9 @@ function TranscriptViewport({
                   selectable: false,
                   flexShrink: 0,
                   fg: theme.muted,
-                  children: "\u2502 "
+                  children: left
                 }),
-                cells,
+                body,
                 /* @__PURE__ */ import_jsx_runtime.jsx("text", {
                   selectable: false,
                   flexShrink: 0,
@@ -188516,6 +188594,8 @@ function TranscriptViewport({
                 })
               ]
             }, row.id);
+            const framed = row.framed ? bordered(cells, "\u2502 ") : cells;
+            return row.inset ? bordered(framed, `${" ".repeat(row.inset.left)}\u2502 `) : framed;
           }),
           !rows.length && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
             fg: theme.plain,
@@ -192056,6 +192136,7 @@ ${lines.join(`
     if (!config.settings.extras.laptopSave)
       delete effects.prepareLaptopSave;
     setBarePathLinks(config.settings.extras.laptopSave);
+    setMessageStyle(config.settings.messages);
     const { prepareLaptopSave } = effects;
     if (prepareLaptopSave) {
       effects.prepareChatSave = async (source, cwd = process.cwd()) => {

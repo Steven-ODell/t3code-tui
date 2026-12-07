@@ -68,7 +68,7 @@ function row(type: string, values: object = {}, id = type): WorkRow {
     item: { id, type, status: "completed", runId: "run", ...values },
   } as unknown as WorkRow;
 }
-test("the transcript shows the send and receive times in regular text under each role", () => {
+test("the transcript shows the send and receive times in regular text with each message", () => {
   const sent = DateTime.makeUnsafe(new Date(2026, 10, 29, 7, 8, 9));
   const started = DateTime.makeUnsafe(new Date(2026, 10, 29, 7, 8, 10));
   const completed = DateTime.makeUnsafe(new Date(2026, 10, 29, 7, 8, 12));
@@ -78,17 +78,20 @@ test("the transcript shows the send and receive times in regular text under each
   const rendered = (assistant: WorkRow) => cache.rows(workMessages([user, assistant], new Set()), 80);
   const initial = rendered(row("assistant_message", reply));
   const finished = rendered(row("assistant_message", { ...reply, completedAt: completed }));
-  for (const [rows, role, expected] of [
-    [initial, "user", "Nov 29, 2026, 7:08:09 AM"],
-    [initial, "assistant", "Nov 29, 2026, 7:08:10 AM"],
-    [finished, "assistant", "Nov 29, 2026, 7:08:12 AM"],
+  for (const [rows, expected] of [
+    [initial, "Nov 29, 2026, 7:08:10 AM"],
+    [finished, "Nov 29, 2026, 7:08:12 AM"],
   ] as const) {
-    const roleIndex = rows.findIndex((line) => line.spans[0]?.text === role);
-    expect(roleIndex).toBeGreaterThanOrEqual(0);
-    const stamp = rows[roleIndex + 1]!;
+    // The reply's time sits under its text.
+    const reply = rows.findIndex((line) => line.spans[0]?.text === "Reply");
+    expect(reply).toBeGreaterThanOrEqual(0);
+    const stamp = rows[reply + 1]!;
     expect(stamp.separator).toBe(true);
     expect(stamp.spans).toEqual([{ text: expected, color: theme.plain }]);
   }
+  // A user message's time sits under its bubble, against the right edge.
+  const own = initial.find((line) => line.id.endsWith("timestamp:0"))!;
+  expect(own.spans[0]!.text).toBe("Nov 29, 2026, 7:08:09 AM".padStart(80));
 });
 function Harness({ rows }: { rows: WorkRow[] }) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -122,7 +125,10 @@ test.each(Object.entries(fixtures))(
     });
     try {
       await view.flush();
-      expect(view.captureCharFrame()).toContain(collapsed[0]!.kind);
+      // Messages carry no label: a user's is a bubble, a reply is its text.
+      expect(view.captureCharFrame()).toContain(
+        type === "user_message" ? "╭" : type === "assistant_message" ? collapsed[0]!.text : collapsed[0]!.kind,
+      );
       await act(async () => {
         view.mockInput.pressKey("RETURN");
       });

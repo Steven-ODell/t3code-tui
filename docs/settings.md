@@ -63,6 +63,8 @@ Command-line flags (`--url`, `--base-dir`, `--token-file`) win over the file. Se
     "editor": "nvim",
     "player": ["mpv"],
   },
+  // "bubbles" (the default) or "labels", the layout without message boxes.
+  "messages": "bubbles",
   "media": { "protocol": "auto", "video": "player", "pageShots": true },
   // Optional actions. A command that is not here has no button, key or palette entry.
   "commands": {
@@ -196,6 +198,12 @@ force a layout for one session without editing the file:
 ```bash
 T3T_LAYOUT=compact t3t
 ```
+
+## Messages
+
+`"messages": "bubbles"` is the default, as in T3 Code's web app: your messages sit in a box on the
+right and replies are plain text on the left. `"messages": "labels"` brings back the earlier layout,
+with every message on the left under `user` or `assistant`.
 
 ## Theme
 

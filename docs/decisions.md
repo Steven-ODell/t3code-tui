@@ -491,3 +491,11 @@ P10 release/publication gates remain paused.
 - Existing installs keep working: releases also carry the `tercet-*` asset names (old `upgrade`),
   installers and the Bun package keep a `tercet` command, `TERCET_*` variables are still read, and
   the old config and Kokoro directories are picked up.
+
+## User messages in a bubble (2026-12-07)
+
+- As in web: a user message sits in a right-aligned box, up to three quarters of the pane (nearly
+  all of a narrow one); replies are plain text with no label. A rule separates work from its reply.
+- The viewport draws the side borders as separate unselectable text, so cursor, search and copy
+  see only the message. Images stay outside the box.
+- `"messages": "labels"` restores the earlier layout, labels and rules included.

@@ -1,5 +1,5 @@
 import { editorAction } from "./embedded-editor";
-import { setBarePathLinks } from "./client/markdown";
+import { setBarePathLinks, setMessageStyle } from "./client/markdown";
 import {
   KITTY_CLEAR_DIRECT,
   KITTY_CLEAR_PLACEMENTS,
@@ -296,6 +296,7 @@ try {
       resolveMediaTarget(source, cwd, attachmentsDir, (id, mime) => client!.pageUrl(id, mime));
     if (!config.settings.extras.laptopSave) delete effects.prepareLaptopSave;
     setBarePathLinks(config.settings.extras.laptopSave);
+    setMessageStyle(config.settings.messages);
     const { prepareLaptopSave } = effects;
     if (prepareLaptopSave) {
       effects.prepareChatSave = async (source, cwd = process.cwd()) => {

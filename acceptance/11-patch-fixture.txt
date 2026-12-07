@@ -2,12 +2,12 @@ t3t · live · threads=1 · Supervised Context 2% ▱▱▱▱▱▱▱▱▱▱
 › opencode/flint-40b-free · effort high
 ↱ main · /tmp/t3t-sandbox.XXXXXX/work/demo-app
 ╭─¶ Transcript───────────────────────────────────────────────────╮╭─● ± Diff───────────────────────────────────────────╮
-│                                                                ││[a All][t Turn][v Reviewed][V Show reviewed]        │
-│────────────────────────────────────────────────────────────────││[Esc Back][r Retry]                                 │
+│                                         <local time>           ││[a All][t Turn][v Reviewed][V Show reviewed]        │
+│                                                                ││[Esc Back][r Retry]                                 │
 │[+] Thought · 1 work items                                      ││Full thread · whitespace ignored                    │
-│assistant                                                       ││1 files left of 1 +1 −1                             │
-│<local time>                                                    ││• acceptance-fixture.ts                             │
-│acceptance-stream-ok                                            ││diff --git a/acceptance-fixture.ts b/acceptance-    │
+│────────────────────────────────────────────────────────────────││1 files left of 1 +1 −1                             │
+│acceptance-stream-ok                                            ││• acceptance-fixture.ts                             │
+│<local time>                                                    ││diff --git a/acceptance-fixture.ts b/acceptance-    │
 │[read]                                                          ││fixture.ts                                          │
 │[+] checkpoint · completed · checkpoint                         ││--- a/acceptance-fixture.ts                         │
 │[+] user input request · undefined · user input request         ││+++ b/acceptance-fixture.ts                         │

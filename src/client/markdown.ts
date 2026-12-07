@@ -41,6 +41,8 @@ export interface MarkdownRow {
   chrome?: boolean;
   /** A line of code inside a block. The viewport draws its side borders outside the text. */
   framed?: boolean;
+  /** A row inside a user bubble: cells left of its border, and the text width inside it. */
+  inset?: { left: number; width: number };
 }
 export interface Message {
   compact?: boolean;
@@ -396,11 +398,90 @@ function tableRows(
   });
   return rows;
 }
+const timestampText = (item: Message) =>
+  item.timestamp !== undefined && Number.isFinite(item.timestamp)
+    ? `${messageDate.format(item.timestamp)}, ${messageClock.format(item.timestamp)}`
+    : undefined;
+/** `labels` is the layout from before bubbles: every message flush left under its speaker. */
+export type MessageStyle = "bubbles" | "labels";
+let messageStyle: MessageStyle = "bubbles";
+/** The `messages` setting, set once before the first message is measured. */
+export const setMessageStyle = (style: MessageStyle) => {
+  messageStyle = style;
+};
+/** Below this the bubble's borders would leave no room for text. */
+const BUBBLE_MIN_WIDTH = 12;
+/** Like web: a bubble takes at most most of the pane, and nearly all of a narrow one. */
+const bubbleLimit = (width: number) => (width < 60 ? width - 2 : Math.floor(width * 0.75));
 export function measureMarkdown(
   item: Message,
   width: number,
   imageHeight = 12,
   offered: readonly string[] = [],
+): MarkdownRow[] {
+  const bubbles = messageStyle === "bubbles";
+  if (!bubbles || item.kind !== "user" || width < BUBBLE_MIN_WIDTH)
+    return layoutRows(item, width, imageHeight, offered, bubbles && item.kind === "assistant");
+  const inner = bubbleLimit(width) - FRAME_SIDE * 2;
+  return bubble(item, width, inner, layoutRows(item, inner, imageHeight, offered, true));
+}
+/**
+ * Puts a user message in a right-aligned box as wide as its text. Images stay outside it. The
+ * viewport draws the side borders, so cursor, search and copy only ever see the message text.
+ */
+function bubble(item: Message, width: number, inner: number, content: MarkdownRow[]) {
+  const text = (row: MarkdownRow) => row.spans.map((span) => span.text).join("");
+  const blank = (row: MarkdownRow) => !row.chrome && !row.framed && !text(row).trim();
+  // Code blocks are already drawn to the full inner width.
+  const cells = content.some((row) => row.chrome && !row.image || row.framed)
+    ? inner
+    : Math.max(1, ...content.filter((row) => !row.image).map((row) => Bun.stringWidth(text(row))));
+  const left = Math.max(0, width - cells - FRAME_SIDE * 2);
+  const rows: MarkdownRow[] = [];
+  let run: MarkdownRow[] = [];
+  let boxes = 0;
+  const edge = (id: string, open: string, close: string): MarkdownRow => ({
+    id: `${item.id}:${id}:0`,
+    separator: true,
+    spans: [
+      { text: `${" ".repeat(left)}${open}${"─".repeat(cells + 2)}${close}`, color: theme.muted },
+    ],
+  });
+  const flush = () => {
+    while (run.length && blank(run.at(-1)!)) run.pop();
+    while (run.length && blank(run[0]!)) run.shift();
+    if (run.length) {
+      // The first border takes the label row's id, so jumps and anchors land on the message.
+      rows.push(edge(boxes ? `top${boxes}` : "0", "╭", "╮"));
+      for (const row of run) rows.push({ ...row, inset: { left, width: cells } });
+      rows.push(edge(`bottom${boxes++}`, "╰", "╯"));
+    }
+    run = [];
+  };
+  for (const row of content)
+    if (row.image) {
+      flush();
+      rows.push(row);
+    } else run.push(row);
+  flush();
+  const timestamp = timestampText(item);
+  if (timestamp) {
+    const shown = fit(timestamp, width);
+    rows.push({
+      id: `${item.id}:timestamp:0`,
+      separator: true,
+      spans: [{ text: " ".repeat(width - Bun.stringWidth(shown)) + shown, color: theme.plain }],
+    });
+  }
+  return rows;
+}
+function layoutRows(
+  item: Message,
+  width: number,
+  imageHeight: number,
+  offered: readonly string[],
+  /** Leave out the speaker label: a bubble or its absence already says who is talking. */
+  bare: boolean,
 ): MarkdownRow[] {
   const rows: MarkdownRow[] = [];
   const messageColor =
@@ -420,7 +501,7 @@ export function measureMarkdown(
   ];
   let tableEnd = 0;
   lines.forEach((line, lineIndex) => {
-    if (lineIndex < tableEnd) return;
+    if (lineIndex < tableEnd || (bare && lineIndex === 0)) return;
     if (!fence && lineIndex > 0 && !FENCE_LINE.test(line)) {
       const table = readTable(lines, lineIndex);
       const laidOut = table && tableRows(item, lineIndex, table, width, messageColor);
@@ -500,8 +581,8 @@ export function measureMarkdown(
       });
       offset += wrapped.cells;
     }
-    if (lineIndex === 0 && item.timestamp !== undefined && Number.isFinite(item.timestamp)) {
-      const timestamp = `${messageDate.format(item.timestamp)}, ${messageClock.format(item.timestamp)}`;
+    const timestamp = lineIndex === 0 ? timestampText(item) : undefined;
+    if (timestamp) {
       rows.push({
         id: `${item.id}:timestamp:0`,
         separator: true,
@@ -509,6 +590,14 @@ export function measureMarkdown(
       });
     }
   });
+  // Without a label, a reply's time closes it, as in web.
+  const sent = bare && item.kind === "assistant" ? timestampText(item) : undefined;
+  if (sent)
+    rows.push({
+      id: `${item.id}:timestamp:0`,
+      separator: true,
+      spans: [{ text: fit(sent, width), color: theme.plain }],
+    });
   if (item.kind === "assistant" && item.text.trim() && offered.includes("__readback")) {
     const target: Target = { kind: "message", text: item.text, id: String(item.id) };
     rows.push({ id: `${item.id}:readback:0`, chrome: true, target,
@@ -518,7 +607,7 @@ export function measureMarkdown(
 }
 const rulePrefix = "rule/";
 /**
- * The blank and rule rows drawn above a message that changes speaker. The prefixed id keeps
+ * The blank and rule rows drawn above a message, as `separatorFor` picks. The prefixed id keeps
  * them out of the viewport's per-message lookups: it never equals a message id.
  */
 function separatorRows(id: string | number, width: number): MarkdownRow[] {
@@ -532,9 +621,17 @@ function separatorRows(id: string | number, width: number): MarkdownRow[] {
     },
   ];
 }
-/** Every user message is set apart, and so is whatever follows one. Agent items run together. */
-function changesSpeaker(previous: Message | undefined, item: Message) {
-  return previous !== undefined && (previous.kind === "user" || item.kind === "user");
+/**
+ * As in web: space around a user bubble, and a rule between the work summary and the reply it
+ * led to. Two replies in a row get a space too; everything else runs together.
+ */
+function separatorFor(previous: Message | undefined, item: Message, rows: MarkdownRow[]) {
+  if (previous === undefined) return [];
+  if (messageStyle === "labels")
+    return previous.kind === "user" || item.kind === "user" ? rows : [];
+  if (previous.kind === "user" || item.kind === "user") return rows.slice(0, 1);
+  if (previous.kind === "assistant" && item.kind === "assistant") return rows.slice(0, 1);
+  return previous.action && item.kind === "assistant" ? rows.slice(1) : [];
 }
 /** Reuse measured history; only changed messages are parsed and wrapped again. */
 export class MarkdownCache {
@@ -629,9 +726,8 @@ export class MarkdownCache {
       };
       this.cache.set(item.id, cached);
     }
-    return separator && changesSpeaker(items[index - 1], item)
-      ? [...cached.separator, ...cached.rows]
-      : cached.rows;
+    const above = separator ? separatorFor(items[index - 1], item, cached.separator) : [];
+    return above.length ? [...above, ...cached.rows] : cached.rows;
   }
   private finish(items: readonly Message[], width: number, result: MarkdownRow[]) {
     this.previous = items;

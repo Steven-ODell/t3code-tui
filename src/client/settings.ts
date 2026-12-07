@@ -1,4 +1,5 @@
 import { lstatSync, renameSync, symlinkSync } from "node:fs";
+import type { MessageStyle } from "./markdown";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { ICON_MODES, type IconMode } from "./icons";
 import { LAYOUT_MODES, type LayoutMode } from "./layout";
@@ -97,6 +98,8 @@ export interface Settings {
   icons: IconMode;
   /** `auto` picks compact on a small terminal; `compact` / `full` force it. T3T_LAYOUT wins. */
   layout: LayoutMode;
+  /** `bubbles` is web's look; `labels` puts every message flush left under "user" or "assistant". */
+  messages: MessageStyle;
   defaults: {
     /** Provider instance id, e.g. "codex"; narrows `model` when two providers share a slug. */
     provider?: string;
@@ -180,6 +183,7 @@ export const defaultSettings = (): Settings => ({
   keys: {},
   icons: "unicode",
   layout: "auto",
+  messages: "bubbles",
   defaults: { sendShortcut: "enter", favorites: [], autoFavorites: [], sidebarWorkingShelf: false, sidebarRecentFirst: false, hints: true },
   launchers: {},
   media: { protocol: "auto", video: "player", pageShots: true },
@@ -573,6 +577,7 @@ const schema = struct({
   keys: record(/^[A-Za-z][\w.-]*$/, "action names use letters, digits, ., _ and -", text),
   icons: oneOf(ICON_MODES),
   layout: oneOf(LAYOUT_MODES),
+  messages: oneOf(["bubbles", "labels"]),
   defaults: struct({
     provider: text,
     model: text,
@@ -669,6 +674,7 @@ export function parseSettings(
     keys: { ...base.keys, ...raw.keys },
     icons: raw.icons ?? base.icons,
     layout: raw.layout ?? base.layout,
+    messages: raw.messages ?? base.messages,
     defaults: { ...base.defaults, ...raw.defaults },
     launchers: { ...base.launchers, ...raw.launchers },
     media: { ...base.media, ...raw.media },

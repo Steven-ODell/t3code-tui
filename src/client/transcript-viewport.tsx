@@ -432,7 +432,9 @@ export function TranscriptViewport({
   useEffect(() => {
     if (!jumpMessage) return;
     const index = rows.findIndex(row => rowMessage(row) === jumpMessage);
-    if (index >= 0) { put({row:index,col:0}); setAnchor(rows[index]!.id); setFeedback("★ Bookmark"); jumpDone?.(); }
+    // A bubble starts with its border, so the cursor goes to the first line of text.
+    const text = rows.findIndex(row => rowMessage(row) === jumpMessage && isText(row));
+    if (index >= 0) { put({row:text >= 0 ? text : index,col:0}); setAnchor(rows[index]!.id); setFeedback("★ Bookmark"); jumpDone?.(); }
     else if (!history?.loading && history?.hasMoreHistory && !history.error) loadEarlier?.();
     else if (!history?.loading) { setFeedback("Bookmarked message unavailable"); jumpDone?.(); }
   }, [jumpMessage,rows,history?.loading,history?.hasMoreHistory,history?.error]);
@@ -834,7 +836,11 @@ export function TranscriptViewport({
               to={columns?.[1]}
               cursor={cursorAt?.row === index ? cursorAt.col : undefined}
               place={enabled ? (col) => put({ row: index, col }) : undefined}
-              {...(row.framed ? { width: Math.max(2, width - FRAME_SIDE * 2) } : {})}
+              {...(row.framed
+                ? { width: Math.max(2, (row.inset?.width ?? width) - FRAME_SIDE * 2) }
+                : row.inset
+                  ? { width: row.inset.width }
+                  : {})}
               press={
                 enabled && effects
                   ? (action, value) => {
@@ -875,19 +881,20 @@ export function TranscriptViewport({
               }
             />
           );
-          if (!row.framed) return cells;
-          // The borders are separate, unselectable text, so a drag copies only the code.
-          return (
+          // The borders are separate, unselectable text, so a drag copies only what they hold.
+          const bordered = (body: typeof cells, left: string) => (
             <box key={row.id} height={1} flexShrink={0} flexDirection="row">
               <text selectable={false} flexShrink={0} fg={theme.muted}>
-                {"│ "}
+                {left}
               </text>
-              {cells}
+              {body}
               <text selectable={false} flexShrink={0} fg={theme.muted}>
                 {" │"}
               </text>
             </box>
           );
+          const framed = row.framed ? bordered(cells, "│ ") : cells;
+          return row.inset ? bordered(framed, `${" ".repeat(row.inset.left)}│ `) : framed;
         })}
         {!rows.length && <text fg={theme.plain}>No messages yet</text>}
       </box>

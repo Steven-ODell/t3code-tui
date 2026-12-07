@@ -1,7 +1,7 @@
 t3t · live · threads=26 · Full access                                                        Context unknown ▾
 ╭─● ≡ Threads────────────────╮╭─¶ Transcript─────────────────────────────────────────────────────────────────╮
-│[h] All threads             ││──────────────────────────────────────────────────────────────────────────────│
-│                            ││assistant                                                                     │
+│[h] All threads             ││                      ╰──────────────────────────────────────────────────────╯│
+│                            ││                                                                              │
 │  ◎ · ■ Alpha repo     ✓ 10m││Done. Names wrap on word breaks, the project and age move to their own row    │
 │────────────────────────────││when they do not fit, and the composer keeps four rows.                       │
 │  Make the phone         […]││                                                                              │

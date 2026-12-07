@@ -199,7 +199,7 @@ test("OpenTUI buttons and focused keys call fake Actions exactly; drag copies an
     await click("[open]");
     expect(calls.at(-1)).toEqual(["page", "page/id"]);
     await act(async () => {
-      await view.mockMouse.drag(0, 1, 10, 1);
+      await view.mockMouse.drag(0, 0, 10, 0);
     });
     await view.flush();
     expect(calls.at(-1)).toEqual(["copy", "hello world"]);
@@ -252,14 +252,14 @@ test("the holder stays inside its width and moves buttons to their own rows when
       ["pc", "laptop", "tmux", "run", "send"],
     ).map((row) => row.spans.map((span) => span.text).join(""));
   const wide = measure(80);
-  expect(wide[1]).toContain("╭─ bash");
-  expect(wide[1]).toContain("[copy] [pc] [laptop] [tmux] [run] [send]");
+  expect(wide[0]).toContain("╭─ bash");
+  expect(wide[0]).toContain("[copy] [pc] [laptop] [tmux] [run] [send]");
   expect(wide.at(-1)).toStartWith("╰");
   for (const width of [80, 50, 30, 16])
-    for (const row of measure(width).slice(1))
+    for (const row of measure(width))
       expect(Bun.stringWidth(row)).toBeLessThanOrEqual(width);
   const narrow = measure(30);
-  expect(narrow[1]).not.toContain("[copy]");
+  expect(narrow[0]).not.toContain("[copy]");
   expect(narrow.join("\n")).toContain("[send]");
 });
 test("holder buttons call the exact action, and a drag copies code without the borders", async () => {

@@ -64,13 +64,12 @@ test("v, V, y, yy and gg/G drive the transcript like an editor", async () => {
     // First key places the cursor on the last visible line; gg goes to the top.
     await press("g");
     await press("g");
-    await press("j"); // alpha line
-    await press("w"); // beta
+        await press("w"); // beta
     await press("v");
     for (let i = 0; i < 3; i++) await press("l");
     expect(view.captureCharFrame()).toContain("VISUAL");
     // Right-click copies the Vim selection without moving its cursor or leaving visual mode.
-    await act(async () => view.mockMouse.click(8, 1, 2));
+    await act(async () => view.mockMouse.click(8, 0, 2));
     await view.flush();
     expect(view.captureCharFrame()).toContain("1 Copy");
     await press("1");

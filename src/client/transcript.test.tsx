@@ -7,7 +7,7 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadStreamItem,
 } from "@t3tools/contracts";
-import { MarkdownCache, measureMarkdown, anchorIndex } from "./markdown";
+import { MarkdownCache, setMessageStyle, measureMarkdown, anchorIndex } from "./markdown";
 import { TranscriptViewport, ThreadTranscript } from "./transcript";
 import { HintsShown } from "./keymap";
 import { workMessages, type WorkRow } from "./work-log";
@@ -48,12 +48,12 @@ test("transcript wraps whole words across styles and preserves long text", () =>
     { id: "wrap", kind: "assistant", text: "hello **wonder**ful world abcdefghijkl" },
     10,
   );
-  const lines = plain(rows).slice(1);
+  const lines = plain(rows);
   expect(lines).toEqual(["hello ", "wonderful ", "world ", "abcdefghij", "kl"]);
   expect(lines.join("")).toBe("hello wonderful world abcdefghijkl");
 });
 const tableText = (text: string, width: number) =>
-  plain(measureMarkdown({ id: "t", kind: "assistant", text }, width)).slice(1);
+  plain(measureMarkdown({ id: "t", kind: "assistant", text }, width));
 test("table columns line up with wide characters and the separator matches the table", () => {
   const lines = tableText(
     "| Name | Key |\n| --- | :-: |\n| 界界 | 👩‍💻 |\n| abc | é |\n\nplain | pipe",
@@ -437,29 +437,64 @@ test("speaker colors distinguish prose while retaining inline code highlighting"
     80,
   );
   const user = measureMarkdown({ id: "u", kind: "user", text: "My message" }, 80);
-  expect(assistant[1]!.spans.find((s) => s.text.includes("Reply"))?.color).toBe("#9ef3ff");
-  expect(assistant[1]!.spans.find((s) => s.text.includes("bold"))?.color).toBe("#9ef3ff");
-  expect(assistant[1]!.spans.find((s) => s.text === "code")?.color).toBe("#5ef1ff");
+  expect(assistant[0]!.spans.find((s) => s.text.includes("Reply"))?.color).toBe("#9ef3ff");
+  expect(assistant[0]!.spans.find((s) => s.text.includes("bold"))?.color).toBe("#9ef3ff");
+  expect(assistant[0]!.spans.find((s) => s.text === "code")?.color).toBe("#5ef1ff");
   expect(user[1]!.spans[0]!.color).toBe("#5eff6c");
-  expect(user[0]!.spans[0]!.color).toBe("#5eff6c");
   const tool = measureMarkdown({ id: "tool", kind: "command", text: "Tool output" }, 80);
   expect(tool[0]!.spans[0]!.color).toBe("#b07cf5");
   expect(user[1]!.spans[0]!.color).not.toBe(tool[0]!.spans[0]!.color);
 });
 
-test("messages are labeled by speaker alone, without their item id", () => {
+test("replies carry no label or item id; user messages sit in a bubble", () => {
   const id = "f4b28b1b/turn-item:provider:claudeAgent:native-item:b3cc7d47";
-  expect(plain(measureMarkdown({ id, kind: "assistant", text: "Hi" }, 80))).toEqual([
-    "assistant",
+  expect(plain(measureMarkdown({ id, kind: "assistant", text: "Hi" }, 80))).toEqual(["Hi"]);
+  expect(plain(measureMarkdown({ id, kind: "user", text: "Hi" }, 80))).toEqual([
+    `${" ".repeat(74)}╭────╮`,
     "Hi",
+    `${" ".repeat(74)}╰────╯`,
   ]);
-  expect(plain(measureMarkdown({ id, kind: "user", text: "Hi" }, 80))[0]).toBe("user");
+});
+
+test("a user bubble fits its text, wraps at three quarters and stays out of copied text", () => {
+  const rows = measureMarkdown({ id: "u", kind: "user", text: "word ".repeat(40) }, 100);
+  const lines = rows.filter((row) => !row.separator);
+  expect(lines.length).toBeGreaterThan(1);
+  for (const row of lines) {
+    expect(row.inset!.left + row.inset!.width + 4).toBe(100);
+    expect(row.inset!.width).toBeLessThanOrEqual(71);
+    expect(row.spans.map((s) => s.text).join("")).not.toContain("│");
+  }
+  // A narrow pane gives the bubble nearly everything; a tiny one has no room for borders.
+  const narrow = measureMarkdown({ id: "u", kind: "user", text: "word ".repeat(40) }, 40);
+  expect(narrow[1]!.inset!.width).toBeLessThanOrEqual(34);
+  expect(narrow[1]!.inset!.left).toBeLessThanOrEqual(3);
+  expect(measureMarkdown({ id: "u", kind: "user", text: "hello" }, 8)[0]!.spans[0]!.text).toBe("user");
+});
+
+test("a user bubble holds a code block and leaves images outside", async () => {
+  const text = "run this\n```sh\nls -la\n```\n![shot](/tmp/a.png)";
+  const view = await testRender(
+    <TranscriptViewport items={[{ id: "u", kind: "user", text }]} width={60} height={24} />,
+    { width: 60, height: 24 },
+  );
+  try {
+    await view.flush();
+    const lines = view.captureCharFrame().split("\n").map((line) => line.trimEnd());
+    const code = lines.find((line) => line.includes("ls -la"))!;
+    expect(code.match(/│/g)).toHaveLength(4);
+    expect(code.length).toBe(60);
+    expect(lines.find((line) => line.includes("run this"))!.length).toBe(60);
+    expect(lines.filter((line) => line.endsWith("╯")).length).toBeGreaterThanOrEqual(2);
+  } finally {
+    await act(async () => view.renderer.destroy());
+  }
 });
 
 const ruleText = (rows: ReturnType<typeof measureMarkdown>, id: string) =>
   rows.find((row) => row.id === `rule/${id}:1:0`)?.spans[0]?.text;
 
-test("a blank row and a rule mark each speaker change, none at the top or between agent items", () => {
+test("user bubbles get a blank row, and a rule follows work before its reply", () => {
   const rows = new MarkdownCache().rows(
     [
       { id: "u1", kind: "user", text: "first" },
@@ -474,18 +509,27 @@ test("a blank row and a rule mark each speaker change, none at the top or betwee
   );
   expect(rows[0]!.id).toBe("u1:0:0");
   expect(rows.filter((row) => row.separator).map((row) => row.id)).toEqual(
-    ["a1", "u2", "u3", "a3"].flatMap((id) => [`rule/${id}:0:0`, `rule/${id}:1:0`]),
+    // Bubble borders are separators too.
+    [
+      "u1:0:0", "u1:bottom0:0",
+      "rule/a1:0:0",
+      "rule/a2:0:0",
+      "rule/u2:0:0", "u2:0:0", "u2:bottom0:0",
+      "rule/u3:0:0", "u3:0:0", "u3:bottom0:0",
+      "rule/a3:0:0",
+    ],
   );
-  rows.forEach((row, index) => {
-    if (!row.id.endsWith(":1:0") || !row.separator) return;
-    expect(row.spans[0]!.text).toBe("─".repeat(20));
-    expect(rows[index - 1]!.spans).toEqual([]);
-    // The rule sits directly on the message it introduces.
-    expect(rows[index + 1]!.id).toBe(`${row.id.slice("rule/".length, -":1:0".length)}:0:0`);
-  });
+  const worked = new MarkdownCache().rows(
+    [
+      { id: "w", kind: "[+] work", compact: true, action: true, text: "" },
+      { id: "a", kind: "assistant", text: "reply" },
+    ],
+    20,
+  );
+  expect(ruleText(worked, "a")).toBe("─".repeat(20));
 });
 
-test("a work group after a user message gets a rule", () => {
+test("a work group after a user message gets space, and its reply gets a rule", () => {
   const work = (id: string, type: string, values: object) =>
     ({
       sourceThreadId: "thread",
@@ -503,17 +547,17 @@ test("a work group after a user message gets a rule", () => {
   );
   expect(items.map((item) => item.id)).toEqual(["thread/u", "work/thread/c1", "thread/a"]);
   const rows = new MarkdownCache().rows(items, 30);
-  const rule = rows.findIndex((row) => row.id === "rule/work/thread/c1:1:0");
-  expect(rule).toBeGreaterThan(0);
-  expect(rows[rule + 1]!.id).toBe("work/thread/c1:0:0");
-  expect(plain(rows.slice(rule + 1, rule + 2))[0]).toContain("Ran 2 commands");
-  // The reply after the group is still the same speaker.
-  expect(ruleText(rows, "thread/a")).toBeUndefined();
+  const blank = rows.findIndex((row) => row.id === "rule/work/thread/c1:0:0");
+  expect(rows[blank + 1]!.id).toBe("work/thread/c1:0:0");
+  expect(plain(rows.slice(blank + 1, blank + 2))[0]).toContain("Ran 2 commands");
+  const rule = rows.findIndex((row) => row.id === "rule/thread/a:1:0");
+  expect(rows[rule - 1]!.id.startsWith("work/thread/c1:0:")).toBe(true);
+  expect(rows[rule + 1]!.id).toBe("thread/a:1:0");
 });
 
 test("rules redraw at the new width after a resize", async () => {
   const items = [
-    { id: "u", kind: "user", text: "Prompt" },
+    { id: "w", kind: "[+] work", compact: true, action: true, text: "" },
     { id: "a", kind: "assistant", text: "Reply" },
   ];
   let setWidth: (width: number) => void = () => {};
@@ -549,7 +593,7 @@ test("rules redraw at the new width after a resize", async () => {
 
 test("streaming and prepending keep earlier rows and anchors, rule anchors included", () => {
   const cache = new MarkdownCache();
-  const user = { id: "u", kind: "user", text: "Prompt" };
+  const user = { id: "u", kind: "[+] work", compact: true, action: true, text: "" };
   const before = cache.rows([user, { id: "a", kind: "assistant", text: "start" }], 20);
   const ruleIndex = before.findIndex((row) => row.id === "rule/a:1:0");
   const rule = before[ruleIndex]!;
@@ -557,14 +601,13 @@ test("streaming and prepending keep earlier rows and anchors, rule anchors inclu
   const streamed = cache.rows([user, streamedTail], 20);
   // Everything above the tail is the same object, so React and the measurer leave it alone.
   for (let i = 0; i <= ruleIndex; i++) expect(streamed[i]).toBe(before[i]);
-  expect(streamed.filter((row) => row.separator)).toHaveLength(2);
+  expect(streamed.filter((row) => row.separator)).toHaveLength(1);
   expect(streamed[anchorIndex(streamed, rule.id, 5)]).toBe(rule);
   const prepended = cache.rows(
     [{ id: "old", kind: "assistant", text: "older" }, user, streamedTail],
     20,
   );
-  // The old first message gains a rule, but anchored rows do not move relative to their ids.
-  expect(ruleText(prepended, "u")).toBe("─".repeat(20));
+  // The old first message keeps no space above it, and anchored rows do not move relative to their ids.
   expect(prepended[anchorIndex(prepended, "u:0:0", 5)]).toBe(before[0]);
   expect(prepended[anchorIndex(prepended, rule.id, 5)]).toBe(rule);
   // A rule that stops existing leaves the anchor on its message, not at the top.
@@ -573,12 +616,12 @@ test("streaming and prepending keep earlier rows and anchors, rule anchors inclu
     20,
   );
   expect(ruleText(between, "a")).toBeUndefined();
-  expect(between[anchorIndex(between, rule.id, 5)]!.id).toBe("a:0:0");
+  expect(between[anchorIndex(between, rule.id, 5)]!.id).toBe("a:1:0");
 });
 
 test("a viewport anchored on a rule does not jump while streaming or prepending", async () => {
-  const user = { id: "u", kind: "user", text: "Prompt" };
-  let items: { id: string; kind: string; text: string }[] = [
+  const user = { id: "u", kind: "[+] work", compact: true, action: true, text: "" };
+  let items: { id: string; kind: string; text: string; action?: boolean; compact?: boolean }[] = [
     user,
     { id: "a", kind: "assistant", text: "start" },
   ];
@@ -608,11 +651,13 @@ test("a viewport anchored on a rule does not jump while streaming or prepending"
     await view.flush();
     const first = top();
     expect(first[0]).toContain("─".repeat(40));
-    expect(first[1]).toContain("assistant");
+    expect(first[1]).toContain("start");
     await update([user, { id: "a", kind: "assistant", text: "start and more" }]);
-    expect(top()).toEqual(first);
+    expect(top()[0]).toBe(first[0]);
+    expect(top()[1]).toContain("start and more");
+    const grown = top();
     await update([{ id: "old", kind: "assistant", text: "older" }, ...items]);
-    expect(top()).toEqual(first);
+    expect(top()).toEqual(grown);
   } finally {
     await act(async () => {
       await view.dispose();
@@ -649,8 +694,8 @@ test("rule rows ignore clicks and stay out of copied selections", async () => {
   try {
     await view.flush();
     const lines = view.captureCharFrame().split("\n");
-    expect(lines[2]!.trim()).toBe("");
-    expect(lines[3]).toContain("─".repeat(40));
+    expect(lines[0]).toContain("╭");
+    expect(lines[3]!.trim()).toBe("");
     expect(lines[4]).toContain("[+] work");
     await click(2);
     await click(3);
@@ -658,7 +703,7 @@ test("rule rows ignore clicks and stay out of copied selections", async () => {
     await click(4);
     expect(activated).toEqual(["w"]);
     await act(async () => {
-      await view.mockMouse.drag(0, 1, 6, 4);
+      await view.mockMouse.drag(33, 1, 6, 4);
     });
     await view.flush();
     const text = copied.at(-1)!;
@@ -730,10 +775,10 @@ test("transcript right-click Copy preserves exact drag text, scrolling and dismi
     await act(async () => view.mockInput.pressKey(name));
     await view.flush();
   };
-  const open = () => mouse(() => view.mockMouse.click(10, 2, 2));
+  const open = () => mouse(() => view.mockMouse.click(10, 1, 2));
   try {
     await view.flush();
-    await mouse(() => view.mockMouse.drag(2, 1, 5, 2));
+    await mouse(() => view.mockMouse.drag(2, 0, 5, 1));
     const selected = view.renderer.getSelection()!.getSelectedText();
     expect(selected).toBe("pha 界 beta\nsecond");
     expect(copied.at(-1)).toBe(selected); // Existing drag auto-copy.
@@ -799,4 +844,27 @@ test("an assistant response offers Reply by right-click and by Q", async () => {
   await view.flush();
   expect(replied).toEqual(["thread/answer", "thread/answer"]);
   act(() => view.renderer.destroy());
+});
+
+test('the "labels" setting keeps the layout from before bubbles', () => {
+  setMessageStyle("labels");
+  try {
+    const rows = new MarkdownCache().rows(
+      [
+        { id: "u", kind: "user", text: "Hi", timestamp: 0 },
+        { id: "a", kind: "assistant", text: "Yes", timestamp: 0 },
+      ],
+      30,
+    );
+    expect(rows.map((row) => row.id)).toEqual([
+      "u:0:0", "u:timestamp:0", "u:1:0",
+      "rule/a:0:0", "rule/a:1:0",
+      "a:0:0", "a:timestamp:0", "a:1:0",
+    ]);
+    expect(rows.some((row) => row.inset)).toBe(false);
+    expect(plain(rows)[0]).toBe("user");
+    expect(plain(rows)[5]).toBe("assistant");
+  } finally {
+    setMessageStyle("bubbles");
+  }
 });

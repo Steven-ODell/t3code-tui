@@ -32,7 +32,8 @@ TMUX = ["tmux", "-L", os.environ.get("T3T_ACCEPTANCE_TMUX", "t3t-test")]
 SANDBOX_PATH = re.compile(r"/tmp/t3t-sandbox\.[A-Za-z0-9]{6}")
 SPINNER = re.compile("[\u2800-\u28ff](?= )")
 SIDEBAR_AGE = re.compile(r" *(?:now|\d{1,2}m)(?=││)")
-MESSAGE_TIME = re.compile(r"(?<=│)[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2}:\d{2} [AP]M *(?=│)")
+# A reply's time is flush left, a user message's flush right, so padding sits on either side.
+MESSAGE_TIME = re.compile(r"(?<=[│ ])[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2}:\d{2} [AP]M *(?=│)")
 env = dict(os.environ, TERM="xterm-256color")
 env.pop("TMUX", None)
 client = None
@@ -162,8 +163,8 @@ try:
     tmux("send-keys", "-t", SESSION, "-l", "Reply exactly acceptance-stream-ok. Do not use tools or change files.")
     screen("04-send", "Reply exactly")
     key("Enter")
-    # Require an assistant row, not just the user's prompt containing the marker.
-    wait_for(lambda: "assistant" in capture().lower() and capture().count("acceptance-stream-ok") >= 2, "free assistant did not stream")
+    # The prompt holds the marker once; a second one is the reply.
+    wait_for(lambda: capture().count("acceptance-stream-ok") >= 2, "free assistant did not stream")
     # Capture after the turn settles so the screen does not depend on stream timing.
     wait_for(lambda: "checkpoint · completed" in capture() and "Thinking…" not in capture(), "turn did not complete")
     screen("05-stream", "acceptance-stream-ok")
