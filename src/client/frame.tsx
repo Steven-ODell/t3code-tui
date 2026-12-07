@@ -992,7 +992,7 @@ export function AppFrame({
                 <>
                   {/* Stays mounted while an agent is viewed so an unsent draft is kept. */}
                   <box visible={!agentId} height="100%">
-                    <ThreadComposer onMcp={() => openTools("mcp")}
+                    <ThreadComposer onTools={openTools}
                       client={client}
                       effects={effects}
                       dictation={dictation}

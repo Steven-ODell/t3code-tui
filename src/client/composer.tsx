@@ -17,6 +17,10 @@ import { useClientAtom } from "./screen";
 import type { Client } from "./runtime";
 
 /** Rows a wrapping run of buttons needs: labels pack left to right with one space between. */
+/** `/mcp` and `/skills` open t3t's own page instead of going to the agent. */
+const toolCommand = (text: string) =>
+  text.trim() === "/mcp" ? "mcp" : text.trim() === "/skills" ? "skills" : undefined;
+
 export function wrapRows(width: number, labels: readonly string[]): number {
   if (!labels.length) return 0;
   let rows = 1;
@@ -99,7 +103,7 @@ export function ThreadComposer({
   width,
   onRows,
   onInputFocus,
-  onMcp,
+  onTools,
   onSent,
 }: {
   client: Client;
@@ -119,7 +123,7 @@ export function ThreadComposer({
   /** Reveal the composer when typing or pasted text arrives. */
   onInputFocus?: () => void;
   /** A message or queued edit went out. */
-  onMcp?: () => void;
+  onTools?: (page: "mcp" | "skills") => void;
   onSent?: () => void;
 }) {
   const composer = useMemo(() => createComposer(client, client.boundary.drafts), [client]);
@@ -177,7 +181,7 @@ export function ThreadComposer({
         width={width}
         onRows={onRows}
         onInputFocus={onInputFocus}
-        onMcp={onMcp}
+        onTools={onTools}
         onSent={onSent}
       />
     </box>
@@ -196,7 +200,7 @@ function Editor({
   width,
   onRows,
   onInputFocus,
-  onMcp,
+  onTools,
   onSent,
 }: {
   client: Client;
@@ -211,7 +215,7 @@ function Editor({
   width?: number;
   onRows?: (rows: number) => void;
   onInputFocus?: () => void;
-  onMcp?: () => void;
+  onTools?: (page: "mcp" | "skills") => void;
   onSent?: () => void;
 }) {
   const terminal = useTerminalDimensions();
@@ -427,8 +431,9 @@ function Editor({
     finally { mediaLock.current = false; setMediaBusy(false); }
   }
   async function send(alternate = false) {
-    if (onMcp && !edit && !images.length && text.trim() === "/mcp") {
-      publish(""); editor.current?.setText(""); setChoices([]); onMcp(); return;
+    const page = toolCommand(text);
+    if (onTools && page && !edit && !images.length) {
+      publish(""); editor.current?.setText(""); setChoices([]); onTools(page); return;
     }
     // An empty composer on a stopped thread resumes it, as web's Resume button does. Read the
     // store, not render state, as in `steer`.
@@ -558,7 +563,7 @@ function Editor({
       return;
     }
     if (
-      !(onMcp && text.trim() === "/mcp") && choices.length &&
+      !(onTools && toolCommand(text)) && choices.length &&
       ["tab", "up", "down", "return", "escape"].includes(key.name) &&
       !key.ctrl &&
       !key.meta

@@ -169,7 +169,7 @@ export function ThreadPalette({
           return { key: thread.id, thread, label: `${thread.title} · ${label}${detail ? `: ${detail}` : ""}` };
         })
       : [
-          ...(openTools && mode === "palette" ? (["mcp", "bookmarks"] as const).map(page => ({
+          ...(openTools && mode === "palette" ? (["mcp", "skills", "bookmarks"] as const).map(page => ({
             key: page, toolPage:page,label:toolTitles[page],
           })) : []),
           ...[...threadActions, "undo" as const].filter((action) =>

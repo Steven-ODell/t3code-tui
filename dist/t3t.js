@@ -154042,9 +154042,7 @@ function withConnection(url, token2, use) {
   })).pipe(provide4(layer5({})), provide4(layer), provideService2(WebSocketConstructor, (url2) => new WebSocket(url2)));
 }
 function listThreadTools(url, token2, threadId) {
-  return withConnection(url, token2, (session) => session.client[WS_METHODS.toolsList]({ threadId })).pipe(map7(({ mcpServers }) => ({
-    mcpServers: mcpServers.map(({ name, definedBy, settingsEnabled, enabled }) => ({ name, definedBy, settingsEnabled, enabled }))
-  })), timeout2("5 seconds"));
+  return withConnection(url, token2, (session) => session.client[WS_METHODS.toolsList]({ threadId })).pipe(timeout2("5 seconds"));
 }
 function followShell(url, token2, receive, receiveConfig = () => {}, receiveArchive = () => {}) {
   return withConnection(url, token2, (session) => gen2(function* () {
@@ -165758,10 +165756,12 @@ async function localMcpConfig(driver, cwd) {
 // src/client/thread-tools.tsx
 var toolTitles = {
   mcp: "MCP servers",
+  skills: "Skills",
   tasks: "Agent checklist",
   health: "PC health",
   bookmarks: "Project bookmarks"
 };
+var skillDrivers = ["claudeAgent", "codex", "opencode"];
 function taskRows(projection) {
   const plan = projection?.plans.findLast((p) => p.kind === "todo_list" && p.status !== "superseded");
   const item = projection?.visibleTurnItems.map((r) => r.item).findLast((i) => i.type === "todo_list");
@@ -165816,23 +165816,34 @@ function ThreadTools({
   const [status2, setStatus] = import_react52.useState("");
   const [busy, setBusy] = import_react52.useState(false);
   const [revision, setRevision] = import_react52.useState(0);
+  const scroll = import_react52.useRef(null);
+  const { width: width2 } = useTerminalDimensions();
+  const sent = import_react52.useRef(undefined);
+  const known = JSON.stringify(thread?.toolOverrides ?? {});
   import_react52.useEffect(() => {
-    if (page !== "mcp" || !thread)
+    sent.current = undefined;
+  }, [known]);
+  const driverOf = () => client.registry.get(client.providers).find((p) => p.instanceId === thread?.providerInstanceId)?.driver ?? thread?.providerInstanceId ?? "";
+  import_react52.useEffect(() => {
+    if (page !== "mcp" && page !== "skills" || !thread)
       return;
     let active2 = true;
-    setServers(undefined);
-    setStatus("Reading thread configuration\u2026");
+    if (!servers)
+      setStatus("Reading thread configuration\u2026");
     client.threadTools(thread.id).then((result3) => {
       if (active2) {
         setServers(result3);
         setStatus("");
       }
     }, async () => {
+      if (page === "skills") {
+        if (active2)
+          setStatus("This server can't switch skills per thread.");
+        return;
+      }
       const snapshot2 = client.registry.get(client.snapshot);
       const cwd = thread.worktreePath ?? snapshot2?.projects.find((p) => p.id === thread.projectId)?.workspaceRoot;
-      const providers = client.registry.get(client.providers);
-      const driver = providers.find((p) => p.instanceId === thread.providerInstanceId)?.driver ?? thread.providerInstanceId;
-      const local = client.boundary.localHost ? await localMcpConfig(driver, cwd) : [];
+      const local = client.boundary.localHost ? await localMcpConfig(driverOf(), cwd) : [];
       if (active2) {
         setConfigured(local);
         setStatus("Server inventory unavailable \xB7 provider configuration and observed calls only");
@@ -165841,7 +165852,37 @@ function ThreadTools({
     return () => {
       active2 = false;
     };
-  }, [page, client, thread?.id, revision]);
+  }, [page, client, thread?.id, revision, known]);
+  async function toggle(kind, entry2) {
+    if (!thread || busy)
+      return;
+    const overrides = sent.current ?? thread.toolOverrides ?? {};
+    const key5 = (name) => kind === "skills" ? name.toLowerCase() : name;
+    const switches = Object.fromEntries(Object.entries(overrides[kind] ?? {}).filter(([name]) => key5(name) !== key5(entry2.name)));
+    if (entry2.enabled === entry2.settingsEnabled)
+      switches[entry2.name] = !entry2.enabled;
+    const toolOverrides = { ...overrides, [kind]: switches };
+    setBusy(true);
+    try {
+      await client.dispatch({
+        type: "thread.tool-overrides.set",
+        commandId: CommandId.make(crypto.randomUUID()),
+        threadId: thread.id,
+        toolOverrides
+      });
+      sent.current = toolOverrides;
+      setStatus("");
+      setRevision((n2) => n2 + 1);
+    } catch {
+      setStatus("Change refused. Finish active work and check server permissions.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const switchRow = (kind, entry2) => ({
+    label: entry2.enabled ? "  Disable in this thread" : "  Enable in this thread",
+    run: () => void toggle(kind, entry2)
+  });
   let rows = [];
   if (page === "health")
     rows = [
@@ -165894,35 +165935,11 @@ function ThreadTools({
       if (expanded !== name)
         continue;
       const s = servers?.mcpServers.find((server2) => server2.name === name);
-      if (s)
-        rows.push({
-          label: s.enabled ? "  Disable in this thread" : "  Enable in this thread",
-          run: async () => {
-            if (!thread || busy)
-              return;
-            const overrides = thread.toolOverrides ?? {};
-            const mcpServers = {
-              ...overrides.mcpServers,
-              [s.name]: !s.enabled
-            };
-            if (s.enabled !== s.settingsEnabled)
-              delete mcpServers[s.name];
-            setBusy(true);
-            try {
-              await client.dispatch({
-                type: "thread.tool-overrides.set",
-                commandId: CommandId.make(crypto.randomUUID()),
-                threadId: thread.id,
-                toolOverrides: { ...overrides, mcpServers }
-              });
-              setRevision((n2) => n2 + 1);
-            } catch (error) {
-              setStatus("Change refused. Finish active work and check server permissions.");
-            } finally {
-              setBusy(false);
-            }
-          }
-        });
+      if (s) {
+        rows.push(switchRow("mcpServers", s));
+        if (s.summary)
+          rows.push({ label: "  " + s.summary });
+      }
       const calls = history.get(name);
       if (!calls?.size)
         rows.push({ label: "  No tools recorded in loaded history" });
@@ -165934,9 +165951,28 @@ function ThreadTools({
     if (!rows.length && !busy)
       rows.push({ label: "No MCP servers or recorded calls to display." });
   }
+  if (page === "skills") {
+    if (servers && !skillDrivers.includes(driverOf()))
+      rows.push({ label: "This agent can't hide skills; switches here don't reach it." });
+    const skills = (servers?.skills ?? []).filter((skill) => thread && skill.providers.includes(thread.providerInstanceId));
+    for (const skill of skills) {
+      rows.push({
+        label: (expanded === skill.name ? "\u25BE " : "\u25B8 ") + (skill.enabled ? "\u2713 " : "\u25A1 ") + skill.name + " \xB7 default " + (skill.settingsEnabled ? "on" : "off"),
+        run: () => setExpanded(expanded === skill.name ? undefined : skill.name)
+      });
+      if (expanded !== skill.name)
+        continue;
+      rows.push(switchRow("skills", skill));
+      if (skill.description)
+        rows.push({ label: "  " + skill.description });
+    }
+    if (servers && !skills.length)
+      rows.push({ label: "No skills for this thread's agent." });
+  }
   const selected = Math.max(0, Math.min(index3, rows.length - 1));
-  const visible = Math.max(1, Math.floor(height * 0.65) - 5);
-  const start = Math.max(0, selected - visible + 1);
+  import_react52.useEffect(() => scroll.current?.scrollChildIntoView(`tool-row-${selected}`), [selected, expanded]);
+  const columns = Math.max(10, Math.floor(width2 * 0.9) - 5);
+  const lines = rows.reduce((total, row) => total + Math.ceil((row.label.length + 2) / columns), 0);
   const move = (delta) => setIndex(Math.max(0, Math.min(rows.length - 1, selected + delta)));
   useKeyboard((key5) => {
     if (key5.defaultPrevented)
@@ -165956,7 +165992,7 @@ function ThreadTools({
     top: "12%",
     left: "5%",
     width: "90%",
-    height: Math.min(Math.max(5, rows.length + (status2 ? 6 : 4)), Math.max(5, Math.floor(height * 0.75))),
+    height: Math.min(Math.max(5, lines + (status2 ? 6 : 4)), Math.max(5, Math.floor(height * 0.75))),
     backgroundColor: theme.canvas,
     border: true,
     title: toolTitles[page],
@@ -165970,21 +166006,24 @@ function ThreadTools({
         children: status2
       }),
       /* @__PURE__ */ import_jsx_runtime.jsx("scrollbox", {
+        ref: scroll,
         minHeight: 1,
         flexGrow: 1,
-        children: rows.slice(start, start + visible).map((r, i) => /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
-          fg: selected === start + i ? theme.accent : theme.plain,
+        children: rows.map((r, i) => /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
+          id: `tool-row-${i}`,
+          flexShrink: 0,
+          fg: selected === i ? theme.accent : theme.plain,
           onMouseUp: (e) => {
             if (e.button === 0) {
-              setIndex(start + i);
+              setIndex(i);
               r.run?.();
             }
           },
           children: [
-            selected === start + i ? "\u203A " : "  ",
+            selected === i ? "\u203A " : "  ",
             r.label
           ]
-        }, start + i))
+        }, i))
       }),
       /* @__PURE__ */ import_jsx_runtime.jsx("text", {
         fg: theme.accent,
@@ -166109,7 +166148,7 @@ function ThreadPalette({
     const detail = request2 && details[request2.id];
     return { key: thread.id, thread, label: `${thread.title} \xB7 ${label}${detail ? `: ${detail}` : ""}` };
   }) : [
-    ...openTools && mode2 === "palette" ? ["mcp", "bookmarks"].map((page) => ({
+    ...openTools && mode2 === "palette" ? ["mcp", "skills", "bookmarks"].map((page) => ({
       key: page,
       toolPage: page,
       label: toolTitles[page]
@@ -180862,6 +180901,7 @@ function emojiChoices(query2) {
 }
 
 // src/client/composer.tsx
+var toolCommand = (text9) => text9.trim() === "/mcp" ? "mcp" : text9.trim() === "/skills" ? "skills" : undefined;
 function wrapRows(width2, labels2) {
   if (!labels2.length)
     return 0;
@@ -180913,7 +180953,7 @@ function ThreadComposer({
   width: width2,
   onRows,
   onInputFocus,
-  onMcp,
+  onTools,
   onSent
 }) {
   const composer = import_react58.useMemo(() => createComposer(client, client.boundary.drafts), [client]);
@@ -180970,7 +181010,7 @@ function ThreadComposer({
         width: width2,
         onRows,
         onInputFocus,
-        onMcp,
+        onTools,
         onSent
       }, id2)
     ]
@@ -180989,7 +181029,7 @@ function Editor({
   width: width2,
   onRows,
   onInputFocus,
-  onMcp,
+  onTools,
   onSent
 }) {
   const terminal2 = useTerminalDimensions();
@@ -181216,11 +181256,12 @@ function Editor({
     }
   }
   async function send2(alternate = false) {
-    if (onMcp && !edit && !images.length && text9.trim() === "/mcp") {
+    const page = toolCommand(text9);
+    if (onTools && page && !edit && !images.length) {
       publish2("");
       editor2.current?.setText("");
       setChoices([]);
-      onMcp();
+      onTools(page);
       return;
     }
     const empty17 = !edit && !client.registry.get(composer.drafts)[id2]?.trim() && !client.registry.get(composer.images)[id2]?.length && !client.registry.get(repliesAtom(client))[id2];
@@ -181348,7 +181389,7 @@ function Editor({
       }
       return;
     }
-    if (!(onMcp && text9.trim() === "/mcp") && choices.length && ["tab", "up", "down", "return", "escape"].includes(key5.name) && !key5.ctrl && !key5.meta) {
+    if (!(onTools && toolCommand(text9)) && choices.length && ["tab", "up", "down", "return", "escape"].includes(key5.name) && !key5.ctrl && !key5.meta) {
       key5.preventDefault();
       if (key5.name === "escape")
         setChoices([]);
@@ -190362,7 +190403,7 @@ function AppFrame({
                         visible: !agentId,
                         height: "100%",
                         children: /* @__PURE__ */ import_jsx_runtime.jsx(ThreadComposer, {
-                          onMcp: () => openTools("mcp"),
+                          onTools: openTools,
                           client,
                           effects,
                           dictation,

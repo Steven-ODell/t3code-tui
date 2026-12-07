@@ -209,6 +209,9 @@ try:
     palette("MCP servers")
     wait_for(lambda: "No MCP servers or recorded calls" in capture(), "empty MCP inventory missing")
     key("Escape")
+    palette("Skills")
+    wait_for(lambda: "default o" in capture() or "No skills for this thread's agent" in capture(), "thread skill list missing")
+    key("Escape")
     # Click the assistant reply, then bookmark and jump back to that exact message.
     lines = capture().splitlines()
     y = next(i for i,line in enumerate(lines) if "acceptance-stream-ok" in line and "Reply exactly" not in line)

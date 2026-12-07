@@ -3,6 +3,7 @@ import { paneGlyphs } from "./icons";
 import { act } from "react";
 import { expect, test } from "bun:test";
 import { testRender } from "@opentui/react/test-utils";
+import { ProviderInstanceId } from "@t3tools/contracts";
 import {
   CommandId,
   OrchestrationV2ThreadShell,
@@ -363,7 +364,7 @@ test("MCP menu enables one disabled server while preserving the other thread ove
   const client = createClient({
     readToken: () => Effect.succeed("fake"), issueToken: () => Effect.die("unused"),
     wake: () => Effect.void, follow: () => Effect.never, pause: () => Effect.never,
-    threadTools: () => Effect.succeed({mcpServers:[{name:"blender",definedBy:"project",settingsEnabled:false,enabled:false}]}),
+    threadTools: () => Effect.succeed({skills:[],mcpServers:[{name:"blender",summary:"uvx blender-mcp",definedBy:"project",settingsEnabled:false,enabled:false}]}),
     dispatch: (_,command) => Effect.sync(() => { commands.push(command); }),
   },false);
   client.start();
@@ -378,6 +379,52 @@ test("MCP menu enables one disabled server while preserving the other thread ove
     expect(commands).toHaveLength(1);
     expect(commands[0]).toMatchObject({type:"thread.tool-overrides.set",threadId:shell.id,
       toolOverrides:{mcpServers:{other:false,blender:true},skills:{demo:false}}});
+  } finally { await view.dispose(); await client.dispose(); }
+});
+
+test("Skills page switches this agent's skills and keeps earlier changes", async () => {
+  const { ThreadTools } = await import("./thread-tools");
+  const commands: OrchestrationV2Command[] = [];
+  const skill = (name: string, providers = [shell.providerInstanceId]) =>
+    ({ name, providers, settingsEnabled: true, enabled: true });
+  const client = createClient({
+    readToken: () => Effect.succeed("fake"), issueToken: () => Effect.die("unused"),
+    wake: () => Effect.void, follow: () => Effect.never, pause: () => Effect.never,
+    threadTools: () => Effect.succeed({ mcpServers: [], skills: [
+      skill("Alpha"), skill("beta"), skill("elsewhere", [ProviderInstanceId.make("other")]),
+    ] }),
+    dispatch: (_, command) => Effect.sync(() => { commands.push(command); }),
+  }, false);
+  client.start();
+  await new Promise<void>(resolve => queueMicrotask(resolve));
+  const view = await testRender(<ThreadTools page="skills"
+    thread={{ ...shell, toolOverrides: { mcpServers: { other: false }, skills: { alpha: true } } }}
+    client={client} height={26} close={() => {}} jump={() => {}} />, { width: 90, height: 26 });
+  try {
+    await view.waitForFrame(frame => frame.includes("beta"));
+    expect(view.captureCharFrame()).not.toContain("elsewhere");
+    // Open Alpha, disable it, then close it, open beta and disable that too.
+    for (const key of ["RETURN", "ARROW_DOWN", "RETURN", "ARROW_UP", "RETURN", "ARROW_DOWN", "RETURN", "ARROW_DOWN", "RETURN"]) {
+      await act(async () => view.mockInput.pressKey(key)); await view.flush();
+    }
+    expect(commands.at(-1)).toMatchObject({ type: "thread.tool-overrides.set",
+      toolOverrides: { mcpServers: { other: false }, skills: { Alpha: false, beta: false } } });
+    expect(Object.keys((commands.at(-1) as { toolOverrides: { skills: object } }).toolOverrides.skills))
+      .toEqual(["Alpha", "beta"]);
+  } finally { await view.dispose(); await client.dispose(); }
+});
+
+test("Skills page says so when the server has no per-thread tools", async () => {
+  const { ThreadTools } = await import("./thread-tools");
+  const client = createClient({
+    readToken: () => Effect.succeed("fake"), issueToken: () => Effect.die("unused"),
+    wake: () => Effect.void, follow: () => Effect.never, pause: () => Effect.never,
+  }, false);
+  client.start();
+  const view = await testRender(<ThreadTools page="skills" thread={shell}
+    client={client} height={26} close={() => {}} jump={() => {}} />, { width: 90, height: 26 });
+  try {
+    await view.waitForFrame(frame => frame.includes("can't switch skills per thread"));
   } finally { await view.dispose(); await client.dispose(); }
 });
 
