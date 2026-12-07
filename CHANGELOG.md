@@ -1,5 +1,18 @@
 # Changelog
 
+## t3t 0.2.1 (2026-12-07)
+
+Works with T3 Code servers >=0.1.9 <0.2.0, tested on 0.1.14.
+
+Changes since v0.2.0:
+
+- Leave Antigravity's 3p windows out of the usage box (af44f1f)
+- Multi-repository projects: repository list, worktrees, diffs (2c694ce)
+- Switch skills per thread, next to MCP servers (9c1bbc7)
+- Sign in to an MCP server from the thread warning (9877233)
+- Reply to a response, resume a stopped thread, snooze indefinitely (3bd81a1)
+- T3 0.1.14 and recent-first sidebar sorting (b02e9f5)
+
 ## t3t 0.2.0 (2026-12-06)
 
 Works with T3 Code servers >=0.1.9 <0.2.0, tested on 0.1.9.
