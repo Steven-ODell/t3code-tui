@@ -62,7 +62,7 @@ describe("sidebarLimitProviders", () => {
     ]);
   });
 
-  it("uses compact family labels and puts Gemini before 3P for Antigravity", () => {
+  it("uses compact family labels and leaves out the 3p windows for Antigravity", () => {
     const [provider] = sidebarLimitProviders(
       [
         antigravity([
@@ -94,8 +94,6 @@ describe("sidebarLimitProviders", () => {
     );
     expect(provider?.windows.map((w) => [w.shortLabel, w.usedPercent, w.paceGap])).toEqual([
       ["gem 5h", 12, 28],
-      ["3p 5h", 0, null],
-      ["3p 7d", 0, null],
     ]);
   });
 

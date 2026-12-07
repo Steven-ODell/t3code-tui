@@ -161804,7 +161804,7 @@ function durationLabel(minutes2) {
   return `${minutes2}m`;
 }
 function antigravityShortLabel(window2, duration) {
-  const family5 = window2.id.startsWith("gemini-") ? "gem" : window2.id.startsWith("3p-") ? "3p" : window2.id.startsWith("claude-") ? "cld" : window2.id.startsWith("gpt-") ? "gpt" : null;
+  const family5 = window2.id.startsWith("gemini-") ? "gem" : window2.id.startsWith("claude-") ? "cld" : window2.id.startsWith("gpt-") ? "gpt" : null;
   if (family5 === null)
     return null;
   return duration ? `${family5} ${duration}` : family5;
@@ -161816,7 +161816,8 @@ function orderWindows(driver, windows) {
 }
 function sidebarLimitProviders(providers, now3) {
   return providersWithLimits(providers).flatMap((provider2) => {
-    const rawWindows = provider2.usageLimits?.windows ?? [];
+    const reported = provider2.usageLimits?.windows ?? [];
+    const rawWindows = provider2.driver === "antigravity" ? reported.filter((window2) => !window2.id.startsWith("3p-")) : reported;
     if (rawWindows.length === 0)
       return [];
     const windows = orderWindows(provider2.driver, rawWindows);

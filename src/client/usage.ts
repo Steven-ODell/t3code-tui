@@ -44,13 +44,11 @@ function antigravityShortLabel(
 ): string | null {
   const family = window.id.startsWith("gemini-")
     ? "gem"
-    : window.id.startsWith("3p-")
-      ? "3p"
-      : window.id.startsWith("claude-")
-        ? "cld"
-        : window.id.startsWith("gpt-")
-          ? "gpt"
-          : null;
+    : window.id.startsWith("claude-")
+      ? "cld"
+      : window.id.startsWith("gpt-")
+        ? "gpt"
+        : null;
   if (family === null) return null;
   return duration ? `${family} ${duration}` : family;
 }
@@ -73,7 +71,7 @@ function orderWindows(
 /**
  * The subscription windows to show in the sidebar footer, per provider that
  * reports any. Windows keep the provider's order (Antigravity groups Gemini
- * ahead of 3P, session before weekly); a duration two windows share (Claude's
+ * first, session before weekly, and leaves out its "3p-" windows); a duration two windows share (Claude's
  * weekly and weekly-Opus) falls back to the provider's labels.
  */
 export function sidebarLimitProviders(
@@ -81,7 +79,11 @@ export function sidebarLimitProviders(
   now: number,
 ): ReadonlyArray<SidebarLimitProvider> {
   return providersWithLimits(providers).flatMap((provider) => {
-    const rawWindows = provider.usageLimits?.windows ?? [];
+    const reported = provider.usageLimits?.windows ?? [];
+    const rawWindows =
+      provider.driver === "antigravity"
+        ? reported.filter((window) => !window.id.startsWith("3p-"))
+        : reported;
     if (rawWindows.length === 0) return [];
     const windows = orderWindows(provider.driver, rawWindows);
     const durations = windows.map((window) => durationLabel(window.windowDurationMins));
