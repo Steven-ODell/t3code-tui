@@ -3,7 +3,7 @@ import { TextContextMenu, type TextMenu } from "./spell-ui";
 import { theme } from "./theme";
 import { ImagePreview } from "./image-preview";
 import { mediaKind } from "./media";
-import { memo, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { HintsShown } from "./keymap";
 import {
   failureText,
@@ -202,7 +202,16 @@ export function TranscriptViewport({
   }, [enabled]);
   const [target, setTarget] = useState<Target>();
   const [hoveredImage, setHoveredImage] = useState<Target>();
-  const [feedback, setFeedback] = useState("");
+  // An object, so repeating the same message restarts its timer.
+  const [note, setNote] = useState({ text: "" });
+  const feedback = note.text;
+  const setFeedback = useCallback((text: string) => setNote({ text }), []);
+  // Results clear after 10 s; work still in progress ("◌ …" or a trailing "…") stays up.
+  useEffect(() => {
+    if (!feedback || feedback.startsWith("◌") || feedback.endsWith("…")) return;
+    const timer = setTimeout(() => setNote({ text: "" }), 10_000);
+    return () => clearTimeout(timer);
+  }, [note]);
   const [laptopSave, setLaptopSave] = useState<Awaited<ReturnType<NonNullable<Actions["prepareChatSave"]>>>>();
   const preparingSave = useRef(false);
   const confirmLaptopSave = () => {

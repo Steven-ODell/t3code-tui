@@ -366,3 +366,42 @@ test("folder paths written directly in chat are actionable spans", () => {
   setBarePathLinks(false);
   expect(paths).toEqual(["~/Downloads/demo", "/tmp/out"]);
 });
+
+test("a result message clears after 10 seconds", async () => {
+  const timers: (() => void)[] = [];
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) => {
+    if (ms === 10_000) timers.push(fn);
+    return real(fn, ms, ...rest);
+  }) as typeof setTimeout;
+  const view = await testRender(
+    <TranscriptViewport
+      effects={{ copy: () => {} }}
+      items={[{ id: "a", kind: "assistant", text: "hello world" }]}
+      width={80}
+      height={10}
+    />,
+    { width: 80, height: 10 },
+  );
+  const settle = async () => {
+    await act(async () => {
+      await new Promise((resolve) => real(resolve, 20));
+    });
+    await view.flush();
+  };
+  try {
+    await view.waitForFrame((f) => f.includes("hello world"));
+    for (const name of ["]", "Y"]) {
+      await act(async () => view.mockInput.pressKey(name));
+      await view.flush();
+    }
+    await settle();
+    expect(view.captureCharFrame()).toContain("✓ copy");
+    await act(async () => timers.at(-1)!());
+    await settle();
+    expect(view.captureCharFrame()).not.toContain("✓ copy");
+  } finally {
+    globalThis.setTimeout = real;
+    await act(async () => view.renderer.destroy());
+  }
+});
