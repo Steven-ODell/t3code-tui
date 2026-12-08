@@ -473,16 +473,11 @@ test("status glyphs include request priority, unread and limit reset", () => {
   expect(threadBadge({ ...base, status: "running" })).toContain("▶");
   expect(threadBadge({ ...base, status: "waiting" })).toContain("?");
   expect(threadBadge({ ...base, status: "failed" })).toContain("×");
+  const finished = { ...base, latestRunCompletedAt: at };
+  // Never visited counts as read, as on web.
+  expect(threadBadge({ ...finished, lastVisitedAt: null })).toBe("·");
   expect(
-    threadBadge({
-      ...base,
-      latestVisibleMessage: {
-        id: messageId("msg"),
-        role: "assistant",
-        text: "done",
-        updatedAt: at,
-      },
-    }),
+    threadBadge({ ...finished, lastVisitedAt: DateTime.subtract(at, { minutes: 1 }) }),
   ).toContain("●");
   expect(
     threadBadge({
@@ -1121,10 +1116,8 @@ test("Needs you shows current failures and reviews while respecting visits and s
   const reply = {
     ...base,
     status: "idle" as const,
-    latestVisibleMessage: {
-      id: messageId("reply"), role: "assistant" as const, text: "Done", updatedAt: at,
-    },
-    lastVisitedAt: null,
+    latestRunCompletedAt: at,
+    lastVisitedAt: DateTime.subtract(at, { minutes: 1 }),
   };
   expect(attentionReason(reply, undefined, now)?.label).toBe("Ready to review");
   expect(attentionReason(reply, DateTime.toEpochMillis(at), now)).toBeUndefined();
@@ -1170,4 +1163,26 @@ test("the top-right attention icon opens Needs you directly", async () => {
     await act(async () => view.renderer.destroy());
     await client.dispose();
   }
+});
+
+test("unread is a gutter dot on the thread's middle row, never on the open thread", () => {
+  const seen = DateTime.subtract(at, { minutes: 1 });
+  const snapshot = {
+    ...fixture(),
+    threads: [
+      { ...base, status: "completed" as const, latestRunCompletedAt: at, lastVisitedAt: seen },
+    ],
+  } as OrchestrationV2ShellSnapshot;
+  const now = "2026-11-08T12:30:00Z";
+  const entry = sidebarEntries(snapshot, { now }).find((e) => e.thread)!;
+  expect(entry.unread).toBe(true);
+  expect(entry.text).not.toContain("unread");
+  for (const wrapNames of [false, true]) {
+    const rows = sidebarRows([entry], 40, { wrapNames });
+    expect(rows.filter((r) => r.dot)).toHaveLength(1);
+    expect(rows[Math.floor((rows.length - 1) / 2)]!.dot).toBe(true);
+  }
+  const open = sidebarEntries(snapshot, { now, selected: base.id }).find((e) => e.thread)!;
+  expect(open.unread).toBe(false);
+  expect(sidebarRows([open], 40).some((r) => r.dot)).toBe(false);
 });

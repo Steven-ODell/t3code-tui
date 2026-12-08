@@ -47,9 +47,11 @@ export function threadBadge(thread: Thread, visited = 0) {
   if (thread.pendingRuntimeRequest || status === "waiting") return "? waiting";
   if (status === "failed") return "× failed";
   if (["preparing", "queued", "starting", "running"].includes(status)) return "▶";
+  // Web's rule: a run finished since the last visit; a never-visited thread counts as read.
+  // (T3 sends no `latestVisibleMessage` in the thread list.)
   if (
-    thread.latestVisibleMessage?.role === "assistant" &&
-    stamp(thread.latestVisibleMessage.updatedAt) > Math.max(stamp(thread.lastVisitedAt), visited)
+    thread.lastVisitedAt &&
+    stamp(thread.latestRunCompletedAt) > Math.max(stamp(thread.lastVisitedAt), visited)
   )
     return "● unread";
   return "·";
@@ -88,6 +90,8 @@ export interface SidebarEntry {
   /** The thread's model logo. `text` carries its glyph at the start of the status line. */
   modelIcon?: Icon;
   timeLabel?: string;
+  /** An unseen reply: a white `●` in the left gutter. */
+  unread?: boolean;
   /** A live run: the whole row is drawn in plain white and the status is just `▶`. */
   running?: boolean;
   /** Gets a `✓` cell that settles the thread (not on settled or snoozed rows). */
@@ -211,12 +215,16 @@ export function sidebarEntries(
 
   const row = (shell: EnvironmentThreadShell): SidebarEntry => {
     const icon = selectionIcon(shell.source.modelSelection, providers);
-    const badge = waiting?.has(shell.id)
+    const state = waiting?.has(shell.id)
       ? "? waiting"
       : threadBadge(shell.source, visited?.get(shell.id));
+    // Unread is the gutter dot, not a status word; the open thread is being read.
+    const unread = state === "● unread" && shell.id !== selected;
+    const badge = state === "● unread" ? "·" : state;
     const snoozedNow = effectiveSnoozed(shell, { now });
     return {
       running: badge === "▶",
+      unread,
       settleable: shell.settledOverride !== "settled" && !snoozedNow,
       key: shell.id,
       thread: shell.source,
@@ -312,6 +320,8 @@ export interface SidebarRow {
   /** The `✓` settle cell on a thread's last row, just left of the age. */
   settleText?: string;
   rule: boolean;
+  /** The unread `●`, drawn over the first cell of the thread's middle row. */
+  dot?: boolean;
   /** Compact only: the tappable thread-menu cell at the right end of the first title row. */
   menuText?: string;
 }
@@ -402,6 +412,7 @@ function wrappedSidebarRows(
       if (!fits) rows.push(target);
     }
     if (settle) rows[rows.length - 1]!.settleText = SETTLE_CELL;
+    if (entry.unread) rows[Math.floor((rows.length - 1) / 2)]!.dot = true;
     if (entry.thread !== undefined && entries[index + 1]?.thread !== undefined)
       rows.push(plain("─".repeat(Math.max(1, width)), { rule: true }));
     return rows;
@@ -424,7 +435,7 @@ export function sidebarRows(
     const timeWidth =
       (entry.timeLabel ? Bun.stringWidth(entry.timeLabel) + 1 : 0) + (settle ? 2 : 0);
     const lines = entry.text.split("\n");
-    const rows = lines.map((line, at) => {
+    const rows: SidebarRow[] = lines.map((line, at) => {
       const text = truncateName(
         line,
         Math.max(1, width - 2 - (at === lines.length - 1 ? timeWidth : 0)),
@@ -470,7 +481,8 @@ export function sidebarRows(
         ? entry.timeLabel
         : " ".repeat(Math.max(0, space - Bun.stringWidth(entry.timeLabel))) + entry.timeLabel;
     }
-    if (settle) (last as SidebarRow).settleText = SETTLE_CELL;
+    if (settle) last.settleText = SETTLE_CELL;
+    if (entry.unread) rows[Math.floor((rows.length - 1) / 2)]!.dot = true;
     return withRule();
   });
 }
@@ -750,15 +762,19 @@ export function ThreadSidebar({
                 if (enabled && event.button === 2 && row.entry.thread)
                   onMenu?.(row.entry.thread.id);
               };
+          // The dot takes the first cell of the indent, so nothing shifts.
+          const lead = row.dot ? row.lead.slice(1) : row.lead;
+          const text = row.dot && !row.lead ? row.text.slice(1) : row.text;
           const body = (
             <>
+              {row.dot ? <span fg={theme.plain}>●</span> : null}
               {row.lead ? (
                 <span fg={row.entry.running ? theme.plain : row.entry.modelIcon?.color}>
-                  {row.lead}
+                  {lead}
                 </span>
               ) : null}
               {row.entry.route
-                ? row.text.split(ROUTE_WORDS).map((part, at) =>
+                ? text.split(ROUTE_WORDS).map((part, at) =>
                     at % 2 ? (
                       <span key={at} fg={part === "REROUTED" ? theme.red : theme.yellow}>
                         {part}
@@ -767,7 +783,7 @@ export function ThreadSidebar({
                       part
                     ),
                   )
-                : row.text}
+                : text}
               {row.projectText ? (
                 <span fg={row.entry.running ? theme.plain : row.entry.projectColor}>
                   {row.projectText}

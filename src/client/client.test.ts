@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as DateTime from "effect/DateTime";
+import { baseThread } from "./sidebar-fixture";
 import { AuthStandardClientScopes, type OrchestrationV2ShellSnapshot } from "@t3tools/contracts";
 import { ConfigError, connectionConfig } from "./config";
 import {
@@ -399,4 +401,35 @@ test("a server on another machine needs https and its own token file", async () 
     expect(local.managedToken).toBe(true);
     expect(local.tokenFile).toBe("/fake/.config/t3t/token");
   }
+});
+
+test("opening a thread saves the visit to the server once", async () => {
+  const at = DateTime.makeUnsafe("2026-11-08T12:00:00Z");
+  const thread = {
+    ...baseThread,
+    lastVisitedAt: null,
+    latestRunCompletedAt: at,
+  } as unknown as OrchestrationV2ShellSnapshot["threads"][number];
+  const sent: unknown[] = [];
+  const client = createClient(
+    fake({
+      follow: (_, receive) =>
+        Effect.sync(() =>
+          receive({ kind: "snapshot", snapshot: { ...empty, threads: [thread] } }),
+        ).pipe(Effect.andThen(Effect.never)),
+      dispatch: (_, command) =>
+        Effect.sync(() => {
+          sent.push(command);
+          return { sequence: 1 };
+        }),
+    }),
+    false,
+  );
+  client.start();
+  await waitForLive(client);
+  client.openThread(thread.id);
+  client.openThread(thread.id);
+  await Bun.sleep(20);
+  expect(sent).toMatchObject([{ type: "thread.visit", threadId: thread.id }]);
+  await client.dispose();
 });

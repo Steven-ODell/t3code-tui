@@ -9,6 +9,8 @@ import {
   mergeOlderHistoryIntoProjection,
   applyHistoryPageMeta,
 } from "@t3tools/client-runtime/state/thread-history-merge";
+import { CommandId } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import type {
   ThreadId,
   ServerProvider,
@@ -298,6 +300,34 @@ export function createClient(
     const value = registry.get(snapshot);
     if (value) boundary.shellCache?.write(value);
   };
+  /** Per thread, the newest finished run already reported seen. */
+  const sent = new Map<ThreadId, number>();
+  /** Remembers the open thread as read, here and on the server (so a restart and Web agree). */
+  const markSeen = (id: ThreadId) => {
+    const thread = registry.get(snapshot)?.threads.find((t) => t.id === id);
+    const done = thread?.latestRunCompletedAt
+      ? DateTime.toEpochMillis(thread.latestRunCompletedAt)
+      : 0;
+    const at = Math.max(now(), done);
+    registry.set(visitedThreads, new Map(registry.get(visitedThreads)).set(id, at));
+    // `undefined` is a server without visit tracking.
+    if (!token || !boundary.dispatch || thread?.lastVisitedAt === undefined) return;
+    // A first visit is saved too: until then the server never counts the thread as unread.
+    if (thread.lastVisitedAt && done <= DateTime.toEpochMillis(thread.lastVisitedAt)) return;
+    if (done <= (sent.get(id) ?? -1)) return;
+    sent.set(id, done);
+    // A failed save only leaves the dot for next time.
+    runtime.runFork(
+      Effect.ignore(
+        boundary.dispatch(token, {
+          type: "thread.visit",
+          commandId: CommandId.make(crypto.randomUUID()),
+          threadId: id,
+          visitedAt: new Date(at).toISOString(),
+        }),
+      ),
+    );
+  };
   const receive = (item: OrchestrationV2ShellStreamItem) => {
     // Nothing from the server builds on the cached list.
     const previous = stale ? null : registry.get(snapshot);
@@ -320,6 +350,8 @@ export function createClient(
     refreshed = false;
     registry.set(message, "");
     registry.set(status, "live");
+    const open = registry.get(selectedThreadId);
+    if (open) markSeen(open);
   };
   const receiveConfig = (event: ServerConfigStreamEvent) => {
     if (event.type === "snapshot") {
@@ -642,7 +674,7 @@ export function createClient(
     },
     openThread(id: ThreadId) {
       registry.set(selectedThreadId, id);
-      registry.set(visitedThreads, new Map(registry.get(visitedThreads)).set(id, now()));
+      markSeen(id);
     },
     /** Shows the last run's thread list now and keeps it saved. Only the full app asks. */
     restore() {

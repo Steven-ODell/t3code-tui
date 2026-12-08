@@ -158365,6 +158365,26 @@ function createClient(boundary, managedToken, now3 = Date.now) {
     if (value4)
       boundary.shellCache?.write(value4);
   };
+  const sent = new Map;
+  const markSeen = (id2) => {
+    const thread = registry.get(snapshot2)?.threads.find((t2) => t2.id === id2);
+    const done4 = thread?.latestRunCompletedAt ? toEpochMillis2(thread.latestRunCompletedAt) : 0;
+    const at = Math.max(now3(), done4);
+    registry.set(visitedThreads, new Map(registry.get(visitedThreads)).set(id2, at));
+    if (!token2 || !boundary.dispatch || thread?.lastVisitedAt === undefined)
+      return;
+    if (thread.lastVisitedAt && done4 <= toEpochMillis2(thread.lastVisitedAt))
+      return;
+    if (done4 <= (sent.get(id2) ?? -1))
+      return;
+    sent.set(id2, done4);
+    runtime2.runFork(ignore2(boundary.dispatch(token2, {
+      type: "thread.visit",
+      commandId: CommandId.make(crypto.randomUUID()),
+      threadId: id2,
+      visitedAt: new Date(at).toISOString()
+    })));
+  };
   const receive = (item) => {
     const previous = stale ? null : registry.get(snapshot2);
     if (item.kind === "snapshot")
@@ -158379,6 +158399,9 @@ function createClient(boundary, managedToken, now3 = Date.now) {
     refreshed = false;
     registry.set(message, "");
     registry.set(status2, "live");
+    const open3 = registry.get(selectedThreadId);
+    if (open3)
+      markSeen(open3);
   };
   const receiveConfig = (event) => {
     if (event.type === "snapshot") {
@@ -158678,7 +158701,7 @@ function createClient(boundary, managedToken, now3 = Date.now) {
     },
     openThread(id2) {
       registry.set(selectedThreadId, id2);
-      registry.set(visitedThreads, new Map(registry.get(visitedThreads)).set(id2, now3()));
+      markSeen(id2);
     },
     restore() {
       caching = true;
@@ -162044,7 +162067,7 @@ function threadBadge(thread, visited = 0) {
     return "\xD7 failed";
   if (["preparing", "queued", "starting", "running"].includes(status2))
     return "\u25B6";
-  if (thread.latestVisibleMessage?.role === "assistant" && stamp(thread.latestVisibleMessage.updatedAt) > Math.max(stamp(thread.lastVisitedAt), visited))
+  if (thread.lastVisitedAt && stamp(thread.latestRunCompletedAt) > Math.max(stamp(thread.lastVisitedAt), visited))
     return "\u25CF unread";
   return "\xB7";
 }
@@ -162142,10 +162165,13 @@ function sidebarEntries(snapshot2, options2 = {}) {
     return [];
   const row = (shell2) => {
     const icon10 = selectionIcon(shell2.source.modelSelection, providers);
-    const badge = waiting2?.has(shell2.id) ? "? waiting" : threadBadge(shell2.source, visited?.get(shell2.id));
+    const state2 = waiting2?.has(shell2.id) ? "? waiting" : threadBadge(shell2.source, visited?.get(shell2.id));
+    const unread = state2 === "\u25CF unread" && shell2.id !== selected;
+    const badge = state2 === "\u25CF unread" ? "\xB7" : state2;
     const snoozedNow = effectiveSnoozed(shell2, { now: now3 });
     return {
       running: badge === "\u25B6",
+      unread,
       settleable: shell2.settledOverride !== "settled" && !snoozedNow,
       key: shell2.id,
       thread: shell2.source,
@@ -162275,6 +162301,8 @@ function wrappedSidebarRows(entries3, width2, menuKey) {
     }
     if (settle)
       rows[rows.length - 1].settleText = SETTLE_CELL;
+    if (entry2.unread)
+      rows[Math.floor((rows.length - 1) / 2)].dot = true;
     if (entry2.thread !== undefined && entries3[index3 + 1]?.thread !== undefined)
       rows.push(plain("\u2500".repeat(Math.max(1, width2)), { rule: true }));
     return rows;
@@ -162327,6 +162355,8 @@ function sidebarRows(entries3, width2, options2 = {}) {
     }
     if (settle)
       last.settleText = SETTLE_CELL;
+    if (entry2.unread)
+      rows[Math.floor((rows.length - 1) / 2)].dot = true;
     return withRule();
   });
 }
@@ -162540,16 +162570,22 @@ function ThreadSidebar({
               if (enabled && event.button === 2 && row.entry.thread)
                 onMenu?.(row.entry.thread.id);
             };
+            const lead = row.dot ? row.lead.slice(1) : row.lead;
+            const text5 = row.dot && !row.lead ? row.text.slice(1) : row.text;
             const body = /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, {
               children: [
+                row.dot ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+                  fg: theme.plain,
+                  children: "\u25CF"
+                }) : null,
                 row.lead ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
                   fg: row.entry.running ? theme.plain : row.entry.modelIcon?.color,
-                  children: row.lead
+                  children: lead
                 }) : null,
-                row.entry.route ? row.text.split(ROUTE_WORDS).map((part2, at) => at % 2 ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+                row.entry.route ? text5.split(ROUTE_WORDS).map((part2, at) => at % 2 ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
                   fg: part2 === "REROUTED" ? theme.red : theme.yellow,
                   children: part2
-                }, at) : part2) : row.text,
+                }, at) : part2) : text5,
                 row.projectText ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
                   fg: row.entry.running ? theme.plain : row.entry.projectColor,
                   children: row.projectText
@@ -188209,7 +188245,15 @@ function TranscriptViewport({
   }, [enabled]);
   const [target2, setTarget] = import_react61.useState();
   const [hoveredImage, setHoveredImage] = import_react61.useState();
-  const [feedback, setFeedback] = import_react61.useState("");
+  const [note, setNote] = import_react61.useState({ text: "" });
+  const feedback = note.text;
+  const setFeedback = import_react61.useCallback((text9) => setNote({ text: text9 }), []);
+  import_react61.useEffect(() => {
+    if (!feedback || feedback.startsWith("\u25CC") || feedback.endsWith("\u2026"))
+      return;
+    const timer = setTimeout(() => setNote({ text: "" }), 1e4);
+    return () => clearTimeout(timer);
+  }, [note]);
   const [laptopSave, setLaptopSave] = import_react61.useState();
   const preparingSave = import_react61.useRef(false);
   const confirmLaptopSave = () => {
