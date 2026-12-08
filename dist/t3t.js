@@ -192102,7 +192102,7 @@ ${found.rows.slice(0, 8).map((row) => `  ${row.shortId}  ${row.title}`).join(`
 }
 
 // src/upgrade.ts
-import { chmodSync as chmodSync2, existsSync as existsSync3, renameSync as renameSync3, rmSync, writeFileSync as writeFileSync2 } from "fs";
+import { chmodSync as chmodSync2, renameSync as renameSync3, rmSync, writeFileSync as writeFileSync2 } from "fs";
 import { dirname as dirname8, join as join11 } from "path";
 var REPO = "Steven-ODell/t3code-tui";
 function assetName(platform2 = process.platform, arch = process.arch) {
@@ -192194,8 +192194,9 @@ async function runUpgrade(args2, fetcher = fetch, self2 = process.execPath) {
       renameSync3(self2, old);
     }
     renameSync3(next2, self2);
-    if (existsSync3(old))
+    try {
       rmSync(old, { force: true });
+    } catch {}
     console.log(`Updated ${self2} to ${release2.tag_name}.`);
     console.log(`T3 server: ${supportedRange}, tested on ${PINNED_SERVER_VERSION} (for the old build; run t3t --version for the new).`);
     return 0;

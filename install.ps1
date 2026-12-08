@@ -33,6 +33,9 @@ if ($Method -eq 'binary') {
     }
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("t3t-install-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force $tmp | Out-Null
+    # Windows PowerShell 5.1 redraws its progress bar so often that a 110 MB download crawls.
+    $progress = $ProgressPreference
+    $ProgressPreference = 'SilentlyContinue'
     try {
         Write-Host "Downloading $name from $url"
         try {
@@ -57,6 +60,7 @@ if ($Method -eq 'binary') {
         Move-Item -LiteralPath (Join-Path $tmp $name) -Destination $target -Force
         Remove-Item -LiteralPath "$target.old" -Force -ErrorAction SilentlyContinue
     } finally {
+        $ProgressPreference = $progress
         Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
     }
     # An install from before the rename: keep the old command working.
@@ -68,9 +72,12 @@ if ($Method -eq 'binary') {
     if ($LASTEXITCODE -ne 0) { throw 'The installed t3t could not start.' }
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     if (-not (($userPath -split ';') -contains $Dir)) {
-        [Environment]::SetEnvironmentVariable('Path', ($userPath.TrimEnd(';') + ';' + $Dir), 'User')
-        Write-Host "Added $Dir to your user PATH. Open a new terminal to use `t3t`."
+        $entries = @("$userPath" -split ';' | Where-Object { $_ }) + $Dir
+        [Environment]::SetEnvironmentVariable('Path', ($entries -join ';'), 'User')
+        Write-Host "Added $Dir to your user PATH."
     }
+    # This window too, so the next command works without opening a new terminal.
+    if (-not (($env:Path -split ';') -contains $Dir)) { $env:Path = "$env:Path;$Dir" }
     Write-Host 'Next: t3t doctor checks your setup; t3t starts the client. Update later with t3t upgrade.'
     return
 }

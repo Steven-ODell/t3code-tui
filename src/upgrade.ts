@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { T3T_VERSION } from "./doctor";
 import { PINNED_SERVER_VERSION, supportedRange } from "./client/compat";
@@ -118,7 +118,8 @@ export async function runUpgrade(
       renameSync(self, old);
     }
     renameSync(next, self);
-    if (existsSync(old)) rmSync(old, { force: true });
+    // Windows refuses to delete the exe that is still running; the next upgrade removes it.
+    try { rmSync(old, { force: true }); } catch {}
     console.log(`Updated ${self} to ${release.tag_name}.`);
     console.log(`T3 server: ${supportedRange}, tested on ${PINNED_SERVER_VERSION} (for the old build; run t3t --version for the new).`);
     return 0;
