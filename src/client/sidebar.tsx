@@ -325,7 +325,7 @@ const MENU_CELL = "[…]";
 const SETTLE_CELL = "✓";
 
 /** wrapName that breaks between words; only a word wider than the row is split inside. */
-function wrapWords(text: string, width: number): string[] {
+export function wrapWords(text: string, width: number): string[] {
   const rows: string[] = [];
   let row = "";
   for (const word of text.split(" ")) {

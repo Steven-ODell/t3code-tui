@@ -51,6 +51,10 @@ export interface Message {
   kind: string;
   timestamp?: number;
   text: string;
+  /** Rewinding to before a sent message, or forking from a reply, is possible. */
+  can?: "edit" | "fork";
+  /** Sent into a running turn, so there is no point to edit from; "waiting" until the agent reads it. */
+  steer?: "sent" | "waiting";
 }
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const messageDate = new Intl.DateTimeFormat("en-US", {
@@ -84,7 +88,7 @@ export function blockActions(
   const runnable = visible && SHELL_LANGUAGE.test(language) && !text.trimEnd().endsWith("\\");
   return [
     "copy",
-    ...offered.filter((action) => action !== "__readback" && (action !== "tmux" || visible) && (action !== "run" || runnable)),
+    ...offered.filter((action) => !action.startsWith("__") && (action !== "tmux" || visible) && (action !== "run" || runnable)),
   ];
 }
 function fit(text: string, cells: number) {
@@ -104,6 +108,14 @@ const button = (action: BlockAction, target: Target): Span => ({
   color: action === "run" ? theme.green : theme.accent,
   bold: true,
 });
+/** The buttons that act on a whole message, spaced apart. */
+function messageButtons(item: Message, actions: readonly string[]): Span[] {
+  const target: Target = { kind: "message", text: item.text, id: String(item.id) };
+  return actions.flatMap((action, index) => [
+    ...(index ? [{ text: " " }] : []),
+    button(action, target),
+  ]);
+}
 /** The top border, with the buttons in it, or on rows of their own when they do not fit. */
 function blockTop(language: string, block: Target, width: number, id: string): MarkdownRow[] {
   const buttons = (block.actions ?? []).map((action) => button(action, block));
@@ -423,13 +435,19 @@ export function measureMarkdown(
   if (!bubbles || item.kind !== "user" || width < BUBBLE_MIN_WIDTH)
     return layoutRows(item, width, imageHeight, offered, bubbles && item.kind === "assistant");
   const inner = bubbleLimit(width) - FRAME_SIDE * 2;
-  return bubble(item, width, inner, layoutRows(item, inner, imageHeight, offered, true));
+  return bubble(item, width, inner, layoutRows(item, inner, imageHeight, offered, true), offered);
 }
 /**
  * Puts a user message in a right-aligned box as wide as its text. Images stay outside it. The
  * viewport draws the side borders, so cursor, search and copy only ever see the message text.
  */
-function bubble(item: Message, width: number, inner: number, content: MarkdownRow[]) {
+function bubble(
+  item: Message,
+  width: number,
+  inner: number,
+  content: MarkdownRow[],
+  offered: readonly string[],
+) {
   const text = (row: MarkdownRow) => row.spans.map((span) => span.text).join("");
   const blank = (row: MarkdownRow) => !row.chrome && !row.framed && !text(row).trim();
   // Code blocks are already drawn to the full inner width.
@@ -458,21 +476,46 @@ function bubble(item: Message, width: number, inner: number, content: MarkdownRo
     }
     run = [];
   };
+  // Web's marker above a steered message.
+  if (item.steer) {
+    const label = fit(item.steer === "waiting" ? "↷ Steer · waiting to be read" : "↷ Steer", width);
+    rows.push({
+      id: `${item.id}:steer:0`,
+      separator: true,
+      spans: [{ text: " ".repeat(Math.max(0, width - Bun.stringWidth(label) - 1)) + label, color: theme.muted }],
+    });
+  }
   for (const row of content)
     if (row.image) {
       flush();
       rows.push(row);
     } else run.push(row);
   flush();
+  // Under the bubble, as web's row: the actions, then the time.
+  const buttons = offered.includes("__message")
+    ? messageButtons(item, [...(item.can === "edit" ? ["edit"] : []), "copy", "link"])
+    : [];
+  const used = buttons.reduce((sum, span) => sum + Bun.stringWidth(span.text), 0);
   const timestamp = timestampText(item);
-  if (timestamp) {
-    const shown = fit(timestamp, width);
+  const shown = timestamp ? fit(timestamp, width) : "";
+  const joined = used > 0 && shown !== "" && used + 2 + Bun.stringWidth(shown) <= width;
+  const right = (cells: number) => ({ text: " ".repeat(Math.max(0, width - cells)) });
+  if (used && used <= width)
+    rows.push({
+      id: `${item.id}:actions:0`,
+      chrome: true,
+      spans: [
+        right(joined ? used + 2 + Bun.stringWidth(shown) : used),
+        ...buttons,
+        ...(joined ? [{ text: `  ${shown}`, color: theme.plain }] : []),
+      ],
+    });
+  if (shown && !joined)
     rows.push({
       id: `${item.id}:timestamp:0`,
       separator: true,
-      spans: [{ text: " ".repeat(width - Bun.stringWidth(shown)) + shown, color: theme.plain }],
+      spans: [{ text: right(Bun.stringWidth(shown)).text + shown, color: theme.plain }],
     });
-  }
   return rows;
 }
 function layoutRows(
@@ -600,8 +643,11 @@ function layoutRows(
     });
   if (item.kind === "assistant" && item.text.trim() && offered.includes("__readback")) {
     const target: Target = { kind: "message", text: item.text, id: String(item.id) };
-    rows.push({ id: `${item.id}:readback:0`, chrome: true, target,
-      spans: [button("read", target)] });
+    const more = bare && offered.includes("__message")
+      ? messageButtons(item, ["copy", ...(item.can === "fork" ? ["fork"] : [])])
+      : [];
+    const spans = [button("read", target), ...(more.length ? [{ text: " " }, ...more] : [])];
+    rows.push({ id: `${item.id}:readback:0`, chrome: true, target, spans });
   }
   return rows;
 }
@@ -641,7 +687,7 @@ export class MarkdownCache {
   private tailStart = 0;
   private cache = new Map<
     string | number,
-    { text: string; kind: string; timestamp?: number; width: number; rows: MarkdownRow[]; separator: MarkdownRow[] }
+    { text: string; kind: string; timestamp?: number; can?: Message["can"]; steer?: Message["steer"]; width: number; rows: MarkdownRow[]; separator: MarkdownRow[] }
   >();
   private imageHeight = 12;
   private offered = "";
@@ -659,7 +705,7 @@ export class MarkdownCache {
       this.offered = offered.join("\n");
     }
     const same = (a: Message, b: Message | undefined) =>
-      a.id === b?.id && a.kind === b.kind && a.text === b.text && a.timestamp === b.timestamp;
+      a.id === b?.id && a.kind === b.kind && a.text === b.text && a.timestamp === b.timestamp && a.can === b.can && a.steer === b.steer;
     if (
       width === this.previousWidth &&
       items.length === this.previous.length &&
@@ -716,6 +762,8 @@ export class MarkdownCache {
       cached.text !== item.text ||
       cached.kind !== item.kind ||
       cached.timestamp !== item.timestamp ||
+      cached.can !== item.can ||
+      cached.steer !== item.steer ||
       cached.width !== width
     ) {
       cached = {

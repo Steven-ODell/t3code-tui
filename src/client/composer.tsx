@@ -9,7 +9,7 @@ import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/react";
 import { useSpellCheck } from "./spell-ui";
 import { decodePasteBytes, type BoxRenderable, type TextareaRenderable } from "@opentui/core";
 import type { RunId, ThreadId } from "@t3tools/contracts";
-import { createComposer, completionTrigger, requiresModifier } from "./composer-state";
+import { composerFor, completionTrigger, requiresModifier } from "./composer-state";
 import { repliesAtom, replyLabel, setReply } from "./reply";
 import { emojiChoices } from "./emoji";
 import { fileIcon } from "./icons";
@@ -126,7 +126,7 @@ export function ThreadComposer({
   onTools?: (page: "mcp" | "skills" | "repos") => void;
   onSent?: () => void;
 }) {
-  const composer = useMemo(() => createComposer(client, client.boundary.drafts), [client]);
+  const composer = useMemo(() => composerFor(client), [client]);
   const localDictation = useMemo(() => createDictation(client, effects), [client, effects]);
   const dictation = suppliedDictation ?? localDictation;
   useEffect(() => () => localDictation.dispose(), [localDictation]);
@@ -204,7 +204,7 @@ function Editor({
   onSent,
 }: {
   client: Client;
-  composer: ReturnType<typeof createComposer>;
+  composer: ReturnType<typeof composerFor>;
   dictation: Dictation;
   effects?: import("../actions").Actions;
   id: ThreadId;
@@ -302,11 +302,10 @@ function Editor({
       publish(editor.current.plainText);
     }
   }), [dictation, composer, id]);
-  const [edit, setEdit] = useState<RunId>();
+  const { index: queuedIndex, edit } = useClientAtom(client, composer.queue);
   const [choices, setChoices] = useState<readonly string[]>([]);
   const [choice, setChoice] = useState(0);
   const [completionError, setCompletionError] = useState("");
-  const [queuedIndex, setQueuedIndex] = useState(0);
   const [cursor, setCursor] = useState(0);
   const text = drafts[id] ?? "";
   const root = useRef<BoxRenderable>(null);
@@ -447,7 +446,7 @@ function Editor({
       return;
     }
     if (await composer.send(id, alternate, edit)) {
-      setEdit(undefined);
+      composer.leaveQueuedEdit();
       onSent?.();
     }
   }
@@ -544,22 +543,10 @@ function Editor({
     }
     if (key.ctrl && ["u", "x", "g", "j"].includes(key.name)) {
       key.preventDefault();
-      if (key.name === "j") setQueuedIndex((index) => index + 1);
-      if (key.name === "g") setEdit(undefined);
-      if (selectedQueue && key.name === "u") {
-        setEdit(selectedQueue.id);
-        composer.setDraft(
-          id,
-          client
-            .getThread(id)
-            .projection?.messages.find((message) => message.id === selectedQueue.userMessageId)
-            ?.text ?? "",
-        );
-      }
-      if (selectedQueue && key.name === "x") {
-        void composer.cancel(id, selectedQueue.id);
-        if (edit === selectedQueue.id) setEdit(undefined);
-      }
+      if (key.name === "j") composer.nextQueued();
+      if (key.name === "g") composer.leaveQueuedEdit();
+      if (selectedQueue && key.name === "u") composer.editQueued(id, selectedQueue);
+      if (selectedQueue && key.name === "x") composer.removeQueued(id, selectedQueue.id);
       return;
     }
     if (
@@ -609,9 +596,6 @@ function Editor({
     if (compact) onRows?.(compactRows);
   }, [compact, compactRows, onRows]);
   const queuedRun = queued.length ? queued[queuedIndex % queued.length] : undefined;
-  const queuedText = (run: NonNullable<typeof queuedRun>) =>
-    client.getThread(id).projection?.messages.find((message) => message.id === run.userMessageId)
-      ?.text ?? "";
   const tap = (action: () => void) => (event: { button: number }) => {
     if (event.button === 0) action();
   };
@@ -621,7 +605,7 @@ function Editor({
         <box flexShrink={0} height={1 + wrapRows(columns, compactQueueLabels(queued.length))}>
           <text height={1} wrapMode="none" truncate fg={theme.plain}>
             {`Queued ${(queuedIndex % queued.length) + 1}/${queued.length}: `}
-            {queuedText(queuedRun)}
+            {composer.queuedText(id, queuedRun)}
           </text>
           <box
             flexDirection="row"
@@ -633,7 +617,7 @@ function Editor({
               <text
                 flexShrink={0}
                 fg={theme.plain}
-                onMouseUp={tap(() => setQueuedIndex((index) => index + 1))}
+                onMouseUp={tap(() => composer.nextQueued())}
               >
                 [next]
               </text>
@@ -648,73 +632,19 @@ function Editor({
             <text
               flexShrink={0}
               fg={theme.plain}
-              onMouseUp={tap(() => {
-                setEdit(queuedRun.id);
-                composer.setDraft(id, queuedText(queuedRun));
-              })}
+              onMouseUp={tap(() => composer.editQueued(id, queuedRun))}
             >
               [edit]
             </text>
             <text
               flexShrink={0}
               fg={theme.plain}
-              onMouseUp={tap(() => {
-                void composer.cancel(id, queuedRun.id);
-                if (edit === queuedRun.id) setEdit(undefined);
-              })}
+              onMouseUp={tap(() => composer.removeQueued(id, queuedRun.id))}
             >
               [cancel]
             </text>
           </box>
         </box>
-      )}
-      {!collapsed && !compact && (
-        <scrollbox height={queued.length ? 2 : 0} scrollY scrollX={false}>
-          {queued.map((run, index) => (
-            <box key={run.id} flexDirection="row">
-              <text
-                fg={theme.plain}
-                flexGrow={1}
-              >{`${index === queuedIndex % queued.length ? "› " : ""}Queued (Ctrl+j next): ${client.getThread(id).projection?.messages.find((message) => message.id === run.userMessageId)?.text ?? ""}`}</text>
-              <text
-                fg={theme.plain}
-                onMouseUp={(event) => {
-                  if (event.button === 0) void composer.promote(id, run.id);
-                }}
-              >
-                [steer]
-              </text>
-              <text
-                fg={theme.plain}
-                onMouseUp={(event) => {
-                  if (event.button === 0) {
-                    setEdit(run.id);
-                    composer.setDraft(
-                      id,
-                      client
-                        .getThread(id)
-                        .projection?.messages.find((message) => message.id === run.userMessageId)
-                        ?.text ?? "",
-                    );
-                  }
-                }}
-              >
-                [Ctrl+u edit]
-              </text>
-              <text
-                fg={theme.plain}
-                onMouseUp={(event) => {
-                  if (event.button === 0) {
-                    void composer.cancel(id, run.id);
-                    if (edit === run.id) setEdit(undefined);
-                  }
-                }}
-              >
-                [Ctrl+x cancel]
-              </text>
-            </box>
-          ))}
-        </scrollbox>
       )}
       {!collapsed && (
         <scrollbox
@@ -936,7 +866,7 @@ function Editor({
             [stop]
           </text>
           {edit && (
-            <text flexShrink={0} fg={theme.plain} onMouseUp={tap(() => setEdit(undefined))}>
+            <text flexShrink={0} fg={theme.plain} onMouseUp={tap(() => composer.leaveQueuedEdit())}>
               [leave edit]
             </text>
           )}
@@ -975,7 +905,7 @@ function Editor({
             [Ctrl+s stop]
           </text>
           {edit && (
-            <text fg={theme.plain} onMouseUp={() => setEdit(undefined)}>
+            <text fg={theme.plain} onMouseUp={() => composer.leaveQueuedEdit()}>
               {" "}
               [Ctrl+g leave edit]
             </text>

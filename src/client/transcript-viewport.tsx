@@ -22,6 +22,7 @@ import {
   useRenderer,
   useTerminalDimensions,
 } from "@opentui/react";
+import { copyText, promptLink } from "./message-actions";
 import { FRAME_SIDE, MarkdownCache, anchorIndex, type MarkdownRow, type Message } from "./markdown";
 import {
   colAt,
@@ -53,6 +54,9 @@ function spanAt(row: MarkdownRow, cell: number): Span | undefined {
   }
   return undefined;
 }
+/** Height of the "Edit from here?" box: title, wrapped explanation and wrapped buttons. */
+const confirmRows = (width: number, files: boolean) =>
+  1 + Math.ceil((files ? 135 : 88) / Math.max(20, width - 8)) + Math.ceil((files ? 62 : 41) / Math.max(30, width));
 const Row = memo(function Row({
   row,
   activate,
@@ -156,7 +160,7 @@ export function TranscriptViewport({
   keyboardEnabled = true,
   history,
   loadEarlier,
-  anchorState, bookmark, bookmarked, jumpMessage, jumpDone, reply,
+  anchorState, bookmark, bookmarked, jumpMessage, jumpDone, reply, edit, fork,
   measuredCache,
   activate,
   effects,
@@ -179,6 +183,12 @@ export function TranscriptViewport({
   bookmark?: (message: Message) => string;
   /** Replies to an assistant response; false when it cannot be replied to yet. */
   reply?: (message: Message) => boolean;
+  /** Rewinding to before a sent message. `check` throws why it cannot happen now. */
+  edit?: {
+    check: (message: Message) => { restoreFiles: boolean };
+    run: (message: Message, restoreFiles: boolean) => Promise<void>;
+  };
+  fork?: (message: Message) => Promise<unknown>;
   jumpMessage?: string;
   jumpDone?: () => void;
   anchorState?: { value: string | null; set: (value: string | null) => void };
@@ -272,6 +282,10 @@ export function TranscriptViewport({
       return;
     }
     if (action === "read" && value.kind === "message") { read(value.text, value.id ?? ""); return; }
+    if (value.kind === "message" && ["edit", "copy", "link", "fork"].includes(action)) {
+      const message = items.find((item) => String(item.id) === value.id);
+      if (message) { messageAction(action, message); return; }
+    }
     if (
       value.kind === "code" ? !value.actions?.includes(action as BlockAction) : action === "run"
     ) {
@@ -365,7 +379,7 @@ export function TranscriptViewport({
   const setAnchor = anchorState?.set ?? setLocalAnchor;
   const measuredRows = useMemo(
     () =>
-      cache.rows(items, width, Math.max(1, height - (effects ? 3 : 1)), [...offeredActions(effects), ...(effects?.readback ? ["__readback"] : [])]),
+      cache.rows(items, width, Math.max(1, height - (effects ? 3 : 1)), [...offeredActions(effects), ...(effects?.readback ? ["__readback"] : []), ...(effects ? ["__message"] : [])]),
     [cache, items, width, height, effects],
   );
   // The [read] button of the message being read gets its state beside it: a spinner while the
@@ -378,7 +392,7 @@ export function TranscriptViewport({
     if (!row || !span) return measuredRows;
     const [icon, label] = readState.phase === "preparing" ? [SPINNER[spinFrame % SPINNER.length]!, "preparing"] : ["▶", "reading"];
     const status: Span = { text: ` ${icon} ${label}`, action: span.action, target: span.target, color: theme.accent };
-    return measuredRows.with(index, { ...row, spans: [span, status] });
+    return measuredRows.with(index, { ...row, spans: [span, status, ...row.spans.slice(1)] });
   }, [measuredRows, readState, spinFrame]);
   const [focus, setFocus] = useState<string | null>(null);
   const actions = useMemo(
@@ -387,9 +401,11 @@ export function TranscriptViewport({
   );
   const rowMessage = (row: MarkdownRow) =>
     row.id.slice(0, row.id.lastIndexOf(":", row.id.lastIndexOf(":") - 1));
+  // "Edit from here?" waits for a choice, with web's three answers.
+  const [confirmEdit, setConfirmEdit] = useState<{ message: Message; restoreFiles: boolean }>();
   // With hints hidden the action row is one line: block buttons, then feedback or the vim mode.
   const hints = useContext(HintsShown);
-  const viewport = Math.max(1, height - (effects ? (hints ? 3 : 2) : 1) - (laptopSave ? 2 : 0));
+  const viewport = Math.max(1, height - (effects ? (hints ? 3 : 2) : 1) - (laptopSave ? 2 : 0) - (confirmEdit ? confirmRows(width, confirmEdit.restoreFiles) : 0));
   const start = anchorIndex(rows, anchor, viewport);
   const scroll = (delta: number) => {
     const next = Math.max(0, Math.min(Math.max(0, rows.length - viewport), start + delta));
@@ -451,6 +467,45 @@ export function TranscriptViewport({
     const message = row && items.find(item=>String(item.id)===rowMessage(row));
     if (message?.kind !== "assistant" || !reply?.(message)) setFeedback("Select a finished assistant response");
   };
+  const askEdit = (message: Message) => {
+    if (!edit) return;
+    if (message.can !== "edit") { setFeedback("This message cannot be edited from here"); return; }
+    try { setConfirmEdit({ message, ...edit.check(message) }); setFeedback(""); }
+    catch (error) { setFeedback(`X ${error instanceof Error ? error.message : "Cannot edit from here"}`); }
+  };
+  const rewinding = useRef(false);
+  const answerEdit = (restoreFiles: boolean) => {
+    if (!confirmEdit || !edit || rewinding.current || (restoreFiles && !confirmEdit.restoreFiles)) return;
+    const { message } = confirmEdit;
+    setConfirmEdit(undefined);
+    rewinding.current = true;
+    setFeedback("◌ Rewinding…");
+    void edit.run(message, restoreFiles).then(
+      () => setFeedback("✓ Rewound · prompt is in the composer"),
+      (error) => setFeedback(`X ${error instanceof Error ? error.message : "Failed to revert thread state."}`),
+    ).finally(() => { rewinding.current = false; });
+  };
+  const messageAction = (action: string, message: Message) => {
+    if (action === "edit") askEdit(message);
+    else if (action === "copy") {
+      if (effects) run("copy message", () => effects.copy(copyText(message.text)));
+    } else if (action === "link") {
+      const link = promptLink(message.text);
+      if (!link) setFeedback("This prompt cannot fit in a link");
+      else if (effects) run("copy prompt link", () => effects.copy(link));
+    } else if (action === "fork") {
+      if (message.can !== "fork" || !fork) setFeedback("Select a finished assistant response");
+      else run("fork", () => fork(message));
+    }
+  };
+  /** The message under the vim cursor, or the last of that kind on screen. */
+  const messageAt = (kinds: string[]) => {
+    const find = (row?: MarkdownRow) => row && items.find((item) => String(item.id) === rowMessage(row));
+    const position = vim.current.cursor ? posOf(vim.current.cursor) : undefined;
+    return position
+      ? find(rows[position.row])
+      : find(rows.slice(start, start + viewport).findLast((row) => kinds.includes(find(row)?.kind ?? "")));
+  };
   const leaveVisual = () => {
     vim.current.mode = undefined;
     vim.current.anchor = undefined;
@@ -505,6 +560,13 @@ export function TranscriptViewport({
       else confirmLaptopSave();
       return;
     }
+    if (confirmEdit) {
+      if (key.name === "k" || key.name === "return") answerEdit(false);
+      else if (key.name === "f") answerEdit(true);
+      else if (key.name === "escape") setConfirmEdit(undefined);
+      key.preventDefault();
+      return;
+    }
     if (menu) {
       if (key.name === "escape") setMenu(undefined);
       else if (key.name === "return") chooseItem(menu.index);
@@ -535,6 +597,15 @@ export function TranscriptViewport({
         ? key.sequence
         : key.name;
     if (ch === "Q" && reply && !Object.hasOwn(targetActions, ch)) { key.preventDefault(); replyAt(); return; }
+    const messageKey = ({ E: "edit", M: "copy", U: "link", B: "fork" } as Record<string, string>)[ch];
+    if (messageKey && !Object.hasOwn(targetActions, ch)) {
+      key.preventDefault();
+      const kinds = messageKey === "fork" ? ["assistant"] : messageKey === "copy" ? ["user", "assistant"] : ["user"];
+      const message = messageAt(kinds);
+      if (message && kinds.includes(message.kind)) messageAction(messageKey, message);
+      else setFeedback(messageKey === "fork" ? "Select a finished assistant response" : "Select a message");
+      return;
+    }
     if (ch === "*" && bookmark) { key.preventDefault(); toggleBookmark(); return; }
     if (ch === "/" || ((ch === "n" || ch === "N") && query)) {
       key.preventDefault();
@@ -700,6 +771,8 @@ export function TranscriptViewport({
         if (!effects) break;
         const targets = rows
           .slice(start, start + viewport)
+          // A sent message's buttons have keys of their own; they are not blocks to focus.
+          .filter((r) => !r.id.endsWith(":actions:0"))
           .flatMap((r) => [r.target, ...r.spans.map((s) => s.target)])
           .filter((t): t is Target => !!t);
         const unique = targets.filter(
@@ -765,6 +838,14 @@ export function TranscriptViewport({
             choices.push({label:"Reply to this response",run:()=>{
               if (!reply(message)) setFeedback("Select a finished assistant response");
             }});
+          if (effects && message && ["user","assistant"].includes(message.kind)) {
+            const item = (label: string, action: string) =>
+              choices.push({label,run:()=>messageAction(action, message)});
+            if (message.can === "edit" && edit) item("Edit from here","edit");
+            item("Copy message","copy");
+            if (message.kind === "user" && promptLink(message.text)) item("Copy prompt link","link");
+            if (message.can === "fork" && fork) item("Fork from this response","fork");
+          }
           if (bookmark && message && ["user","assistant"].includes(message.kind)) {
             try {
               choices.push({label:bookmarked?.(message) ? "Remove bookmark" : "Add bookmark",run:()=>{
@@ -908,6 +989,23 @@ export function TranscriptViewport({
             <text fg={theme.muted} selectable={false} onMouseUp={(event) => {
               if (enabled && event.button === 0) setLaptopSave(undefined);
             }}>[Cancel]</text>
+          </box>
+        </box>
+      )}
+      {confirmEdit && (
+        <box flexDirection="column" flexShrink={0}>
+          <text fg={theme.accent}>Edit from here?</text>
+          <text fg={theme.plain}>Rewind chat to before this message. Your prompt and attachments return to the composer.{confirmEdit.restoreFiles ? " “Revert files too” also undoes your own edits." : ""}</text>
+          <box flexDirection="row" flexWrap="wrap">
+            <text fg={theme.accent} selectable={false} onMouseUp={(event) => {
+              if (enabled && event.button === 0) answerEdit(false);
+            }}>[k Revert and keep changes] </text>
+            {confirmEdit.restoreFiles && <text fg={theme.red} selectable={false} onMouseUp={(event) => {
+              if (enabled && event.button === 0) answerEdit(true);
+            }}>[f Revert files too] </text>}
+            <text fg={theme.muted} selectable={false} onMouseUp={(event) => {
+              if (enabled && event.button === 0) setConfirmEdit(undefined);
+            }}>[Esc Cancel]</text>
           </box>
         </box>
       )}

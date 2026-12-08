@@ -6,6 +6,8 @@ import type { EditorSession } from "../embedded-editor";
 import { theme } from "./theme";
 import { routeParts, useModelRoutes } from "./model-route";
 import { LaunchersPanel } from "./launchers";
+import { QueuedMessages, queuedLayout } from "./queued-messages";
+import { composerFor } from "./composer-state";
 import { TerminalPanel, type QueuedRun } from "./terminal";
 import { NewThreadPicker } from "./workspace";
 import { DiffPanel, type DiffTarget } from "./diff";
@@ -35,10 +37,11 @@ import {
   type ReactNode,
 } from "react";
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react";
+import { TextAttributes } from "@opentui/core";
 import { contextContentOf } from "./context-content";
-import { ContextChip, contextDetailOf, ContextDropdown } from "./context-meter";
+import { chipLayout, chipWidth, ContextChip, contextDetailOf, ContextDropdown } from "./context-meter";
 import { paneGlyphs, selectionIcon } from "./icons";
-import { ThreadSidebar, wrapName } from "./sidebar";
+import { ThreadSidebar, wrapName, wrapWords } from "./sidebar";
 import { layoutFor, type LayoutMode } from "./layout";
 import { LayoutContext } from "./layout-context";
 import { compactComposerRows } from "./composer";
@@ -157,7 +160,10 @@ export function AppFrame({
     ["reasoningEffort", "effort", "variant"].includes(option.id),
   )?.value;
   // The top row: status on the left, the context chip on the right in whatever room is left.
-  const statusText = `t3t · ${status} · threads=${count}${selected ? ` · ${runtimeModeLabels[selected.runtimeMode] ?? selected.runtimeMode}` : ""}`;
+  // Green only while connected; connecting, retrying and rejected are all red.
+  const statusDot = "●";
+  const statusRest = ` ${status} · threads=${count}${selected ? ` · ${runtimeModeLabels[selected.runtimeMode] ?? selected.runtimeMode}` : ""}`;
+  const statusText = `t3t · ${statusDot}${statusRest}`;
   const agentsText =
     runningAgents > 0 ? `${runningAgents} ${runningAgents === 1 ? "agent" : "agents"} running` : "";
   // Narrow terminals (a phone) show one view at a time: Threads, Chat or the side panel.
@@ -201,8 +207,31 @@ export function AppFrame({
         ),
       ]
     : [];
+  const health = useHostHealth(client.boundary.localHost ? snapshot?.projects.find(p=>p.id===selected?.projectId)?.workspaceRoot ?? process.cwd() : undefined);
+  // The thread's name, as at the top of T3 web's chat. It sits on the top row when the whole name
+  // fits beside the status and context chip; otherwise (and under a tab strip) it wraps below.
+  const threadName = selected?.title.replace(/\s+/g, " ").trim() ?? "";
+  const chip = selected
+    ? chipLayout(
+        contextDetail,
+        width - Bun.stringWidth(statusText) - (agentsText ? 2 + Bun.stringWidth(agentsText) : 0) - 2 -
+          (client.boundary.needsYou ? Bun.stringWidth(attentionLabel) + 1 : 0),
+        false,
+      )
+    : null;
+  const topRowUsed =
+    Bun.stringWidth(statusText) +
+    (agentsText ? 2 + Bun.stringWidth(agentsText) : 0) +
+    (chip ? 1 + chipWidth(chip) : 0) +
+    (health?.pressure ? Bun.stringWidth("[PC load]") : 0) +
+    (client.boundary.needsYou && snapshot ? 1 + Bun.stringWidth(attentionLabel) : 0);
+  const nameInline =
+    !oneView && !!threadName && Bun.stringWidth(threadName) + 2 <= width - topRowUsed;
+  const nameRows = threadName && !nameInline ? wrapWords(threadName, width) : [];
   const infoToggle = compact && height < 30 && allHeaderRows.length > 0;
-  const headerRows = !compact || height >= 30 || infoOpen ? allHeaderRows : [];
+  const headerShown = !compact || height >= 30 || infoOpen;
+  const headerRows = headerShown ? allHeaderRows : [];
+  const shownNameRows = headerShown ? nameRows : [];
   // A server t3t was not built for (client/compat.ts) gets a banner above the header rows.
   const notice = useContext(ServerNotice);
   const noticeRows = notice
@@ -227,7 +256,7 @@ export function AppFrame({
   const noticeButton = (command: Command) =>
     extraNotices.flatMap((n) => n.buttons).find((b) => b.command === command);
   const topRows =
-    headerRows.length + noticeRows.length + extraLayout.reduce((sum, l) => sum + l.rows, 0);
+    shownNameRows.length + headerRows.length + noticeRows.length + extraLayout.reduce((sum, l) => sum + l.rows, 0);
   // The two key hint rows at the bottom; the hints key (Alt+i) gives them back to the panes.
   const [hintsShown, setHintsShown] = useState(true);
   useEffect(() => {
@@ -255,6 +284,7 @@ export function AppFrame({
     !!client.getThread(selectedId).projection?.runs.some((run) => run.status === "queued");
   const composerCollapsed = !hasCard && !hasQueued && (!!agentId || focus !== "composer" || sent);
   // The compact composer reports the rows its buttons need; the frame adds borders and a longer draft.
+  useClientAtom(client, composerFor(client).queue);
   const [composerRows, setComposerRows] = useState(() => compactComposerRows(40, {}));
   const panesRows = height - 2 - chromeRows;
   const composerHeight = hasCard
@@ -332,7 +362,6 @@ export function AppFrame({
   );
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const [bookmarkJump, setBookmarkJump] = useState<Bookmark>();
-  const health = useHostHealth(client.boundary.localHost ? snapshot?.projects.find(p=>p.id===selected?.projectId)?.workspaceRoot ?? process.cwd() : undefined);
   useEffect(() => {
     if (!activeRepo || (overlay !== "branches" && overlay !== "pullRequests")) return;
     let live = true;
@@ -728,7 +757,10 @@ export function AppFrame({
     2,
     width - (sidebar ? sidebarWidth : 0) - (right && !oneView ? rightWidth(right, width) : 0) - 2,
   );
-  const transcriptRows = height - chromeRows - composerHeight - 4;
+  // Wide screens show the queue as bubbles above the composer; the compact one keeps its tap row.
+  const showQueue = !compact && !agentId && !!selectedId && !content.composer;
+  const queueRows = showQueue ? queuedLayout(client, selectedId, centerInner + 2, height).rows : 0;
+  const transcriptRows = height - chromeRows - composerHeight - queueRows - 4;
   const barItems: { label: string; run: () => void }[] = [
     { label: "Menu", run: () => dispatch("help") },
     { label: "Model", run: () => dispatch("model") },
@@ -839,7 +871,10 @@ export function AppFrame({
                 if (event.button === 0 && infoToggle && !overlay) setInfoOpen(!infoOpen);
               }}
             >
-              <text fg={theme.text}>{statusText}</text>
+              <text fg={theme.text}>
+                t3t · <span fg={status === "live" ? theme.green : theme.red}>{statusDot}</span>
+                {statusRest}
+              </text>
             </box>
           )}
           {!oneView && runningAgents > 0 && (
@@ -851,6 +886,13 @@ export function AppFrame({
             >
               <text fg={theme.accent} selectable={false}>
                 {agentsText}
+              </text>
+            </box>
+          )}
+          {nameInline && (
+            <box marginLeft={2} flexShrink={0}>
+              <text fg={theme.text} attributes={TextAttributes.BOLD}>
+                {threadName}
               </text>
             </box>
           )}
@@ -900,6 +942,11 @@ export function AppFrame({
           </box>
         )}
         <NoticeRows layout={extraLayout} />
+        {shownNameRows.map((row, i) => (
+          <text key={i} height={1} flexShrink={0} fg={theme.text} attributes={TextAttributes.BOLD}>
+            {row}
+          </text>
+        ))}
         {headerRows.map((row) => (
           <text onMouseUp={(event) => { if (event.button === 0 && row.includes(`${paneGlyphs.branch} `)) dispatch("branches"); }}
             key={row}
@@ -998,7 +1045,7 @@ export function AppFrame({
                         (right && !oneView ? rightWidth(right, width) : 0) -
                         2,
                     )}
-                    height={Math.max(2, height - 13 - chromeRows - (composerHeight - 9))}
+                    height={Math.max(2, height - 13 - chromeRows - queueRows - (composerHeight - 9))}
                     enabled={!overlay}
                     keyboardEnabled={focus === "transcript"}
                   />
@@ -1007,6 +1054,16 @@ export function AppFrame({
                   <ConnectionScreen client={client} keyboardEnabled={!overlay} />
                 )),
               { flexGrow: 1 },
+            )}
+            {showQueue && selectedId && (
+              <QueuedMessages
+                client={client}
+                id={selectedId}
+                width={centerInner + 2}
+                height={height}
+                enabled={!overlay}
+                onEdit={() => setFocus("composer")}
+              />
             )}
             {pane(
               "composer",

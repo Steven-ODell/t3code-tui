@@ -1,14 +1,14 @@
-t3t · live · threads=1 · Supervised Context 2% ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱ <live> / 262k ▾ [!]
+t3t · ● live · threads=1 · Supervised  t3t acceptance sandbox Context 2% ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱ <live> / 262k ▾ [!]
 › opencode/flint-40b-free · effort high
 ↱ main · /tmp/t3t-sandbox.XXXXXX/work/demo-app
 ╭─¶ Transcript───────────────────────────────────────────────────╮╭─● ± Diff───────────────────────────────────────────╮
-│                                         <local time>           ││[a All][t Turn][v Reviewed][V Show reviewed]        │
+│                   [edit] [copy] [link]  <local time>           ││[a All][t Turn][v Reviewed][V Show reviewed]        │
 │                                                                ││[Esc Back][r Retry]                                 │
 │[+] Thought · 1 work items                                      ││Full thread · whitespace ignored                    │
 │────────────────────────────────────────────────────────────────││1 files left of 1 +1 −1                             │
 │acceptance-stream-ok                                            ││• acceptance-fixture.ts                             │
 │<local time>                                                    ││diff --git a/acceptance-fixture.ts b/acceptance-    │
-│[read]                                                          ││fixture.ts                                          │
+│[read] [copy] [fork]                                            ││fixture.ts                                          │
 │[+] checkpoint · completed · checkpoint                         ││--- a/acceptance-fixture.ts                         │
 │[+] user input request · undefined · user input request         ││+++ b/acceptance-fixture.ts                         │
 │[★][copy]                                                       ││@@ -1 +1 @@                                         │

@@ -1,14 +1,14 @@
-t3t · live · threads=1 · Supervised Context 2% ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱ <live> / 262k ▾ [!]
+t3t · ● live · threads=1 · Supervised  t3t acceptance sandbox Context 2% ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱ <live> / 262k ▾ [!]
 › opencode/flint-40b-free · effort high
 ↱ main · /tmp/t3t-sandbox.XXXXXX/work/demo-app
 ╭─≡ Threads──────────────────╮╭─¶ Transcript───────────────────────────────────────────────────────────────────────────╮
-│[h] All threads             ││                                                                 <local time>           │
+│[h] All threads             ││                                           [edit] [copy] [link]  <local time>           │
 │                            ││                                                                                        │
 │  t3t acceptance sandbox    ││[+] Thought · 1 work items                                                              │
 │  › ? waiting · ■ dem… ✓ now││────────────────────────────────────────────────────────────────────────────────────────│
 │  ▸ Settled (0)             ││acceptance-stream-ok                                                                    │
 │                            ││<local time>                                                                            │
-│                            ││[read]                                                                                  │
+│                            ││[read] [copy] [fork]                                                                    │
 │                            ││[+] checkpoint · completed · checkpoint                                                 │
 │                            ││[+] user input request · undefined · user input request                                 │
 │                            ││[★][copy]                                                                               │

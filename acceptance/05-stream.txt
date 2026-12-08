@@ -1,4 +1,4 @@
-t3t · live · threads=1 · Supervised Context 2% ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱ <live> / 262k ▾ [!]
+t3t · ● live · threads=1 · Supervised  t3t acceptance sandbox Context 2% ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱ <live> / 262k ▾ [!]
 › opencode/flint-40b-free · effort high
 ↱ main · /tmp/t3t-sandbox.XXXXXX/work/demo-app
 ╭─≡ Threads──────────────────╮╭─¶ Transcript───────────────────────────────────────────────────────────────────────────╮
@@ -6,13 +6,13 @@ t3t · live · threads=1 · Supervised Context 2% ▱▱▱▱▱▱▱▱▱▱
 │                            ││                      │ Reply exactly acceptance-stream-ok. Do not use tools or change ││
 │  t3t acceptance sandbox    ││                      │  files.                                                        ││
 │  › · ■ demo-app       ✓ now││                      ╰────────────────────────────────────────────────────────────────╯│
-│  ▸ Settled (0)             ││                                                                 <local time>           │
+│  ▸ Settled (0)             ││                                           [edit] [copy] [link]  <local time>           │
 │                            ││                                                                                        │
 │                            ││[+] Thought · 1 work items                                                              │
 │                            ││────────────────────────────────────────────────────────────────────────────────────────│
 │                            ││acceptance-stream-ok                                                                    │
 │                            ││<local time>                                                                            │
-│                            ││[read]                                                                                  │
+│                            ││[read] [copy] [fork]                                                                    │
 │                            ││[+] checkpoint · completed · checkpoint                                                 │
 │                            ││                                                                                        │
 │                            ││                                                                                        │

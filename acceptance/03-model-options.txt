@@ -1,4 +1,4 @@
-t3t · live · threads=1 · Supervised                                                                Context unknown ▾ [!]
+t3t · ● live · threads=1 · Supervised  t3t acceptance sandbox                                      Context unknown ▾ [!]
 › opencode/flint-40b-f┌──────────────────────────────────────────────────────────────────────────┐
 ↱ main · /tmp/t3t-sand│Effort and options · › opencode/flint-40b-free                            │
 ╭─● ≡ Threads─────────│› Reasoning: high                                                         │─────────────────────╮

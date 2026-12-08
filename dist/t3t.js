@@ -86389,7 +86389,7 @@ function blockActions(language, text3, closed, offered = []) {
   const runnable = visible && SHELL_LANGUAGE.test(language) && !text3.trimEnd().endsWith("\\");
   return [
     "copy",
-    ...offered.filter((action) => action !== "__readback" && (action !== "tmux" || visible) && (action !== "run" || runnable))
+    ...offered.filter((action) => !action.startsWith("__") && (action !== "tmux" || visible) && (action !== "run" || runnable))
   ];
 }
 function fit(text3, cells) {
@@ -86410,6 +86410,13 @@ var button = (action, target2) => ({
   color: action === "run" ? theme.green : theme.accent,
   bold: true
 });
+function messageButtons(item, actions) {
+  const target2 = { kind: "message", text: item.text, id: String(item.id) };
+  return actions.flatMap((action, index2) => [
+    ...index2 ? [{ text: " " }] : [],
+    button(action, target2)
+  ]);
+}
 function blockTop(language, block, width, id) {
   const buttons = (block.actions ?? []).map((action) => button(action, block));
   const label = fit(language, Math.max(1, width - 6));
@@ -86653,9 +86660,9 @@ function measureMarkdown(item, width, imageHeight = 12, offered = []) {
   if (!bubbles || item.kind !== "user" || width < BUBBLE_MIN_WIDTH)
     return layoutRows(item, width, imageHeight, offered, bubbles && item.kind === "assistant");
   const inner = bubbleLimit(width) - FRAME_SIDE * 2;
-  return bubble(item, width, inner, layoutRows(item, inner, imageHeight, offered, true));
+  return bubble(item, width, inner, layoutRows(item, inner, imageHeight, offered, true), offered);
 }
-function bubble(item, width, inner, content) {
+function bubble(item, width, inner, content, offered) {
   const text3 = (row) => row.spans.map((span) => span.text).join("");
   const blank = (row) => !row.chrome && !row.framed && !text3(row).trim();
   const cells = content.some((row) => row.chrome && !row.image || row.framed) ? inner : Math.max(1, ...content.filter((row) => !row.image).map((row) => Bun.stringWidth(text3(row))));
@@ -86683,6 +86690,14 @@ function bubble(item, width, inner, content) {
     }
     run = [];
   };
+  if (item.steer) {
+    const label = fit(item.steer === "waiting" ? "\u21B7 Steer \xB7 waiting to be read" : "\u21B7 Steer", width);
+    rows.push({
+      id: `${item.id}:steer:0`,
+      separator: true,
+      spans: [{ text: " ".repeat(Math.max(0, width - Bun.stringWidth(label) - 1)) + label, color: theme.muted }]
+    });
+  }
   for (const row of content)
     if (row.image) {
       flush();
@@ -86690,15 +86705,28 @@ function bubble(item, width, inner, content) {
     } else
       run.push(row);
   flush();
+  const buttons = offered.includes("__message") ? messageButtons(item, [...item.can === "edit" ? ["edit"] : [], "copy", "link"]) : [];
+  const used = buttons.reduce((sum, span) => sum + Bun.stringWidth(span.text), 0);
   const timestamp = timestampText(item);
-  if (timestamp) {
-    const shown = fit(timestamp, width);
+  const shown = timestamp ? fit(timestamp, width) : "";
+  const joined = used > 0 && shown !== "" && used + 2 + Bun.stringWidth(shown) <= width;
+  const right = (cells2) => ({ text: " ".repeat(Math.max(0, width - cells2)) });
+  if (used && used <= width)
+    rows.push({
+      id: `${item.id}:actions:0`,
+      chrome: true,
+      spans: [
+        right(joined ? used + 2 + Bun.stringWidth(shown) : used),
+        ...buttons,
+        ...joined ? [{ text: `  ${shown}`, color: theme.plain }] : []
+      ]
+    });
+  if (shown && !joined)
     rows.push({
       id: `${item.id}:timestamp:0`,
       separator: true,
-      spans: [{ text: " ".repeat(width - Bun.stringWidth(shown)) + shown, color: theme.plain }]
+      spans: [{ text: right(Bun.stringWidth(shown)).text + shown, color: theme.plain }]
     });
-  }
   return rows;
 }
 function layoutRows(item, width, imageHeight, offered, bare) {
@@ -86808,12 +86836,9 @@ function layoutRows(item, width, imageHeight, offered, bare) {
     });
   if (item.kind === "assistant" && item.text.trim() && offered.includes("__readback")) {
     const target2 = { kind: "message", text: item.text, id: String(item.id) };
-    rows.push({
-      id: `${item.id}:readback:0`,
-      chrome: true,
-      target: target2,
-      spans: [button("read", target2)]
-    });
+    const more = bare && offered.includes("__message") ? messageButtons(item, ["copy", ...item.can === "fork" ? ["fork"] : []]) : [];
+    const spans = [button("read", target2), ...more.length ? [{ text: " " }, ...more] : []];
+    rows.push({ id: `${item.id}:readback:0`, chrome: true, target: target2, spans });
   }
   return rows;
 }
@@ -86857,7 +86882,7 @@ class MarkdownCache {
       this.offered = offered.join(`
 `);
     }
-    const same2 = (a, b) => a.id === b?.id && a.kind === b.kind && a.text === b.text && a.timestamp === b.timestamp;
+    const same2 = (a, b) => a.id === b?.id && a.kind === b.kind && a.text === b.text && a.timestamp === b.timestamp && a.can === b.can && a.steer === b.steer;
     if (width === this.previousWidth && items.length === this.previous.length && items.length > 0 && items.every((item, i) => i === items.length - 1 ? item.id === this.previous[i]?.id && item.kind === this.previous[i]?.kind : same2(item, this.previous[i]))) {
       if (!same2(items.at(-1), this.previous.at(-1)))
         this.measured = [
@@ -86885,7 +86910,7 @@ class MarkdownCache {
   itemRows(items, index2, width, imageHeight, offered, separator = true) {
     const item = items[index2];
     let cached = this.cache.get(item.id);
-    if (!cached || cached.text !== item.text || cached.kind !== item.kind || cached.timestamp !== item.timestamp || cached.width !== width) {
+    if (!cached || cached.text !== item.text || cached.kind !== item.kind || cached.timestamp !== item.timestamp || cached.can !== item.can || cached.steer !== item.steer || cached.width !== width) {
       cached = {
         ...item,
         width,
@@ -124806,6 +124831,22 @@ var OrchestrationV2Checkpoint = Struct({
   filesTotal: optionalKey2(OrchestrationV2CheckpointFileTotals),
   capturedAt: DateTimeUtc
 });
+function repositoryRewindCheckpoint(checkpoints, targetOrdinal) {
+  let first;
+  for (const checkpoint of checkpoints) {
+    if (checkpoint.status !== "ready" || checkpoint.ordinalWithinScope < targetOrdinal)
+      continue;
+    if (first === undefined || checkpoint.ordinalWithinScope < first.ordinalWithinScope)
+      first = checkpoint;
+  }
+  if (first === undefined)
+    return null;
+  if (first.ordinalWithinScope !== targetOrdinal && first.runId !== null)
+    return null;
+  const end3 = first.ordinalWithinScope;
+  const unrecorded = checkpoints.some((checkpoint) => checkpoint.runId !== null && (checkpoint.status === "error" || checkpoint.status === "missing") && checkpoint.ordinalWithinScope > targetOrdinal && checkpoint.ordinalWithinScope < end3);
+  return unrecorded ? null : first;
+}
 var OrchestrationV2CheckpointRollbackRequest = Struct({
   scopeId: CheckpointScopeId,
   checkpointId: CheckpointId,
@@ -158781,6 +158822,17 @@ function isRepositoryCheckpointScope(scope3) {
 function repositoryCheckpointScopeIds(scopes) {
   return new Set(scopes.flatMap((scope3) => isRepositoryCheckpointScope(scope3) ? [scope3.id] : []));
 }
+function rewindFileRestore(input) {
+  const { checkpoint, projection } = input;
+  if (checkpoint === undefined)
+    return null;
+  if (checkpoint.status === "ready")
+    return "files";
+  if (checkpoint.status !== "missing" || input.taskFolder?.projectIsWorktree !== false)
+    return null;
+  const targetOrdinal = checkpoint.appRunOrdinal ?? 0;
+  return projection.checkpointScopes.some((scope3) => isRepositoryCheckpointScope(scope3) && repositoryRewindCheckpoint(projection.checkpoints.filter((candidate) => candidate.scopeId === scope3.id), targetOrdinal) !== null) ? "repositories" : null;
+}
 function pathSegments(path) {
   if (path.startsWith("/"))
     return { root: "/", segments: path.split("/").filter(Boolean) };
@@ -164976,2241 +165028,6 @@ function LaunchersPanel({
     ]
   });
 }
-
-// src/client/terminal.tsx
-var import_react47 = __toESM(require_react(), 1);
-import { decodePasteBytes as decodePasteBytes3 } from "@opentui/core";
-var import_headless2 = __toESM(require_xterm_headless(), 1);
-function TerminalPanel({
-  client,
-  threadId,
-  cwd,
-  worktreePath,
-  enabled,
-  queuedRun,
-  onRunDone,
-  width: width2,
-  height,
-  close: close2
-}) {
-  const cols = Math.max(2, width2);
-  const rows = Math.max(1, height - 1);
-  const size6 = import_react47.useRef({ cols, rows });
-  size6.current = { cols, rows };
-  const live2 = useClientAtom(client, client.status) === "live";
-  const term = import_react47.useRef(undefined);
-  const session = import_react47.useRef(undefined);
-  const [state2, setState] = import_react47.useState("connecting");
-  const [label, setLabel] = import_react47.useState("");
-  const [error, setError] = import_react47.useState("");
-  const [retry5, setRetry] = import_react47.useState(0);
-  const [frame, setFrame] = import_react47.useState(0);
-  import_react47.useEffect(() => {
-    if (!threadId || !cwd || !live2 || !client.terminalAvailable)
-      return;
-    const screen2 = new import_headless2.Terminal({ ...size6.current, scrollback: 5000, allowProposedApi: true });
-    term.current = screen2;
-    let timer;
-    let active2 = true;
-    const paint = () => {
-      timer ??= setTimeout(() => {
-        timer = undefined;
-        if (active2)
-          setFrame((n2) => n2 + 1);
-      }, 16);
-    };
-    let replaying = false;
-    const replay = (history) => {
-      replaying = true;
-      screen2.reset();
-      screen2.write(history, () => {
-        replaying = false;
-        paint();
-      });
-    };
-    setState("connecting");
-    setError("");
-    const attached = client.terminal({
-      threadId,
-      terminalId: DEFAULT_TERMINAL_ID,
-      cwd,
-      worktreePath,
-      ...size6.current,
-      restartIfNotRunning: true
-    }, (event) => {
-      if (!active2)
-        return;
-      if (event.type === "snapshot" || event.type === "restarted") {
-        replay(event.snapshot.history);
-        setLabel(event.snapshot.label);
-        setError("");
-        setState(event.snapshot.status === "exited" ? "exited" : "running");
-      } else if (event.type === "output")
-        screen2.write(event.data, paint);
-      else if (event.type === "exited")
-        setState("exited");
-      else if (event.type === "closed")
-        setState("closed");
-      else if (event.type === "error")
-        setError(event.message);
-      else if (event.type === "activity")
-        setLabel(event.label);
-      else {
-        screen2.clear();
-        paint();
-      }
-    }, (failure3) => {
-      if (active2)
-        setState(failure3 ? "disconnected" : "closed");
-    });
-    session.current = attached;
-    const answers = screen2.onData((data) => {
-      if (!replaying)
-        attached.send({ kind: "write", data });
-    });
-    return () => {
-      active2 = false;
-      clearTimeout(timer);
-      answers.dispose();
-      attached.stop();
-      screen2.dispose();
-      term.current = undefined;
-      session.current = undefined;
-    };
-  }, [client, threadId, cwd, worktreePath, live2, retry5]);
-  import_react47.useEffect(() => {
-    const screen2 = term.current;
-    if (!screen2 || screen2.cols === cols && screen2.rows === rows)
-      return;
-    screen2.resize(cols, rows);
-    setFrame((n2) => n2 + 1);
-    const timer = setTimeout(() => session.current?.send({ kind: "resize", cols, rows }), 80);
-    return () => clearTimeout(timer);
-  }, [cols, rows]);
-  const restart = () => {
-    if (state2 === "exited" && cwd)
-      session.current?.send({ kind: "restart", cwd, worktreePath, cols, rows });
-    else if (state2 !== "running")
-      setRetry((n2) => n2 + 1);
-  };
-  const write = (data) => {
-    term.current?.scrollToBottom();
-    for (let at = 0;at < data.length; at += 32768)
-      session.current?.send({ kind: "write", data: data.slice(at, at + 32768) });
-  };
-  const pasteText = (text5) => write(term.current?.modes.bracketedPasteMode ? `\x1B[200~${text5}\x1B[201~` : text5.replace(/\r?\n/g, "\r"));
-  import_react47.useEffect(() => {
-    if (!queuedRun)
-      return;
-    if (queuedRun.threadId !== threadId)
-      return onRunDone?.(queuedRun.id);
-    if (state2 !== "running")
-      return;
-    pasteText(queuedRun.text.trimEnd());
-    write("\r");
-    onRunDone?.(queuedRun.id);
-  }, [queuedRun, state2, threadId]);
-  useKeyboard((key5) => {
-    if (!enabled || key5.defaultPrevented || key5.meta || key5.eventType === "release")
-      return;
-    key5.preventDefault();
-    if (state2 !== "running") {
-      if (key5.name === "return")
-        restart();
-      return;
-    }
-    const data = encodeKey(key5, !!term.current?.modes.applicationCursorKeysMode);
-    if (data)
-      write(data);
-  });
-  usePaste((event) => {
-    if (!enabled || state2 !== "running")
-      return;
-    event.preventDefault();
-    const text5 = decodePasteBytes3(event.bytes);
-    if (!text5)
-      return;
-    pasteText(text5);
-  });
-  const screen = import_react47.useMemo(() => term.current ? screenText(term.current, enabled && state2 === "running") : undefined, [frame, enabled, state2, cols, rows]);
-  const button2 = (text5, action) => /* @__PURE__ */ import_jsx_runtime.jsx("box", {
-    marginLeft: 1,
-    onMouseUp: (event) => {
-      if (event.button === 0)
-        action();
-    },
-    children: /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-      fg: theme.accent,
-      selectable: false,
-      children: text5
-    })
-  });
-  const blocked = !client.terminalAvailable ? "Terminal is off in read-only mode." : !threadId ? "Select a thread." : !cwd ? "This thread has no workspace." : !live2 ? "Offline. The terminal returns when the server does." : "";
-  return /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-    flexDirection: "column",
-    flexGrow: 1,
-    minHeight: 0,
-    onMouseScroll: (event) => {
-      if (!term.current)
-        return;
-      term.current.scrollLines(event.scroll?.direction === "up" ? -3 : 3);
-      setFrame((n2) => n2 + 1);
-    },
-    children: [
-      /* @__PURE__ */ import_jsx_runtime.jsx("box", {
-        height: rows,
-        flexShrink: 0,
-        overflow: "hidden",
-        children: blocked ? /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-          fg: theme.plain,
-          children: blocked
-        }) : screen && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-          fg: theme.plain,
-          content: screen,
-          wrapMode: "none"
-        })
-      }),
-      /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-        height: 1,
-        flexShrink: 0,
-        flexDirection: "row",
-        children: [
-          /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-            fg: theme.muted,
-            flexShrink: 1,
-            wrapMode: "none",
-            children: blocked ? "" : error || (state2 === "running" ? `${label || "shell"} \xB7 ${hintFor("leave")} leaves` : state2 === "connecting" ? "Connecting\u2026" : state2 === "exited" ? "Shell exited \xB7 Enter restarts" : state2 === "closed" ? "Terminal closed \xB7 Enter reopens" : "Disconnected \xB7 Enter retries")
-          }),
-          !blocked && state2 !== "running" && state2 !== "connecting" && button2("[Restart]", restart),
-          button2("[Close]", close2)
-        ]
-      })
-    ]
-  });
-}
-
-// src/client/files.tsx
-var import_react50 = __toESM(require_react(), 1);
-
-// src/client/image-preview.tsx
-var import_react49 = __toESM(require_react(), 1);
-var loadedRemote = new Set;
-function ImagePreview({
-  image: image2,
-  width: width2,
-  effects,
-  cwd,
-  select: select2,
-  selected,
-  hover,
-  unhover,
-  perform,
-  visibleHeight
-}) {
-  const kind = mediaKind(image2.source);
-  const [bytes2, setBytes] = import_react49.useState();
-  const [info, setInfo] = import_react49.useState();
-  const [failed, setFailed] = import_react49.useState(false);
-  const [, consent] = import_react49.useState(0);
-  const remote2 = isRemoteSource(image2.source);
-  const drawable = media().rung !== "none";
-  const allowed = !remote2 || drawable && loadedRemote.has(image2.source);
-  const load = kind === "image" && allowed ? effects?.loadImage : undefined;
-  const inspect2 = kind === "image" ? undefined : effects?.inspectMedia;
-  import_react49.useEffect(() => {
-    let active2 = true;
-    setBytes(undefined);
-    setInfo(undefined);
-    setFailed(false);
-    const failure3 = () => {
-      if (active2)
-        setFailed(true);
-    };
-    load?.(image2.source, cwd).then((value4) => {
-      if (active2)
-        setBytes(value4);
-    }, failure3);
-    inspect2?.(image2.source, cwd).then((value4) => {
-      if (active2)
-        setInfo(value4);
-    }, failure3);
-    return () => {
-      active2 = false;
-    };
-  }, [image2.source, load, inspect2, cwd]);
-  const cells = image2.source.startsWith("t3t-page:") ? width2 : Math.min(width2, Math.max(34, image2.height * 4));
-  const left = image2.right ? width2 - cells : 0;
-  const inner = { width: Math.max(1, cells - 4), height: Math.max(1, image2.height - 2) };
-  const size6 = info?.size ?? fileSource(image2.source)?.size;
-  const askToLoad = kind === "image" && remote2 && drawable && !allowed && !!effects?.loadImage;
-  const label = `[${kind} ${image2.alt}]${failed ? " (unavailable)" : kind === "image" && !allowed ? " (remote)" : ""}`;
-  const detail = mediaDetail({ ...info, size: size6 });
-  return /* @__PURE__ */ import_jsx_runtime.jsx("box", {
-    height: visibleHeight,
-    flexShrink: 0,
-    width: width2,
-    children: /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-      position: "absolute",
-      top: -image2.offset,
-      left,
-      width: cells,
-      height: image2.height,
-      flexDirection: "column",
-      border: true,
-      borderStyle: "rounded",
-      borderColor: theme.muted,
-      backgroundColor: selected ? theme.highlight : undefined,
-      onMouseOver: hover,
-      onMouseMove: hover,
-      onMouseOut: unhover,
-      children: [
-        /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-          position: "absolute",
-          top: -1,
-          right: 1,
-          height: 1,
-          flexDirection: "row",
-          children: [
-            askToLoad ? /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-              selectable: false,
-              fg: theme.accent,
-              attributes: 1,
-              onMouseUp: (event) => {
-                if (event.button !== 0 || event.modifiers.shift)
-                  return;
-                loadedRemote.add(image2.source);
-                consent((n2) => n2 + 1);
-              },
-              children: "[load] "
-            }) : null,
-            mediaActions(effects, kind).map((action) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-              selectable: false,
-              fg: theme.accent,
-              attributes: 1,
-              onMouseUp: (event) => {
-                if (event.button === 0 && !event.modifiers.shift)
-                  perform?.(action);
-              },
-              children: `[${action}] `
-            }, action))
-          ]
-        }),
-        effects?.prepareChatSave && perform && (!remote2 || kind === "image") && /* @__PURE__ */ import_jsx_runtime.jsx("box", {
-          position: "absolute",
-          bottom: -1,
-          right: 1,
-          height: 1,
-          children: /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-            fg: theme.accent,
-            bg: theme.canvas,
-            selectable: false,
-            onMouseUp: (event) => {
-              if (event.button === 0 && !event.modifiers.shift)
-                perform("save to laptop");
-            },
-            children: "[Save to laptop]"
-          })
-        }),
-        kind === "image" ? /* @__PURE__ */ import_jsx_runtime.jsx(InlineImage, {
-          bytes: failed ? undefined : bytes2,
-          width: inner.width,
-          height: inner.height,
-          select: select2,
-          fallback: label
-        }) : kind === "video" && info?.poster && media().rung !== "none" && inner.height > 1 ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, {
-          children: [
-            /* @__PURE__ */ import_jsx_runtime.jsx(InlineImage, {
-              bytes: info.poster,
-              width: inner.width,
-              height: inner.height - 1,
-              select: select2,
-              fallback: label
-            }),
-            /* @__PURE__ */ import_jsx_runtime.jsx(MediaPlaceholder, {
-              label,
-              detail,
-              select: select2
-            })
-          ]
-        }) : /* @__PURE__ */ import_jsx_runtime.jsx(MediaPlaceholder, {
-          label,
-          detail,
-          select: select2
-        })
-      ]
-    })
-  });
-}
-function MediaPlaceholder({
-  label,
-  detail,
-  select: select2
-}) {
-  const click = (event) => {
-    if (event.button === 0 && !event.modifiers.shift)
-      select2?.();
-  };
-  return /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-    flexDirection: "row",
-    flexShrink: 0,
-    height: 1,
-    onMouseUp: click,
-    children: [
-      /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-        fg: theme.accent,
-        selectable: false,
-        children: label
-      }),
-      detail ? /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-        fg: theme.muted,
-        selectable: false,
-        children: ` ${detail}`
-      }) : null
-    ]
-  });
-}
-function InlineImage({
-  bytes: bytes2,
-  width: width2,
-  height,
-  select: select2,
-  fallback = "[image]"
-}) {
-  const { rung, hint } = media();
-  const [failed, setFailed] = import_react49.useState(false);
-  import_react49.useEffect(() => setFailed(false), [bytes2]);
-  import_react49.useEffect(() => {
-    if (hint)
-      mediaFellBack();
-  }, [hint]);
-  const click = (event) => {
-    if (event.button === 0 && !event.modifiers.shift)
-      select2?.();
-  };
-  if (bytes2 && !failed && rung !== "none")
-    return /* @__PURE__ */ import_jsx_runtime.jsx("image", {
-      source: bytes2,
-      protocol: rung,
-      fit: "fit",
-      width: width2,
-      height,
-      onMouseUp: click,
-      onError: () => setFailed(true)
-    });
-  const known = bytes2 && imageSize(bytes2);
-  const detail = bytes2 && !failed ? mediaDetail({ ...known, size: bytes2.length }) : "";
-  return /* @__PURE__ */ import_jsx_runtime.jsx("box", {
-    width: width2,
-    height,
-    overflow: "hidden",
-    flexShrink: 0,
-    children: /* @__PURE__ */ import_jsx_runtime.jsx(MediaPlaceholder, {
-      label: fallback,
-      detail,
-      select: select2
-    })
-  });
-}
-
-// src/client/files.tsx
-var isImage = (path) => /\.(png|jpe?g|gif|webp)$/i.test(path);
-function FilesPanel({
-  api,
-  edit,
-  cwd,
-  path,
-  enabled,
-  effects,
-  close: close2,
-  height,
-  width: width2 = 30,
-  peekDelay = 80
-}) {
-  const renderer = useRenderer();
-  import_react50.useEffect(() => {
-    const refresh2 = () => {
-      loads.current.clear();
-      setRetry((n2) => n2 + 1);
-    };
-    renderer.on("focus", refresh2);
-    return () => {
-      renderer.off("focus", refresh2);
-    };
-  }, [renderer]);
-  const [mode2, setMode] = import_react50.useState("tree");
-  const [query2, setQuery] = import_react50.useState("");
-  const [draft, setDraft] = import_react50.useState("");
-  const [editing, setEditing] = import_react50.useState(false);
-  const [expanded, setExpanded] = import_react50.useState([]);
-  const [rows, setRows] = import_react50.useState([]);
-  const [index3, setIndex] = import_react50.useState(0);
-  const [file2, setFile] = import_react50.useState();
-  const [line, setLine] = import_react50.useState(0);
-  const [preview2, setPreview] = import_react50.useState();
-  const [peeking, setPeeking] = import_react50.useState(true);
-  const [peek2, setPeek] = import_react50.useState();
-  const [loading, setLoading] = import_react50.useState(false);
-  const [error, setError] = import_react50.useState("");
-  const [notice, setNotice] = import_react50.useState("");
-  const [saveTarget, setSaveTarget] = import_react50.useState();
-  const [saveNotice, setSaveNotice] = import_react50.useState("");
-  const [saving, setSaving] = import_react50.useState(false);
-  const saveBusy = import_react50.useRef(false);
-  const [retry5, setRetry] = import_react50.useState(0);
-  const readGeneration = import_react50.useRef(0);
-  const listings = import_react50.useRef(new Map);
-  const lastView = import_react50.useRef("");
-  const loads = import_react50.useRef(new Map);
-  const loadImage = effects?.loadImage;
-  const load = (target2) => {
-    const key5 = `${cwd}\x00${target2}`;
-    const known = loads.current.get(key5);
-    if (known)
-      return known;
-    const kind = mediaKind(target2);
-    const fresh = kind === "video" || kind === "audio" ? Promise.resolve({ media: kind }) : isImage(target2) && loadImage ? loadImage(target2, cwd).then((image2) => ({ image: image2 })) : api.read({ cwd, relativePath: target2 }).then((text5) => ({ text: text5 }));
-    if (loads.current.size >= 32)
-      loads.current.delete(loads.current.keys().next().value);
-    loads.current.set(key5, fresh);
-    fresh.catch(() => loads.current.delete(key5));
-    return fresh;
-  };
-  import_react50.useEffect(() => {
-    listings.current.clear();
-    loads.current.clear();
-    setExpanded([]);
-    setFile(undefined);
-    setPreview(undefined);
-    setQuery("");
-    setMode("tree");
-  }, [cwd]);
-  import_react50.useEffect(() => {
-    if (path) {
-      setFile(path.replace(/:\d+(?::\d+)?$/, ""));
-      setLine(Math.max(0, Number(path.match(/:(\d+)(?::\d+)?$/)?.[1] ?? 1) - 1));
-    }
-  }, [path, cwd]);
-  import_react50.useEffect(() => {
-    if (!cwd)
-      return;
-    let current2 = true;
-    setLoading(true);
-    setError("");
-    const view = `${cwd}\x00${mode2}\x00${query2}`;
-    if (view !== lastView.current) {
-      lastView.current = view;
-      setRows([]);
-      setIndex(0);
-    }
-    const load2 = async () => {
-      if (mode2 === "search") {
-        if (!query2)
-          return { rows: [], truncated: false };
-        const result3 = await api.search({
-          cwd,
-          query: query2,
-          limit: 100,
-          caseSensitive: false,
-          wholeWord: false,
-          useRegex: false
-        });
-        return {
-          rows: result3.matches.map((m2) => ({
-            path: m2.path,
-            kind: "file",
-            icon: fileIcon(m2.path),
-            label: `${m2.path}:${m2.lineNumber} ${m2.lineContent}`,
-            line: m2.lineNumber
-          })),
-          truncated: result3.truncated
-        };
-      }
-      if (mode2 === "find") {
-        const result3 = await api.find({ cwd, query: query2, limit: 100, kind: "file" });
-        return {
-          rows: result3.entries.map((e) => ({
-            ...e,
-            icon: fileIcon(e.path, e.kind),
-            label: e.path
-          })),
-          truncated: result3.truncated
-        };
-      }
-      const dirs = ["", ...expanded];
-      const results2 = await Promise.all(dirs.map((directoryPath) => {
-        const key5 = `${cwd}\x00${directoryPath}`;
-        const known = listings.current.get(key5);
-        if (known)
-          return known;
-        const fresh = api.list({ cwd, directoryPath });
-        listings.current.set(key5, fresh);
-        fresh.catch(() => listings.current.delete(key5));
-        return fresh;
-      }));
-      const flatten6 = (dir, depth) => [...results2[dirs.indexOf(dir)]?.entries ?? []].sort((a, b) => a.kind === b.kind ? a.path.localeCompare(b.path) : a.kind === "directory" ? -1 : 1).flatMap((e) => [
-        {
-          ...e,
-          lead: `${"  ".repeat(depth)}${e.kind === "directory" ? expanded.includes(e.path) ? "\u25BE " : "\u25B8 " : "  "}`,
-          icon: fileIcon(e.path, e.kind, expanded.includes(e.path)),
-          label: e.path.split("/").at(-1) ?? e.path
-        },
-        ...e.kind === "directory" && expanded.includes(e.path) ? flatten6(e.path, depth + 1) : []
-      ]);
-      return { rows: flatten6("", 0), truncated: results2.some((r) => r.truncated) };
-    };
-    load2().then((result3) => {
-      if (current2) {
-        setRows(result3.rows);
-        setIndex((n2) => Math.max(0, Math.min(n2, result3.rows.length - 1)));
-        setNotice(result3.truncated ? "Results limited; narrow your query" : "");
-      }
-    }).catch(() => {
-      if (current2)
-        setError("Files unavailable. Reconnect or [r Retry].");
-    }).finally(() => {
-      if (current2)
-        setLoading(false);
-    });
-    return () => {
-      current2 = false;
-    };
-  }, [api, cwd, mode2, query2, expanded, retry5]);
-  import_react50.useEffect(() => {
-    const generation = ++readGeneration.current;
-    setPreview(undefined);
-    setError("");
-    if (!file2 || !cwd)
-      return;
-    setLoading(true);
-    load(file2).then((result3) => {
-      if (generation === readGeneration.current)
-        setPreview(result3);
-    }).catch(() => {
-      if (generation === readGeneration.current)
-        setError("Preview unavailable (binary, missing or denied). [r Retry]");
-    }).finally(() => {
-      if (generation === readGeneration.current)
-        setLoading(false);
-    });
-    return () => {
-      readGeneration.current++;
-    };
-  }, [api, cwd, file2, retry5]);
-  const lines = import_react50.useMemo(() => preview2 && ("text" in preview2) ? preview2.text.contents.split(`
-`) : [], [preview2]);
-  const visible = Math.max(1, height - 9);
-  const peekRows = peeking && !file2 && visible >= 12 ? Math.floor(visible * 0.55) - 1 : 0;
-  const listRows = peekRows ? visible - peekRows - 1 : visible;
-  const cursor = file2 ? undefined : rows[index3];
-  const savePath = file2 ?? (cursor?.kind === "file" ? cursor.path : undefined);
-  const prepareSave = async (target2 = savePath) => {
-    if (saveBusy.current || !cwd || !target2 || !effects?.prepareLaptopSave)
-      return;
-    saveBusy.current = true;
-    setSaving(true);
-    setSaveNotice("");
-    try {
-      setSaveTarget(await effects.prepareLaptopSave({ cwd, path: target2 }));
-    } catch (error2) {
-      setSaveNotice(error2 instanceof Error ? error2.message : "Could not find the laptop");
-    } finally {
-      saveBusy.current = false;
-      setSaving(false);
-    }
-  };
-  const confirmSave = async () => {
-    if (saveBusy.current || !saveTarget)
-      return;
-    saveBusy.current = true;
-    setSaving(true);
-    setSaveTarget(undefined);
-    setSaveNotice("Saving to laptop\u2026");
-    try {
-      setSaveNotice(`Saved to ${await saveTarget.save()}`);
-    } catch (error2) {
-      setSaveNotice(error2 instanceof Error ? error2.message : "Could not save the file");
-    } finally {
-      saveBusy.current = false;
-      setSaving(false);
-    }
-  };
-  const peekPath = peekRows && cursor?.kind === "file" ? cursor.path : undefined;
-  import_react50.useEffect(() => {
-    setPeek(peekPath ? { path: peekPath } : undefined);
-    if (!peekPath || !cwd)
-      return;
-    let current2 = true;
-    const show = () => void load(peekPath).then((loaded) => current2 && setPeek({ path: peekPath, loaded }), () => current2 && setPeek({ path: peekPath, failed: true }));
-    const wait = loads.current.has(`${cwd}\x00${peekPath}`) ? 0 : peekDelay;
-    const timer = wait ? setTimeout(show, wait) : undefined;
-    if (!wait)
-      show();
-    return () => {
-      current2 = false;
-      clearTimeout(timer);
-    };
-  }, [api, cwd, peekPath, retry5]);
-  const choose = (row) => {
-    if (!row)
-      return;
-    if (row.kind === "directory")
-      setExpanded((value4) => value4.includes(row.path) ? value4.filter((p) => p !== row.path && !p.startsWith(row.path + "/")) : [...value4, row.path]);
-    else {
-      setFile(row.path);
-      setLine(Math.max(0, (row.line ?? 1) - 1));
-      setEditing(false);
-    }
-  };
-  const changeMode = (next2) => {
-    setFile(undefined);
-    setMode(next2);
-    setQuery("");
-    setDraft("");
-    setEditing(next2 !== "tree");
-    setNotice("");
-  };
-  const editor2 = async () => {
-    if (!cwd || !file2)
-      return;
-    setNotice("Opening editor\u2026");
-    try {
-      if (!effects?.editor) {
-        setNotice("No editor set. Set VISUAL or EDITOR in your shell profile, or launchers.editor in t3t settings.");
-        return;
-      }
-      await effects.editor({ cwd, path: file2 });
-      loads.current.clear();
-      setRetry((n2) => n2 + 1);
-      setNotice("Editor \u2713");
-    } catch (error2) {
-      setNotice(error2 instanceof Error ? error2.message : "Editor failed. Press o to retry.");
-    }
-  };
-  useKeyboard((key5) => {
-    if (!enabled || key5.defaultPrevented || key5.ctrl || key5.meta || key5.name === "tab")
-      return;
-    if (saveTarget) {
-      key5.preventDefault();
-      if (key5.name === "escape")
-        setSaveTarget(undefined);
-      if (key5.name === "return")
-        confirmSave();
-      return;
-    }
-    if (key5.name === "escape") {
-      if (!editing && !file2)
-        return;
-      key5.preventDefault();
-      if (editing)
-        setEditing(false);
-      else
-        setFile(undefined);
-      return;
-    }
-    key5.preventDefault();
-    if (editing) {
-      if (key5.name === "return") {
-        setQuery(draft);
-        setEditing(false);
-        return;
-      }
-      if (key5.name === "backspace")
-        setDraft((q) => q.slice(0, -1));
-      else if (key5.sequence && Array.from(key5.sequence).every((c2) => c2.charCodeAt(0) >= 32 && c2.charCodeAt(0) !== 127) && draft.length < 256)
-        setDraft((q) => q + key5.sequence);
-      return;
-    }
-    if (["up", "down", "j", "k"].includes(key5.name)) {
-      const delta = key5.name === "up" || key5.name === "k" ? -1 : 1;
-      if (file2)
-        setLine((n2) => Math.max(0, Math.min(lines.length - 1, n2 + delta)));
-      else
-        setIndex((n2) => Math.max(0, Math.min(rows.length - 1, n2 + delta)));
-    } else if (key5.name === "h" || key5.name === "left") {
-      const row = rows[index3];
-      if (file2)
-        setFile(undefined);
-      else if (row?.kind === "directory" && expanded.includes(row.path))
-        choose(row);
-      else if (row && mode2 === "tree") {
-        const parent = rows.findIndex((r) => r.path === row.path.split("/").slice(0, -1).join("/"));
-        if (parent >= 0)
-          setIndex(parent);
-      }
-    } else if (key5.name === "l" || key5.name === "right") {
-      const row = rows[index3];
-      if (!file2 && row?.kind === "directory" && expanded.includes(row.path))
-        setIndex(Math.min(rows.length - 1, index3 + 1));
-      else if (!file2)
-        choose(row);
-    } else if (key5.name === "return")
-      choose(rows[index3]);
-    else if (key5.sequence === "e" && file2)
-      edit?.(file2);
-    else if (key5.sequence === "o")
-      editor2();
-    else if (key5.sequence === "d")
-      prepareSave();
-    else if (key5.sequence === "p")
-      setPeeking((v) => !v);
-    else if (key5.sequence === "g" || key5.sequence === "G") {
-      const last = Math.max(0, (file2 ? lines.length : rows.length) - 1);
-      (file2 ? setLine : setIndex)(key5.sequence === "g" ? 0 : last);
-    } else if (key5.sequence === "b") {
-      setFile(undefined);
-      changeMode("tree");
-    } else if (key5.sequence === "/")
-      changeMode("find");
-    else if (key5.sequence === "s")
-      changeMode("search");
-    else if (key5.sequence === "r") {
-      listings.current.clear();
-      loads.current.clear();
-      setRetry((n2) => n2 + 1);
-    }
-  });
-  const button2 = (label, action) => /* @__PURE__ */ import_jsx_runtime.jsx("box", {
-    flexShrink: 0,
-    onMouseUp: (e) => {
-      if (e.button === 0)
-        action();
-    },
-    children: /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-      fg: theme.accent,
-      selectable: false,
-      children: label
-    })
-  });
-  const start = Math.max(0, index3 - listRows + 1);
-  const numbered = (from, count, source) => source.slice(from, from + count).map((text5, i) => /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
-    fg: theme.plain,
-    height: 1,
-    flexShrink: 0,
-    children: [
-      /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-        fg: theme.muted,
-        children: [
-          from + i + 1,
-          " "
-        ]
-      }),
-      code(text5.slice(0, Math.max(1, width2 - 6))).map((s, j) => /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-        fg: s.color,
-        children: s.text
-      }, j))
-    ]
-  }, from + i));
-  const peekLines = peek2?.loaded && "text" in peek2.loaded ? peek2.loaded.text.contents.split(`
-`) : [];
-  const peekTitle = cursor ? ` ${cursor.path.split("/").at(-1)} ` : "";
-  return /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-    flexDirection: "column",
-    height: "100%",
-    minHeight: 0,
-    children: [
-      /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        flexShrink: 0,
-        children: [
-          button2("[b Tree]", () => changeMode("tree")),
-          button2("[/ Find]", () => changeMode("find")),
-          button2("[s Search]", () => changeMode("search")),
-          button2(peeking ? "[p Preview on]" : "[p Preview off]", () => setPeeking((v) => !v)),
-          button2(editing || file2 ? "[Esc Back]" : `[${hintFor("leave")} Close]`, () => {
-            if (editing)
-              setEditing(false);
-            else if (file2)
-              setFile(undefined);
-            else
-              close2();
-          })
-        ]
-      }),
-      /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-        flexShrink: 0,
-        fg: theme.muted,
-        children: cwd ?? "Select a project thread"
-      }),
-      mode2 !== "tree" && button2(`${editing ? "Typing" : "Query"}: ${draft || "(empty)"} [Enter results]`, () => {
-        if (editing)
-          setQuery(draft);
-        setEditing((v) => !v);
-      }),
-      file2 && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, {
-        children: [
-          /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
-            fg: theme.plain,
-            flexShrink: 0,
-            children: [
-              /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-                fg: fileIcon(file2).color,
-                children: [
-                  fileIcon(file2).glyph,
-                  " "
-                ]
-              }),
-              file2
-            ]
-          }),
-          edit && button2("[e Edit here]", () => edit(file2)),
-          button2("[o External editor]", () => {
-            editor2();
-          })
-        ]
-      }),
-      savePath && effects?.prepareLaptopSave && !saveTarget && !editing && button2(saving ? "[Working\u2026]" : "[d Save to this laptop]", () => void prepareSave()),
-      saveTarget && /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-        flexDirection: "column",
-        flexShrink: 0,
-        children: [
-          /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-            fg: theme.plain,
-            children: saveTarget.destination
-          }),
-          /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-            flexDirection: "row",
-            flexWrap: "wrap",
-            children: [
-              button2("[Enter Save]", () => void confirmSave()),
-              button2("[Esc Cancel]", () => setSaveTarget(undefined))
-            ]
-          })
-        ]
-      }),
-      saveNotice && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-        fg: theme.plain,
-        children: saveNotice
-      }),
-      loading && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-        fg: theme.plain,
-        children: "Loading files\u2026"
-      }),
-      error && button2(error, () => setRetry((n2) => n2 + 1)),
-      notice && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-        fg: theme.plain,
-        children: notice
-      }),
-      preview2 && "text" in preview2 && preview2.text.truncated && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-        fg: theme.plain,
-        children: "Preview truncated"
-      }),
-      /* @__PURE__ */ import_jsx_runtime.jsxs("scrollbox", {
-        flexGrow: 1,
-        minHeight: 0,
-        scrollY: true,
-        scrollX: false,
-        children: [
-          file2 ? preview2 && "image" in preview2 ? /* @__PURE__ */ import_jsx_runtime.jsx(InlineImage, {
-            bytes: preview2.image,
-            width: Math.max(1, width2),
-            height: visible,
-            fallback: `[image ${file2}]`
-          }) : preview2 && ("media" in preview2) ? /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-            fg: theme.accent,
-            selectable: false,
-            children: `[${preview2.media} ${file2}]`
-          }) : numbered(line, visible, lines) : rows.slice(start, start + listRows).map((row, i) => /* @__PURE__ */ import_jsx_runtime.jsx("box", {
-            onMouseUp: (e) => {
-              if (e.button === 0) {
-                setIndex(start + i);
-                choose(row);
-              }
-            },
-            children: /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
-              fg: start + i === index3 ? theme.accent : theme.bright,
-              selectable: false,
-              children: [
-                start + i === index3 ? "\u203A " : "  ",
-                row.lead,
-                /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-                  fg: row.icon.color,
-                  children: [
-                    row.icon.glyph,
-                    " "
-                  ]
-                }),
-                row.label
-              ]
-            })
-          }, `${row.path}:${row.line ?? ""}`)),
-          !file2 && !loading && !error && rows.length === 0 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-            fg: theme.plain,
-            children: query2 ? "No matches" : "No files"
-          })
-        ]
-      }),
-      peekRows > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-        flexDirection: "column",
-        flexShrink: 0,
-        height: peekRows + 1,
-        overflow: "hidden",
-        onMouseUp: (e) => {
-          if (e.button === 0 && cursor?.kind === "file")
-            choose(cursor);
-        },
-        children: [
-          /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-            height: 1,
-            flexShrink: 0,
-            fg: theme.muted,
-            selectable: false,
-            children: `\u2500\u2500${peekTitle}${"\u2500".repeat(Math.max(0, width2 - 2 - Bun.stringWidth(peekTitle)))}`
-          }),
-          peek2?.loaded && "image" in peek2.loaded ? /* @__PURE__ */ import_jsx_runtime.jsx(InlineImage, {
-            bytes: peek2.loaded.image,
-            width: Math.max(1, width2),
-            height: peekRows,
-            fallback: `[image ${peek2.path}]`
-          }, peek2.path) : peek2?.loaded && ("media" in peek2.loaded) ? /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-            fg: theme.accent,
-            selectable: false,
-            children: `[${peek2.loaded.media} ${peek2.path}]`
-          }) : peek2?.loaded ? numbered(Math.max(0, (cursor?.line ?? 1) - 3), peekRows, peekLines) : /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-            fg: theme.muted,
-            selectable: false,
-            children: peek2?.failed ? "No preview (binary, missing or denied)" : cursor?.kind === "directory" ? "Folder: Enter or l opens it" : peek2 ? "\u2026" : ""
-          })
-        ]
-      }),
-      /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-        flexDirection: "row",
-        flexShrink: 0,
-        children: [
-          button2("[\u2191]", () => file2 ? setLine((n2) => Math.max(0, n2 - visible)) : setIndex((n2) => Math.max(0, n2 - listRows))),
-          button2("[\u2193]", () => file2 ? setLine((n2) => Math.min(Math.max(0, lines.length - 1), n2 + visible)) : setIndex((n2) => Math.min(Math.max(0, rows.length - 1), n2 + listRows)))
-        ]
-      })
-    ]
-  });
-}
-
-// src/client/thread-tools.tsx
-var import_react52 = __toESM(require_react(), 1);
-
-// src/client/mcp-config.ts
-import { readFile as readFile6 } from "fs/promises";
-import { homedir as homedir7 } from "os";
-import { join as join10 } from "path";
-function section(value4) {
-  return value4 && typeof value4 === "object" && !Array.isArray(value4) ? value4 : {};
-}
-async function localMcpConfig(driver, cwd) {
-  const names = new Map;
-  const add5 = (value4, scope3) => {
-    for (const [name, spec] of Object.entries(section(value4))) {
-      const config = section(spec);
-      names.set(name, scope3 + (config.enabled === false || config.disabled === true ? " \xB7 disabled" : ""));
-    }
-  };
-  async function read2(path, toml = false) {
-    try {
-      const text5 = await readFile6(path, "utf8");
-      return section(toml ? Bun.TOML.parse(text5) : parseJsonc(text5).value);
-    } catch {
-      return {};
-    }
-  }
-  if (driver === "codex") {
-    add5((await read2(join10(process.env.CODEX_HOME ?? join10(homedir7(), ".codex"), "config.toml"), true)).mcp_servers, "Codex config");
-    if (cwd)
-      add5((await read2(join10(cwd, ".codex/config.toml"), true)).mcp_servers, "project config");
-  } else if (driver === "claudeAgent" || driver === "claudeCode" || driver === "claude") {
-    const config = await read2(join10(homedir7(), ".claude.json"));
-    add5(config.mcpServers, "Claude user config");
-    if (cwd) {
-      add5((await read2(join10(cwd, ".mcp.json"))).mcpServers, "project config");
-      add5(section(section(config.projects)[cwd]).mcpServers, "Claude local config");
-    }
-  } else if (/opencode/i.test(driver)) {
-    for (const dir of [
-      join10(process.env.XDG_CONFIG_HOME ?? join10(homedir7(), ".config"), "opencode"),
-      cwd
-    ]) {
-      if (!dir)
-        continue;
-      for (const filename of ["opencode.json", "opencode.jsonc"])
-        add5((await read2(join10(dir, filename))).mcp, "OpenCode config");
-    }
-  }
-  return [...names].sort(([a], [b]) => a.localeCompare(b)).map(([name, scope3]) => name + " \xB7 " + scope3);
-}
-
-// src/client/thread-tools.tsx
-var toolTitles = {
-  mcp: "MCP servers",
-  skills: "Skills",
-  repos: "Repositories",
-  tasks: "Agent checklist",
-  health: "PC health",
-  bookmarks: "Project bookmarks"
-};
-var skillDrivers = ["claudeAgent", "codex", "opencode"];
-function taskRows(projection) {
-  const plan = projection?.plans.findLast((p) => p.kind === "todo_list" && p.status !== "superseded");
-  const item = projection?.visibleTurnItems.map((r) => r.item).findLast((i) => i.type === "todo_list");
-  const steps = plan?.kind === "todo_list" && plan.steps.length ? plan.steps : item?.steps ?? [];
-  const rows = steps.map((s) => ({
-    label: (s.status === "completed" ? "\u2713 " : s.status === "running" ? "\u25B6 " : "\u25A1 ") + s.text
-  }));
-  rows.unshift({
-    label: steps.length ? steps.filter((s) => s.status === "completed").length + " of " + steps.length + " done" : "No agent checklist in this thread."
-  });
-  return rows;
-}
-function Checklist({
-  projection,
-  enabled
-}) {
-  const scroll = import_react52.useRef(null);
-  useKeyboard((key5) => {
-    if (!enabled || key5.defaultPrevented || key5.ctrl || key5.meta)
-      return;
-    const delta = ["up", "k"].includes(key5.name) ? -1 : ["down", "j"].includes(key5.name) ? 1 : 0;
-    if (delta) {
-      key5.preventDefault();
-      scroll.current?.scrollBy(delta);
-    }
-  });
-  return /* @__PURE__ */ import_jsx_runtime.jsx("scrollbox", {
-    ref: scroll,
-    height: "100%",
-    children: taskRows(projection).map((row, i) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-      fg: i === 0 ? theme.accent : theme.plain,
-      children: row.label
-    }, i))
-  });
-}
-function ThreadTools({
-  page,
-  client,
-  thread,
-  projection,
-  health,
-  jump,
-  close: close2,
-  height,
-  signIns = [],
-  signIn,
-  repo,
-  useRepo
-}) {
-  const [index3, setIndex] = import_react52.useState(0);
-  const [expanded, setExpanded] = import_react52.useState();
-  const [configured, setConfigured] = import_react52.useState([]);
-  const [servers, setServers] = import_react52.useState();
-  const [status2, setStatus] = import_react52.useState("");
-  const [repositories, setRepositories] = import_react52.useState();
-  const [busy, setBusy] = import_react52.useState(false);
-  const [revision, setRevision] = import_react52.useState(0);
-  const scroll = import_react52.useRef(null);
-  const { width: width2 } = useTerminalDimensions();
-  const sent = import_react52.useRef(undefined);
-  const known = JSON.stringify(thread?.toolOverrides ?? {});
-  import_react52.useEffect(() => {
-    sent.current = undefined;
-  }, [known]);
-  const driverOf = () => client.registry.get(client.providers).find((p) => p.instanceId === thread?.providerInstanceId)?.driver ?? thread?.providerInstanceId ?? "";
-  import_react52.useEffect(() => {
-    if (page !== "mcp" && page !== "skills" || !thread)
-      return;
-    let active2 = true;
-    if (!servers)
-      setStatus("Reading thread configuration\u2026");
-    client.threadTools(thread.id).then((result3) => {
-      if (active2) {
-        setServers(result3);
-        setStatus("");
-      }
-    }, async () => {
-      if (page === "skills") {
-        if (active2)
-          setStatus("This server can't switch skills per thread.");
-        return;
-      }
-      const snapshot2 = client.registry.get(client.snapshot);
-      const cwd = thread.worktreePath ?? snapshot2?.projects.find((p) => p.id === thread.projectId)?.workspaceRoot;
-      const local = client.boundary.localHost ? await localMcpConfig(driverOf(), cwd) : [];
-      if (active2) {
-        setConfigured(local);
-        setStatus("Server inventory unavailable \xB7 provider configuration and observed calls only");
-      }
-    });
-    return () => {
-      active2 = false;
-    };
-  }, [page, client, thread?.id, revision, known]);
-  import_react52.useEffect(() => {
-    if (page !== "repos" || !thread)
-      return;
-    const project2 = client.registry.get(client.snapshot)?.projects.find((p) => p.id === thread.projectId);
-    if (!isMultiRepo(project2)) {
-      setStatus("This project has one folder, or the server is too old for several repositories.");
-      return;
-    }
-    let active2 = true;
-    if (!repositories)
-      setStatus("Reading repositories\u2026");
-    readRepositories(client, thread.projectId, thread.worktreePath).then((result3) => {
-      if (!active2)
-        return;
-      setRepositories(result3);
-      setStatus("");
-    }, () => active2 && setStatus("Could not list this project's repositories."));
-    return () => {
-      active2 = false;
-    };
-  }, [page, client, thread?.id, thread?.worktreePath, revision]);
-  async function addRepository(target2) {
-    if (!thread || busy)
-      return;
-    setBusy(true);
-    setStatus(`Adding ${target2.name}\u2026`);
-    try {
-      await client.repositories.add({ threadId: thread.id, repositoryPath: target2.path });
-      setStatus("");
-      setRevision((n2) => n2 + 1);
-    } catch (cause) {
-      setStatus(cause instanceof Error && cause.message ? cause.message : "Could not add it.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function toggle(kind, entry2) {
-    if (!thread || busy)
-      return;
-    const overrides = sent.current ?? thread.toolOverrides ?? {};
-    const key5 = (name) => kind === "skills" ? name.toLowerCase() : name;
-    const switches = Object.fromEntries(Object.entries(overrides[kind] ?? {}).filter(([name]) => key5(name) !== key5(entry2.name)));
-    if (entry2.enabled === entry2.settingsEnabled)
-      switches[entry2.name] = !entry2.enabled;
-    const toolOverrides = { ...overrides, [kind]: switches };
-    setBusy(true);
-    try {
-      await client.dispatch({
-        type: "thread.tool-overrides.set",
-        commandId: CommandId.make(crypto.randomUUID()),
-        threadId: thread.id,
-        toolOverrides
-      });
-      sent.current = toolOverrides;
-      setStatus("");
-      setRevision((n2) => n2 + 1);
-    } catch {
-      setStatus("Change refused. Finish active work and check server permissions.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  const switchRow = (kind, entry2) => ({
-    label: entry2.enabled ? "  Disable in this thread" : "  Enable in this thread",
-    run: () => void toggle(kind, entry2)
-  });
-  let rows = [];
-  if (page === "health")
-    rows = [
-      { label: health ?? "Host metrics unavailable for this connection." }
-    ];
-  if (page === "tasks") {
-    rows = taskRows(projection);
-  }
-  if (page === "repos")
-    for (const entry2 of repositories ?? []) {
-      const kind = entry2.state !== "git" ? entry2.state : entry2.ownWorktree ? "own worktree" : thread?.worktreePath ? "shared original" : "git";
-      rows.push({ label: `${entry2.name} \xB7 ${kind} \xB7 ${entry2.cwd}` });
-      if (entry2.state !== "missing" && useRepo)
-        rows.push(repo === entry2.cwd ? { label: "  In use \xB7 go back to the thread folder", run: () => useRepo() } : {
-          label: entry2.state === "git" ? "  Use for files, branches and pull requests" : "  Browse its files",
-          run: () => useRepo(entry2)
-        });
-      if (entry2.addable)
-        rows.push({ label: "  Add to this thread's worktrees", run: () => void addRepository(entry2) });
-    }
-  if (page === "bookmarks" && thread) {
-    try {
-      rows = (client.boundary.marks?.bookmarks(thread.projectId) ?? []).map((mark2) => ({
-        label: (client.registry.get(client.snapshot)?.threads.find((t2) => t2.id === mark2.thread)?.title ?? "Saved thread") + " \xB7 " + mark2.label,
-        run: () => jump(mark2)
-      }));
-    } catch {
-      rows = [{ label: "Could not read bookmarks." }];
-    }
-    if (!rows.length)
-      rows.push({ label: "Right-click a message and choose Add bookmark." });
-  }
-  if (page === "mcp") {
-    const history = new Map;
-    const labels2 = new Map;
-    for (const entry2 of configured)
-      labels2.set(entry2.split(" \xB7 ")[0], entry2);
-    if (!servers && status2.startsWith("Server inventory unavailable"))
-      labels2.set("t3-code", "t3-code \xB7 T3 built-in integration");
-    for (const { item } of projection?.visibleTurnItems ?? []) {
-      if (item.type !== "dynamic_tool" || !item.toolName)
-        continue;
-      const match10 = /^mcp__(.+?)__(.+)$/.exec(item.toolName) ?? /^([^.]+)\.(.+)$/.exec(item.toolName);
-      if (!match10)
-        continue;
-      const [, server2, tool2] = match10;
-      const calls = history.get(server2) ?? new Map;
-      calls.set(tool2, item.status === "failed");
-      history.set(server2, calls);
-      if (!labels2.has(server2))
-        labels2.set(server2, server2 + " \xB7 recorded namespace");
-    }
-    for (const server2 of servers?.mcpServers ?? [])
-      labels2.set(server2.name, (server2.enabled ? "\u2713 " : "\u25A1 ") + server2.name + " \xB7 " + server2.definedBy + " default " + (server2.settingsEnabled ? "on" : "off"));
-    for (const target2 of signIns)
-      rows.push({ label: "! Sign in to " + target2.input.server, run: () => signIn?.(target2) });
-    for (const [name, label] of labels2) {
-      rows.push({
-        label: (expanded === name ? "\u25BE " : "\u25B8 ") + label,
-        run: () => setExpanded(expanded === name ? undefined : name)
-      });
-      if (expanded !== name)
-        continue;
-      const s = servers?.mcpServers.find((server2) => server2.name === name);
-      if (s) {
-        rows.push(switchRow("mcpServers", s));
-        if (s.summary)
-          rows.push({ label: "  " + s.summary });
-      }
-      const calls = history.get(name);
-      if (!calls?.size)
-        rows.push({ label: "  No tools recorded in loaded history" });
-      for (const [tool2, failed] of calls ?? [])
-        rows.push({
-          label: "  " + tool2 + (failed ? " \xB7 last call failed" : "")
-        });
-    }
-    if (!rows.length && !busy)
-      rows.push({ label: "No MCP servers or recorded calls to display." });
-  }
-  if (page === "skills") {
-    if (servers && !skillDrivers.includes(driverOf()))
-      rows.push({ label: "This agent can't hide skills; switches here don't reach it." });
-    const skills = (servers?.skills ?? []).filter((skill) => thread && skill.providers.includes(thread.providerInstanceId));
-    for (const skill of skills) {
-      rows.push({
-        label: (expanded === skill.name ? "\u25BE " : "\u25B8 ") + (skill.enabled ? "\u2713 " : "\u25A1 ") + skill.name + " \xB7 default " + (skill.settingsEnabled ? "on" : "off"),
-        run: () => setExpanded(expanded === skill.name ? undefined : skill.name)
-      });
-      if (expanded !== skill.name)
-        continue;
-      rows.push(switchRow("skills", skill));
-      if (skill.description)
-        rows.push({ label: "  " + skill.description });
-    }
-    if (servers && !skills.length)
-      rows.push({ label: "No skills for this thread's agent." });
-  }
-  const selected = Math.max(0, Math.min(index3, rows.length - 1));
-  import_react52.useEffect(() => scroll.current?.scrollChildIntoView(`tool-row-${selected}`), [selected, expanded]);
-  const columns = Math.max(10, Math.floor(width2 * 0.9) - 5);
-  const lines = rows.reduce((total, row) => total + Math.ceil((row.label.length + 2) / columns), 0);
-  const move = (delta) => setIndex(Math.max(0, Math.min(rows.length - 1, selected + delta)));
-  useKeyboard((key5) => {
-    if (key5.defaultPrevented)
-      return;
-    if (key5.name === "up" || key5.name === "k")
-      move(-1);
-    else if (key5.name === "down" || key5.name === "j")
-      move(1);
-    else if (key5.name === "return")
-      rows[selected]?.run?.();
-    else
-      return;
-    key5.preventDefault();
-  });
-  return /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-    position: "absolute",
-    top: "12%",
-    left: "5%",
-    width: "90%",
-    height: Math.min(Math.max(5, lines + (status2 ? 6 : 4)), Math.max(5, Math.floor(height * 0.75))),
-    backgroundColor: theme.canvas,
-    border: true,
-    title: toolTitles[page],
-    titleColor: theme.accent,
-    flexDirection: "column",
-    onMouseScroll: (e) => move(e.scroll?.direction === "up" ? -1 : 1),
-    children: [
-      status2 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-        fg: theme.muted,
-        flexShrink: 0,
-        children: status2
-      }),
-      /* @__PURE__ */ import_jsx_runtime.jsx("scrollbox", {
-        ref: scroll,
-        minHeight: 1,
-        flexGrow: 1,
-        children: rows.map((r, i) => /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
-          id: `tool-row-${i}`,
-          flexShrink: 0,
-          fg: selected === i ? theme.accent : theme.plain,
-          onMouseUp: (e) => {
-            if (e.button === 0) {
-              setIndex(i);
-              r.run?.();
-            }
-          },
-          children: [
-            selected === i ? "\u203A " : "  ",
-            r.label
-          ]
-        }, i))
-      }),
-      /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-        fg: theme.accent,
-        flexShrink: 0,
-        onMouseUp: (e) => {
-          if (e.button === 0)
-            close2();
-        },
-        children: "[Esc Close]"
-      })
-    ]
-  });
-}
-
-// src/client/thread-palette.tsx
-var import_react54 = __toESM(require_react(), 1);
-var oneLine = (value4) => value4.replace(/\s+/g, " ").trim().slice(0, 220);
-function attentionReason(thread, visited, now3) {
-  if (thread.archivedAt || thread.deletedAt || thread.settledOverride === "settled" || thread.lineage.relationshipToParent === "subagent")
-    return;
-  if (thread.snoozedUntil && effectiveSnoozed(presentThreadShell(EnvironmentId.make("t3t"), thread), { now: now3 }))
-    return;
-  const request2 = thread.pendingRuntimeRequest;
-  if (request2?.kind === "user_input")
-    return { priority: 0, label: "Question" };
-  if (request2 && request2.kind !== "dynamic_tool_call" && request2.kind !== "auth_refresh") {
-    return { priority: 0, label: "Approval" };
-  }
-  const badge = threadBadge(thread, visited);
-  if (badge === "? waiting" && !request2)
-    return { priority: 0, label: "Waiting" };
-  if (badge === "\xD7 failed" || badge.startsWith("\u25F7 limited")) {
-    return { priority: 1, label: thread.lastError ? `Failed: ${oneLine(thread.lastError)}` : badge };
-  }
-  if (badge === "\u25CF unread")
-    return { priority: 2, label: "Ready to review" };
-}
-function ThreadPalette({
-  client,
-  mode: mode2,
-  target: target2,
-  actions,
-  close: close2,
-  newThread,
-  attention,
-  openTools,
-  width: width2,
-  height
-}) {
-  const compact2 = useLayout().compact;
-  useClientAtom(client, client.snapshot);
-  const environment2 = useClientAtom(client, client.environment);
-  useClientAtom(client, client.archives);
-  const visited = useClientAtom(client, client.visitedThreads);
-  const [query2, setQuery] = import_react54.useState("");
-  const [cursor, setCursor] = import_react54.useState(0);
-  const [prompt, setPrompt] = import_react54.useState();
-  const [error, setError] = import_react54.useState("");
-  const [busy, setBusy] = import_react54.useState(false);
-  const [matches, setMatches] = import_react54.useState([]);
-  const [loading, setLoading] = import_react54.useState(false);
-  import_react54.useEffect(() => {
-    if (mode2 !== "search")
-      return;
-    let stale = false;
-    const valid = query2.trim().length >= 2;
-    if (!valid)
-      return;
-    const timer = setTimeout(() => {
-      client.search(query2.trim().slice(0, 200)).then((result3) => {
-        if (!stale)
-          setMatches(result3.matches);
-      }).catch(() => {
-        if (!stale)
-          setError("Search failed. Change query to retry.");
-      }).finally(() => {
-        if (!stale)
-          setLoading(false);
-      });
-    }, 180);
-    return () => {
-      stale = true;
-      clearTimeout(timer);
-    };
-  }, [client, mode2, query2]);
-  const threads = allThreads(client);
-  const attentionRows = mode2 === "attention" ? threads.flatMap((thread) => {
-    const reason = attentionReason(thread, visited.get(thread.id), new Date(client.now()).toISOString());
-    return reason ? [{ thread, ...reason }] : [];
-  }).sort((a, b) => a.priority - b.priority || toEpochMillis2(b.thread.updatedAt) - toEpochMillis2(a.thread.updatedAt)) : [];
-  const [details, setDetails] = import_react54.useState({});
-  const requests = JSON.stringify(attentionRows.flatMap(({ thread }) => thread.pendingRuntimeRequest ? [[thread.id, thread.pendingRuntimeRequest.id]] : []));
-  import_react54.useEffect(() => {
-    if (mode2 !== "attention")
-      return;
-    const abort = new AbortController;
-    (async () => {
-      for (const [id2, requestId] of JSON.parse(requests)) {
-        if (abort.signal.aborted)
-          break;
-        const loaded = pendingCard(client.getThread(id2).projection);
-        try {
-          const card = loaded && requestKey(loaded) === requestId ? loaded : pendingCard(await client.fetchThreadProjection(id2, abort.signal));
-          if (!card || requestKey(card) !== requestId || abort.signal.aborted)
-            continue;
-          const detail = card.kind === "question" ? card.item.questions[0]?.question : card.kind === "approval" ? card.item.detail || card.item.reason : undefined;
-          if (detail)
-            setDetails((previous) => ({ ...previous, [requestId]: oneLine(detail) }));
-        } catch {}
-      }
-    })();
-    return () => abort.abort();
-  }, [client, mode2, requests]);
-  const title = mode2 === "attention" ? "Needs you" : mode2 === "search" ? "Cross-thread search" : mode2 === "menu" ? "Thread actions" : "Actions and thread search";
-  const noResults = mode2 === "attention" && !query2 ? "You're caught up" : "No results";
-  const candidates = mode2 === "search" ? matches.map((match10, index4) => ({
-    key: `${match10.threadId}:${index4}`,
-    id: match10.threadId,
-    label: `${threads.find((t2) => t2.id === match10.threadId)?.title ?? match10.threadId} \xB7 ${match10.source}: ${match10.snippet}`
-  })) : mode2 === "attention" ? attentionRows.map(({ thread, label }) => {
-    const request2 = thread.pendingRuntimeRequest;
-    const detail = request2 && details[request2.id];
-    return { key: thread.id, thread, label: `${thread.title} \xB7 ${label}${detail ? `: ${detail}` : ""}` };
-  }) : [
-    ...openTools && mode2 === "palette" ? ["mcp", "skills", "repos", "bookmarks"].filter((page) => page !== "repos" || isMultiRepo(client.registry.get(client.snapshot)?.projects.find((p) => p.id === target2?.projectId))).map((page) => ({
-      key: page,
-      toolPage: page,
-      label: toolTitles[page]
-    })) : [],
-    ...[...threadActions, "undo"].filter((action) => action !== "snooze" && action !== "unsnooze" || environment2?.capabilities.threadSnooze).map((action) => ({
-      key: action,
-      action,
-      label: action === "undo" ? "Undo last action" : action === "snooze" ? "Snooze indefinitely" : `${action === "delete" ? "Delete permanently\u2026" : action[0].toUpperCase() + action.slice(1)}${action === "new" ? " thread" : ""}`
-    })),
-    ...mode2 === "palette" && attention ? [{ key: "attention", action: "attention", label: "Needs you" }] : [],
-    ...mode2 === "palette" ? threads.map((thread) => ({
-      key: thread.id,
-      thread,
-      label: `${thread.archivedAt ? "[archived] " : ""}${thread.title}`
-    })) : []
-  ];
-  const rows = mode2 === "search" ? candidates : candidates.map((row) => ({ row, score: fuzzyScore(row.label, query2) })).filter((entry2) => entry2.score >= 0).sort((a, b) => b.score - a.score).map((entry2) => entry2.row);
-  const index3 = Math.min(cursor, Math.max(0, rows.length - 1));
-  async function execute2(row) {
-    if (busy || !row)
-      return;
-    setError("");
-    if (row.toolPage) {
-      openTools?.(row.toolPage);
-      return;
-    }
-    if (row.action === "attention") {
-      attention?.();
-      return;
-    }
-    if (row.action === "new" && newThread) {
-      newThread();
-      return;
-    }
-    if (row.action === "rename" || row.action === "delete") {
-      setPrompt(row.action);
-      setQuery("");
-      return;
-    }
-    setBusy(true);
-    try {
-      if (row.action === "undo")
-        await actions.undo();
-      else if (row.action)
-        await actions.run(row.action, target2);
-      else if (row.thread || row.id)
-        client.openThread(row.thread?.id ?? row.id);
-      close2();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Action failed");
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function submit() {
-    if (!prompt)
-      return execute2(rows[index3]);
-    if (busy)
-      return;
-    if (prompt === "delete" && query2 !== "DELETE") {
-      setError("Type DELETE to confirm");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    try {
-      await actions.run(prompt, target2, query2, true);
-      close2();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Action failed");
-    } finally {
-      setBusy(false);
-    }
-  }
-  useKeyboard((key5) => {
-    if (key5.defaultPrevented)
-      return;
-    if (key5.name === "escape") {
-      key5.preventDefault();
-      close2();
-    }
-    if (key5.name === "return") {
-      key5.preventDefault();
-      submit();
-    }
-    if (!prompt && (key5.name === "up" || key5.name === "down")) {
-      key5.preventDefault();
-      setCursor(Math.max(0, Math.min(rows.length - 1, index3 + (key5.name === "up" ? -1 : 1))));
-    }
-  });
-  const panelWidth = Math.min(70, width2);
-  const { top: wheelTop, onWheel } = useWheelTop(index3, rows.length + (prompt ? 1000 : 0));
-  if (compact2) {
-    const inner = panelWidth - 2;
-    const titleLines = wrapWords2(prompt === "delete" ? "Permanent delete \xB7 cannot be undone" : prompt === "rename" ? "Rename thread" : title, inner);
-    const targetLines = target2 ? wrapWords2(target2.title, inner) : [];
-    const errorLines = error ? wrapWords2(error, inner) : [];
-    const note = prompt ? "" : loading && !rows.length ? "Searching\u2026" : !rows.length ? mode2 === "search" && query2.length < 2 ? "Enter at least two characters" : noResults : "";
-    const noteLines = note ? wrapWords2(note, inner) : [];
-    const hint = busy ? "Working\u2026" : "\u2191/\u2193 choose \xB7 Enter select \xB7 Esc close";
-    const hintLines = wrapWords2(hint, inner);
-    const fixed = titleLines.length + targetLines.length + 1 + errorLines.length + 1;
-    const { win, hint: showHint } = prompt ? { win: { start: 0, rows: [], last: 0 }, hint: true } : windowWithHint(rows.map((row) => row.label), index3, inner - 2, Math.max(1, height - 2 - fixed - noteLines.length), hintLines.length, wheelTop);
-    return /* @__PURE__ */ import_jsx_runtime.jsx("box", {
-      position: "absolute",
-      left: 0,
-      top: 0,
-      width: "100%",
-      height: "100%",
-      children: /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-        position: "absolute",
-        left: Math.max(0, Math.floor((width2 - panelWidth) / 2)),
-        top: 0,
-        width: panelWidth,
-        height,
-        border: true,
-        borderColor: theme.accent,
-        backgroundColor: theme.canvas,
-        flexDirection: "column",
-        onMouseScroll: onWheel(win.start, win.last),
-        children: [
-          /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-            fg: theme.accent,
-            height: titleLines.length,
-            wrapMode: "none",
-            children: titleLines.join(`
-`)
-          }),
-          target2 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-            fg: theme.muted,
-            height: targetLines.length,
-            wrapMode: "none",
-            children: targetLines.join(`
-`)
-          }),
-          /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-            focused: true,
-            value: query2,
-            placeholderColor: theme.muted,
-            placeholder: prompt === "delete" ? "Type DELETE" : prompt === "rename" ? "New title" : "Type to search\u2026",
-            onInput: (text5) => {
-              setQuery(text5);
-              setCursor(0);
-              setMatches([]);
-              setError("");
-              setLoading(mode2 === "search" && text5.trim().length >= 2);
-            }
-          }),
-          /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-            flexGrow: 1,
-            flexDirection: "column",
-            children: [
-              win.rows.map((lines, offset) => {
-                const row = rows[win.start + offset];
-                const active2 = row === rows[index3];
-                return /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-                  height: lines.length,
-                  wrapMode: "none",
-                  fg: active2 ? theme.strong : theme.text,
-                  bg: active2 ? theme.highlight : undefined,
-                  onMouseUp: (event) => {
-                    if (event.button === 0)
-                      execute2(row);
-                  },
-                  children: rowText(lines, active2)
-                }, row.key);
-              }),
-              noteLines.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-                fg: theme.plain,
-                height: noteLines.length,
-                wrapMode: "none",
-                children: noteLines.join(`
-`)
-              })
-            ]
-          }),
-          errorLines.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-            fg: theme.red,
-            height: errorLines.length,
-            wrapMode: "none",
-            children: errorLines.join(`
-`)
-          }),
-          showHint && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-            fg: theme.muted,
-            height: hintLines.length,
-            wrapMode: "none",
-            children: hintLines.join(`
-`)
-          }),
-          /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-            flexDirection: "row",
-            children: [
-              /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
-                fg: theme.plain,
-                onMouseUp: (e) => {
-                  if (e.button === 0)
-                    submit();
-                },
-                children: [
-                  "[ Enter select ]",
-                  " "
-                ]
-              }),
-              /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-                fg: theme.plain,
-                onMouseUp: (e) => {
-                  if (e.button === 0)
-                    close2();
-                },
-                children: "[ Esc Close ]"
-              })
-            ]
-          })
-        ]
-      })
-    });
-  }
-  const capacity = Math.max(1, height - 12);
-  const visible = [];
-  let used = 0;
-  const desktopStart = mode2 === "attention" && wheelTop !== undefined ? wheelTop : Math.max(0, index3 - 2);
-  for (const row of rows.slice(desktopStart)) {
-    const size6 = wrapName(row.label, panelWidth - 6).length;
-    if (used + size6 > capacity && visible.length)
-      break;
-    visible.push(row);
-    used += size6;
-  }
-  return /* @__PURE__ */ import_jsx_runtime.jsx("box", {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    width: "100%",
-    height: "100%",
-    children: /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-      position: "absolute",
-      left: Math.max(0, Math.floor((width2 - panelWidth) / 2)),
-      top: 2,
-      width: panelWidth,
-      height: Math.max(8, height - 6),
-      onMouseScroll: mode2 === "attention" ? onWheel(desktopStart, Math.max(0, rows.length - 1)) : undefined,
-      border: true,
-      borderColor: theme.accent,
-      backgroundColor: theme.canvas,
-      flexDirection: "column",
-      children: [
-        /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-          fg: theme.accent,
-          children: prompt ? prompt === "delete" ? "Permanent delete \xB7 cannot be undone" : "Rename thread" : title
-        }),
-        target2 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-          fg: theme.muted,
-          children: target2.title
-        }),
-        /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-          focused: true,
-          value: query2,
-          placeholderColor: theme.muted,
-          placeholder: prompt === "delete" ? "Type DELETE" : prompt === "rename" ? "New title" : "Type to search\u2026",
-          onInput: (text5) => {
-            setQuery(text5);
-            setCursor(0);
-            setMatches([]);
-            setError("");
-            setLoading(mode2 === "search" && text5.trim().length >= 2);
-          }
-        }),
-        /* @__PURE__ */ import_jsx_runtime.jsxs("scrollbox", {
-          flexGrow: 1,
-          scrollY: mode2 !== "attention",
-          scrollX: false,
-          children: [
-            !prompt && visible.map((row) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-              fg: row === rows[index3] ? theme.strong : theme.text,
-              bg: row === rows[index3] ? theme.highlight : undefined,
-              onMouseUp: (event) => {
-                if (event.button === 0)
-                  execute2(row);
-              },
-              children: `${row === rows[index3] ? "\u203A " : "  "}${row.label}`
-            }, row.key)),
-            !prompt && !rows.length && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-              fg: theme.plain,
-              children: loading ? "Searching\u2026" : mode2 === "search" && query2.length < 2 ? "Enter at least two characters" : noResults
-            })
-          ]
-        }),
-        /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-          fg: theme.red,
-          children: error
-        }),
-        /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-          fg: theme.muted,
-          children: busy ? "Working\u2026" : "\u2191/\u2193 choose \xB7 Enter select \xB7 Esc close"
-        }),
-        /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-          flexDirection: "row",
-          children: [
-            /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
-              fg: theme.plain,
-              onMouseUp: (e) => {
-                if (e.button === 0)
-                  submit();
-              },
-              children: [
-                "[ Enter select ]",
-                " "
-              ]
-            }),
-            /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-              fg: theme.plain,
-              onMouseUp: (e) => {
-                if (e.button === 0)
-                  close2();
-              },
-              children: "[ Esc Close ]"
-            })
-          ]
-        })
-      ]
-    })
-  });
-}
-
-// src/client/dictation.ts
-var MESSAGE_MS = 6000;
-function createDictation(client, effects, notice = () => {}, messageMs = MESSAGE_MS) {
-  let state2 = "idle";
-  let message = "";
-  let clearTimer;
-  let generation = 0;
-  let capture;
-  let request2;
-  let origin2;
-  let pending = false;
-  let disposed = false;
-  let fallback;
-  const editors = new Map;
-  const listeners = new Set;
-  const emit = () => {
-    for (const listener of listeners)
-      listener();
-  };
-  const update4 = (next2, text5) => {
-    state2 = next2;
-    message = text5;
-    notice(text5);
-    clearTimeout(clearTimer);
-    clearTimer = undefined;
-    if (text5 && (next2 === "idle" || next2 === "error")) {
-      clearTimer = setTimeout(() => {
-        clearTimer = undefined;
-        message = "";
-        emit();
-      }, messageMs);
-      clearTimer.unref?.();
-    }
-    emit();
-  };
-  const failed = (error) => {
-    capture?.cancel();
-    capture = undefined;
-    update4("error", error.message);
-  };
-  function cancel() {
-    if (effects?.toggleDictation)
-      return;
-    generation++;
-    pending = false;
-    capture?.cancel();
-    capture = undefined;
-    request2?.abort();
-    request2 = undefined;
-    update4("idle", "Mic cancelled");
-  }
-  async function toggle(id2) {
-    if (disposed)
-      return;
-    if (effects?.toggleDictation) {
-      if (pending)
-        return;
-      pending = true;
-      try {
-        const result3 = await effects.toggleDictation();
-        if (!disposed)
-          update4(result3.recording ? "recording" : "idle", result3.recording ? `Mic recording \xB7 ${hintFor("dictation")} stop` : "Mic stopped \u2713");
-      } catch {
-        if (!disposed)
-          update4("error", "Mic unavailable; retry when connected.");
-      } finally {
-        pending = false;
-      }
-      return;
-    }
-    if (state2 === "transcribing" || pending) {
-      cancel();
-      return;
-    }
-    const run4 = ++generation;
-    try {
-      if (state2 === "recording" && capture) {
-        const recording = capture;
-        request2 = new AbortController;
-        const signal = request2.signal;
-        update4("transcribing", "Mic transcribing \xB7 press mic again to cancel");
-        const pcm = await recording.stop();
-        if (generation !== run4 || disposed)
-          return;
-        capture = undefined;
-        const text5 = await client.transcribe(pcm, {}, signal);
-        if (generation !== run4 || disposed)
-          return;
-        request2 = undefined;
-        if (text5 && origin2) {
-          const insert = editors.get(origin2);
-          if (insert)
-            insert(text5);
-          else
-            fallback?.(origin2, text5);
-        }
-        update4("idle", text5 ? "Mic transcript added \u2713" : "No speech detected");
-      } else {
-        if (!id2 || !effects?.record)
-          return;
-        origin2 = id2;
-        pending = true;
-        const problem = speechSetupProblem(await client.speechStatus());
-        if (generation !== run4 || disposed)
-          return;
-        if (problem)
-          throw new Error(problem);
-        let reachedLimit = false;
-        let died;
-        const live2 = () => generation === run4 && !disposed && state2 === "recording";
-        const recording = await effects.record({
-          onLimit: () => {
-            reachedLimit = true;
-            if (!pending && live2())
-              toggle();
-          },
-          onFailure: (error) => {
-            died = error;
-            if (!pending && live2())
-              failed(error);
-          }
-        });
-        if (generation !== run4 || disposed) {
-          recording.cancel();
-          return;
-        }
-        capture = recording;
-        pending = false;
-        update4("recording", `Mic recording \xB7 ${hintFor("dictation")} stop`);
-        if (died)
-          failed(died);
-        else if (reachedLimit)
-          toggle();
-      }
-    } catch (error) {
-      if (generation === run4 && !disposed) {
-        capture?.cancel();
-        capture = undefined;
-        request2 = undefined;
-        update4("error", error instanceof Error ? error.message : "Dictation failed");
-      }
-    } finally {
-      if (generation === run4)
-        pending = false;
-    }
-  }
-  return {
-    toggle,
-    cancel,
-    getSnapshot: () => state2,
-    getMessage: () => message,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    setFallback(sink) {
-      fallback = sink;
-      return () => {
-        if (fallback === sink)
-          fallback = undefined;
-      };
-    },
-    register(id2, insert) {
-      editors.set(id2, insert);
-      return () => {
-        if (editors.get(id2) === insert)
-          editors.delete(id2);
-      };
-    },
-    dispose() {
-      cancel();
-      clearTimeout(clearTimer);
-      disposed = true;
-      editors.clear();
-      fallback = undefined;
-      listeners.clear();
-    }
-  };
-}
-
-// src/client/composer.tsx
-var import_react58 = __toESM(require_react(), 1);
-
-// src/client/spell-ui.tsx
-import {
-  SyntaxStyle
-} from "@opentui/core";
-var import_react57 = __toESM(require_react(), 1);
-var HIGHLIGHT_REF = 4242;
-var MAX_SUGGESTIONS = 5;
-function misspellingForCaret(found, caret) {
-  return found.find((m2) => m2.start <= caret && caret <= m2.end) ?? found.find((m2) => m2.start > caret) ?? found[0];
-}
-function useSpellCheck({
-  spell,
-  editor: editor2,
-  root,
-  text: text5,
-  caret,
-  replaceDraft,
-  textActions
-}) {
-  const renderer = useRenderer();
-  const { width: screenWidth, height: screenHeight } = useTerminalDimensions();
-  const [version2, setVersion] = import_react57.useState(0);
-  const [menu, setMenu] = import_react57.useState();
-  const [notice, setNotice] = import_react57.useState("");
-  import_react57.useEffect(() => spell?.subscribe(() => setVersion((v) => v + 1)), [spell]);
-  const style = import_react57.useMemo(() => spell ? SyntaxStyle.fromStyles({ misspelled: { fg: theme.red, underline: true } }, renderer.nativeScene) : undefined, [spell, renderer]);
-  const found = import_react57.useMemo(() => spell?.check(text5) ?? [], [spell, text5, version2]);
-  const open3 = menu ? undefined : found.find((m2) => m2.start <= caret && caret <= m2.end);
-  import_react57.useEffect(() => {
-    const target2 = editor2.current;
-    if (!target2 || !style)
-      return;
-    target2.syntaxStyle = style;
-    target2.removeHighlightsByRef(HIGHLIGHT_REF);
-    const styleId = style.getStyleId("misspelled");
-    if (styleId === null)
-      return;
-    const flat = (offset) => offset - (text5.slice(0, offset).split(`
-`).length - 1);
-    for (const m2 of found)
-      if (m2 !== open3)
-        target2.addHighlightByCharRange({
-          start: flat(m2.start),
-          end: flat(m2.end),
-          styleId,
-          priority: 10,
-          hlRef: HIGHLIGHT_REF
-        });
-  }, [editor2, style, found, open3, text5]);
-  import_react57.useEffect(() => {
-    setMenu(undefined);
-    setNotice("");
-  }, [text5]);
-  const show = import_react57.useCallback((m2, x, y, editing = false) => {
-    const replace = (value4) => {
-      if (!m2 || editor2.current?.plainText.slice(m2.start, m2.end) !== m2.word)
-        return;
-      const current2 = editor2.current.plainText;
-      replaceDraft(current2.slice(0, m2.start) + value4 + current2.slice(m2.end), m2.start + value4.length);
-    };
-    const suggestions = m2 && spell ? spell.suggest(m2.word).slice(0, MAX_SUGGESTIONS) : [];
-    const actions = editing ? textActions?.() ?? [] : [];
-    setMenu({
-      x,
-      y,
-      index: m2 ? suggestions.length ? 0 : 1 : Math.max(0, actions.findIndex((item) => !item.note)),
-      items: [
-        ...m2 && spell ? [
-          ...suggestions.map((value4) => ({ label: value4, run: () => replace(value4) })),
-          ...suggestions.length ? [] : [{ label: "No suggestions", run: () => {}, note: true }],
-          {
-            label: "Add to dictionary",
-            run: () => void spell.add(m2.word).catch((error) => {
-              const code2 = error?.code;
-              setNotice(`Could not save "${m2.word}" to the dictionary${typeof code2 === "string" ? ` (${code2})` : ""}; ` + "it is known until t3t exits.");
-            })
-          },
-          { label: "Ignore", run: () => spell.ignore(m2.word) }
-        ] : [],
-        ...actions
-      ]
-    });
-  }, [spell, editor2, replaceDraft, textActions]);
-  const choose = (index3) => {
-    const item = menu?.items[index3];
-    if (!item || item.note)
-      return;
-    setMenu(undefined);
-    item.run();
-  };
-  return {
-    open: !!menu,
-    notice,
-    onMouseUp(event) {
-      setMenu(undefined);
-      if (event.button !== 2 || !editor2.current)
-        return;
-      const target2 = editor2.current;
-      if (!target2.hasSelection()) {
-        target2.editorView.setLocalSelection(Math.max(0, event.x - target2.x), Math.max(0, event.y - target2.y), Math.max(0, event.x - target2.x), Math.max(0, event.y - target2.y), undefined, undefined, true, false);
-        target2.editorView.resetLocalSelection();
-      }
-      const at = target2.cursorOffset;
-      const m2 = found.find((word) => word.start <= at && at <= word.end);
-      show(m2, event.x, event.y, true);
-    },
-    openAtCaret() {
-      const target2 = editor2.current;
-      const m2 = target2 && misspellingForCaret(found, target2.cursorOffset);
-      if (!target2 || !m2)
-        return false;
-      target2.cursorOffset = m2.start;
-      const cursor = target2.visualCursor;
-      show(m2, target2.x + cursor.visualCol, target2.y + cursor.visualRow);
-      return true;
-    },
-    onKey(key5) {
-      if (!menu)
-        return false;
-      const count = menu.items.length;
-      const move = (by) => {
-        let index3 = menu.index;
-        do
-          index3 = (index3 + by + count) % count;
-        while (menu.items[index3]?.note && index3 !== menu.index);
-        setMenu({ ...menu, index: index3 });
-      };
-      const choices = menu.items.flatMap((item, at) => item.note ? [] : [at]);
-      if (key5.name === "escape")
-        setMenu(undefined);
-      else if (key5.name === "up" || key5.ctrl && key5.name === "p")
-        move(-1);
-      else if (key5.name === "down" || key5.name === "tab" || key5.ctrl && key5.name === "n")
-        move(1);
-      else if (key5.name === "return")
-        choose(menu.index);
-      else if (/^[1-9]$/.test(key5.name) && !key5.ctrl && !key5.meta && Number(key5.name) <= choices.length)
-        choose(choices[Number(key5.name) - 1]);
-      else {
-        setMenu(undefined);
-        return false;
-      }
-      key5.preventDefault();
-      return true;
-    },
-    node: menu && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, {
-      children: [
-        /* @__PURE__ */ import_jsx_runtime.jsx("box", {
-          position: "absolute",
-          left: -(root.current?.x ?? 0),
-          top: -(root.current?.y ?? 0),
-          width: screenWidth,
-          height: screenHeight,
-          zIndex: 19,
-          onMouseDown: () => setMenu(undefined)
-        }),
-        /* @__PURE__ */ import_jsx_runtime.jsx(TextContextMenu, {
-          menu,
-          root,
-          screenWidth,
-          screenHeight,
-          onPick: choose
-        })
-      ]
-    })
-  };
-}
-function TextContextMenu({
-  menu,
-  root,
-  screenWidth,
-  screenHeight,
-  onPick,
-  containOrigin = false
-}) {
-  const width2 = Math.min(screenWidth, Math.max(...menu.items.map((item) => item.label.length)) + 6);
-  const height = Math.min(screenHeight, menu.items.length + 2);
-  const origin2 = root.current ?? { x: 0, y: 0 };
-  const above = menu.y - height >= 0;
-  const left = Math.max(containOrigin ? origin2.x : 0, Math.min(menu.x, screenWidth - width2)) - origin2.x;
-  const top = Math.max(containOrigin ? origin2.y : 0, Math.min(screenHeight - height, above ? menu.y - height : menu.y + 1)) - origin2.y;
-  return /* @__PURE__ */ import_jsx_runtime.jsx("scrollbox", {
-    scrollY: true,
-    position: "absolute",
-    left,
-    top,
-    width: width2,
-    height,
-    border: true,
-    borderStyle: "rounded",
-    borderColor: theme.accent,
-    backgroundColor: theme.canvas,
-    flexDirection: "column",
-    zIndex: 20,
-    onMouseDown: (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-    },
-    children: menu.items.map((item, i) => {
-      const number3 = menu.items.slice(0, i).filter((other) => !other.note).length + 1;
-      return /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-        height: 1,
-        selectable: false,
-        fg: item.note ? theme.muted : i === menu.index ? theme.accent : theme.text,
-        bg: i === menu.index ? theme.highlight : undefined,
-        onMouseUp: (event) => {
-          if (event.button === 0)
-            onPick(i);
-        },
-        children: ` ${item.note || number3 > 9 ? " " : number3} ${item.label}`
-      }, i);
-    })
-  });
-}
-
-// src/client/composer.tsx
-import { decodePasteBytes as decodePasteBytes4 } from "@opentui/core";
 
 // vendor/t3/packages/shared/src/composerTrigger.ts
 function encodeMarkdownLinkDestination(path) {
@@ -179768,6 +177585,7 @@ function collectComposerContextReferences(text9) {
   }
   return occurrences;
 }
+var ATTACHMENT_ONLY_BOOTSTRAP_PROMPT = "[User attached one or more files without additional text. Respond using the conversation context and the attached files.]";
 function replaceComposerContextReferences(text9, replace2) {
   let result3 = "";
   let cursor = 0;
@@ -180853,12 +178671,21 @@ function tagMessage(tag2, text9) {
     return text9;
   return text9.trim() ? `${tag2} ${text9}` : tag2;
 }
+var composers = new WeakMap;
+function composerFor(client) {
+  let composer = composers.get(client);
+  if (!composer)
+    composers.set(client, composer = createComposer(client, client.boundary.drafts));
+  return composer;
+}
 function createComposer(client, storage) {
   const images = exports_Atom.make({}).pipe(exports_Atom.keepAlive);
   const drafts = exports_Atom.make({}).pipe(exports_Atom.keepAlive);
   const error = exports_Atom.make("").pipe(exports_Atom.keepAlive);
   const busy = exports_Atom.make(false).pipe(exports_Atom.keepAlive);
   const shortcut = exports_Atom.make("enter").pipe(exports_Atom.keepAlive);
+  const queue = exports_Atom.make({ index: 0 }).pipe(exports_Atom.keepAlive);
+  const setQueue = (patch3) => client.registry.set(queue, { ...client.registry.get(queue), ...patch3 });
   let writes = Promise.resolve();
   let lastSaved;
   const ready = storage?.read().then((saved) => {
@@ -180963,6 +178790,13 @@ function createComposer(client, storage) {
           ...client.registry.get(images)[id2] ?? [],
           { key: crypto.randomUUID(), bytes: file2.bytes, upload }
         ]
+      });
+    },
+    restoreAttachment(id2, file2) {
+      const { bytes: bytes2, ...upload } = file2;
+      client.registry.set(images, {
+        ...client.registry.get(images),
+        [id2]: [...client.registry.get(images)[id2] ?? [], { key: crypto.randomUUID(), bytes: bytes2, upload }]
       });
     },
     replaceImage(id2, key5, bytes2) {
@@ -181073,6 +178907,22 @@ function createComposer(client, storage) {
         targetRunId: target2.id
       });
     },
+    queue,
+    nextQueued: () => setQueue({ index: client.registry.get(queue).index + 1 }),
+    leaveQueuedEdit: () => setQueue({ edit: undefined }),
+    queuedText(id2, run4) {
+      const messages = client.getThread(id2).projection?.messages;
+      return messages?.find((message) => message.id === run4.userMessageId)?.text ?? "";
+    },
+    editQueued(id2, run4) {
+      setQueue({ edit: run4.id });
+      setDraft(id2, this.queuedText(id2, run4));
+    },
+    removeQueued(id2, runId) {
+      this.cancel(id2, runId);
+      if (client.registry.get(queue).edit === runId)
+        setQueue({ edit: undefined });
+    },
     cancel(id2, runId) {
       return command2({
         type: "queued-run.cancel",
@@ -181083,6 +178933,2522 @@ function createComposer(client, storage) {
     }
   };
 }
+
+// src/client/message-actions.ts
+var LINK_LIMIT = 8000;
+var withoutAttachments = (text9) => text9.replace(/^!\[[^\]\n]*\]\(t3t-[a-z]+:.*\)$/gm, "");
+function typedPrompt(text9) {
+  const plain = replaceComposerContextReferences(withoutAttachments(text9), (ref) => ref.kind === "response" || ref.kind === "file" || ref.kind === "image" ? "" : ref.label).trim().replace(/^<from [^>\n]*>\s*/, "");
+  return plain === ATTACHMENT_ONLY_BOOTSTRAP_PROMPT ? "" : plain;
+}
+var copyText = (text9) => replaceComposerContextReferences(withoutAttachments(text9), (ref) => ref.label).trim();
+function promptLink(text9) {
+  const prompt = typedPrompt(text9);
+  if (!prompt || prompt.length > LINK_LIMIT)
+    return null;
+  const url = new URL("/new", DEFAULT_HOSTED_APP_URL);
+  url.searchParams.set("prompt", prompt);
+  return url.toString();
+}
+function availableTurnCounts(projection) {
+  const available = new Set;
+  const session = projection.providerThreads.find((t2) => t2.id === projection.thread.activeProviderThreadId);
+  if (!session?.providerSessionId || session.providerInstanceId !== projection.thread.modelSelection.instanceId)
+    return available;
+  available.add(0);
+  for (const run4 of projection.runs) {
+    if (run4.activeAttemptId === null)
+      continue;
+    const turns = projection.providerTurns.filter((t2) => t2.runAttemptId === run4.activeAttemptId);
+    const attempt2 = projection.attempts.find((a) => a.id === run4.activeAttemptId);
+    const turn = turns.toSorted((a, b) => b.ordinal - a.ordinal)[0] ?? projection.providerTurns.find((t2) => t2.id === attempt2?.providerTurnId);
+    if (turn?.providerThreadId === session.id)
+      available.add(run4.ordinal);
+  }
+  return available;
+}
+var UNSETTLED = new Set(["preparing", "queued", "starting", "running", "waiting"]);
+function rewindTargets(projection, hasMoreHistory) {
+  const targets2 = new Map;
+  if (!projection.checkpoints?.length || !projection.providerThreads?.length)
+    return targets2;
+  const turnCounts = new Map(deriveThreadCheckpointSummaries(projection).filter((c2) => c2.status !== "stale").map((c2) => [c2.runId, c2.checkpointTurnCount]));
+  const available = availableTurnCounts(projection);
+  const fromStart = !hasMoreHistory && revertCheckpoint(projection, 0) !== undefined;
+  const byRun = new Map;
+  let previous3 = null;
+  for (const { item, visibility, sourceThreadId, sourceItemId } of projection.visibleTurnItems) {
+    if (visibility === "inherited" || item.runId === null)
+      continue;
+    if (!byRun.has(item.runId)) {
+      byRun.set(item.runId, previous3 === null ? fromStart ? 0 : undefined : turnCounts.get(previous3));
+      previous3 = item.runId;
+    }
+    if (item.type !== "user_message")
+      continue;
+    if (item.inputIntent !== "turn_start" && item.inputIntent !== "queued_turn")
+      continue;
+    if (projection.runs.some((r) => r.id === item.runId && UNSETTLED.has(r.status)))
+      continue;
+    const target2 = byRun.get(item.runId);
+    if (target2 !== undefined && available.has(target2))
+      targets2.set(`${sourceThreadId}/${sourceItemId}`, target2);
+  }
+  return targets2;
+}
+function canFork(row) {
+  const item = row.item;
+  return item.type === "assistant_message" && item.runId !== null && item.status === "completed";
+}
+function revertCheckpoint(projection, turnCount) {
+  const repositories = repositoryCheckpointScopeIds(projection.checkpointScopes);
+  return projection.checkpoints.findLast((c2) => !repositories.has(c2.scopeId) && c2.status !== "stale" && (turnCount === 0 ? c2.ordinalWithinScope === 0 && c2.appRunOrdinal === null : c2.appRunOrdinal === turnCount));
+}
+function planRewind(client, threadId, itemId) {
+  const { projection, history } = client.getThread(threadId);
+  const row = projection?.visibleTurnItems.find((r) => String(r.sourceItemId) === itemId);
+  const turnCount = projection && row ? rewindTargets(projection, history.hasMoreHistory).get(`${row.sourceThreadId}/${row.sourceItemId}`) : undefined;
+  if (!projection || row?.item.type !== "user_message" || turnCount === undefined)
+    throw new Error("This message cannot be edited from here");
+  const provider2 = client.registry.get(client.providers).find((p) => p.instanceId === projection.thread.modelSelection.instanceId);
+  if (provider2?.supportsConversationRollback === false)
+    throw new Error("This provider does not support reverting conversation history. Start a new thread instead.");
+  if (composerFor(client).active(threadId))
+    throw new Error("Interrupt the current turn before reverting checkpoints.");
+  const checkpoint = revertCheckpoint(projection, turnCount);
+  if (!checkpoint)
+    throw new Error("No checkpoint to rewind to");
+  const restoreFiles = projection.thread.worktreePath !== null && checkpoint.status === "ready" && rewindFileRestore({ projection, checkpoint, taskFolder: undefined }) === "files";
+  const pending2 = client.registry.get(composerFor(client).images)[threadId]?.length ?? 0;
+  if (pending2 + (row.item.attachments?.length ?? 0) > 8)
+    throw new Error("Make room for this message's attachments in the composer before rewinding.");
+  return { item: row.item, turnCount, checkpoint, restoreFiles };
+}
+async function rewind(client, threadId, itemId, restoreFiles, timeoutMs = 120000) {
+  const plan = planRewind(client, threadId, itemId);
+  if (restoreFiles && !plan.restoreFiles)
+    throw new Error("Files cannot be restored for this thread");
+  const composer = composerFor(client);
+  const attachments = await Promise.all((plan.item.attachments ?? []).map(async (a) => {
+    if (a.type !== "image" && a.type !== "file")
+      throw new Error("This message has an attachment that cannot be restored.");
+    const response = await fetch(await client.pageUrl(a.id, a.mimeType), {
+      signal: AbortSignal.timeout(30000)
+    });
+    if (!response.ok)
+      throw new Error(`Could not restore attachment: ${a.name}`);
+    return {
+      type: a.type === "image" ? "image" : "file",
+      name: a.name,
+      mimeType: a.mimeType,
+      bytes: new Uint8Array(await response.arrayBuffer())
+    };
+  }));
+  const commandId = CommandId.make(crypto.randomUUID());
+  let unsubscribe2 = () => {};
+  let timer;
+  const done4 = new Promise((resolve9, reject) => {
+    const inspect2 = () => {
+      const now3 = client.getThread(threadId).projection;
+      const failure3 = now3?.thread.rollbackFailure;
+      if (failure3?.requestId === commandId)
+        reject(new Error(failure3.message));
+      else if (now3?.runs.some((run4) => run4.id === plan.item.runId && run4.status === "rolled_back"))
+        resolve9();
+    };
+    unsubscribe2 = client.registry.subscribe(client.transcripts, inspect2);
+    timer = setTimeout(() => reject(new Error("The rewind was not confirmed; check the thread")), timeoutMs);
+  });
+  done4.catch(() => {});
+  try {
+    await client.dispatch({
+      type: "checkpoint.rollback",
+      commandId,
+      threadId,
+      scopeId: plan.checkpoint.scopeId,
+      checkpointId: plan.checkpoint.id,
+      restoreFiles
+    });
+    await done4;
+  } finally {
+    clearTimeout(timer);
+    unsubscribe2();
+  }
+  const restored = typedPrompt(plan.item.text);
+  const draft = client.registry.get(composer.drafts)[threadId] ?? "";
+  if (restored)
+    composer.setDraft(threadId, draft ? `${draft}
+
+${restored}` : restored);
+  for (const attachment of attachments)
+    composer.restoreAttachment(threadId, attachment);
+}
+async function forkFrom(client, threadId, itemId) {
+  const projection = client.getThread(threadId).projection;
+  const row = projection?.visibleTurnItems.find((r) => String(r.sourceItemId) === itemId);
+  if (!projection || !row || !canFork(row) || row.item.runId === null)
+    throw new Error("Fork needs a finished response");
+  const target2 = ThreadId.make(crypto.randomUUID());
+  await client.dispatch({
+    type: "thread.fork",
+    commandId: CommandId.make(crypto.randomUUID()),
+    sourceThreadId: row.sourceThreadId,
+    targetThreadId: target2,
+    sourcePoint: { type: "run", runId: row.item.runId },
+    title: `${projection.thread.title} fork`,
+    createdBy: "user",
+    creationSource: "web"
+  });
+  client.openThread(target2);
+  return target2;
+}
+
+// src/client/queued-messages.tsx
+var TEXT_ROWS = 3;
+function queuedLayout(client, id2, width2, height) {
+  const composer = composerFor(client);
+  const queued = composer.queued(id2);
+  const { index: index4, edit } = client.registry.get(composer.queue);
+  const selected = queued.length ? index4 % queued.length : 0;
+  const shown = height < 30 ? 1 : 2;
+  const first = Math.max(0, Math.min(selected, queued.length - shown));
+  const inner = Math.max(1, Math.min(Math.floor(width2 * 0.75), width2 - 2) - 4);
+  const bubbles = queued.slice(first, first + shown).map((run4, offset) => {
+    const wrapped = Bun.wrapAnsi(copyText(composer.queuedText(id2, run4)), inner, { hard: true }).split(`
+`);
+    const lines = wrapped.slice(0, TEXT_ROWS);
+    if (wrapped.length > TEXT_ROWS)
+      lines[TEXT_ROWS - 1] = `${lines[TEXT_ROWS - 1].slice(0, inner - 1)}\u2026`;
+    return {
+      run: run4,
+      lines,
+      width: Math.max(1, ...lines.map((line) => Bun.stringWidth(line))) + 4,
+      selected: first + offset === selected,
+      editing: run4.id === edit
+    };
+  });
+  const hidden = queued.length - bubbles.length;
+  const rows = bubbles.reduce((sum3, bubble2) => sum3 + bubble2.lines.length + 3, hidden ? 1 : 0);
+  return { bubbles, hidden, rows };
+}
+function QueuedMessages({
+  client,
+  id: id2,
+  width: width2,
+  height,
+  enabled,
+  onEdit
+}) {
+  const composer = composerFor(client);
+  useClientAtom(client, client.transcripts);
+  useClientAtom(client, composer.queue);
+  const { bubbles, hidden, rows } = queuedLayout(client, id2, width2, height);
+  if (!rows)
+    return null;
+  const tap5 = (action) => (event) => {
+    if (enabled && event.button === 0)
+      action();
+  };
+  const button2 = (label, action) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+    selectable: false,
+    flexShrink: 0,
+    fg: theme.accent,
+    onMouseUp: tap5(action),
+    children: label
+  });
+  return /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+    flexDirection: "column",
+    alignItems: "flex-end",
+    height: rows,
+    flexShrink: 0,
+    paddingRight: 1,
+    children: [
+      bubbles.map(({ run: run4, lines, width: width3, selected, editing }) => /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+        flexDirection: "column",
+        alignItems: "flex-end",
+        flexShrink: 0,
+        children: [
+          /* @__PURE__ */ import_jsx_runtime.jsx("box", {
+            border: true,
+            borderStyle: "rounded",
+            borderColor: selected ? theme.accent : theme.border,
+            width: width3,
+            height: lines.length + 2,
+            paddingX: 1,
+            children: /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+              height: lines.length,
+              wrapMode: "none",
+              fg: theme.plain,
+              children: lines.join(`
+`)
+            })
+          }),
+          /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+            flexDirection: "row",
+            columnGap: 1,
+            height: 1,
+            children: [
+              /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+                selectable: false,
+                fg: theme.muted,
+                children: editing ? "Editing in the composer" : "Queued"
+              }),
+              editing ? button2("[cancel]", () => composer.leaveQueuedEdit()) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, {
+                children: [
+                  button2("[send now]", () => void composer.promote(id2, run4.id)),
+                  button2("[edit]", () => {
+                    composer.editQueued(id2, run4);
+                    onEdit?.();
+                  }),
+                  button2("[remove]", () => composer.removeQueued(id2, run4.id))
+                ]
+              })
+            ]
+          })
+        ]
+      }, run4.id)),
+      hidden > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        fg: theme.muted,
+        children: `+${hidden} more queued \xB7 Ctrl+j next`
+      })
+    ]
+  });
+}
+
+// src/client/terminal.tsx
+var import_react47 = __toESM(require_react(), 1);
+import { decodePasteBytes as decodePasteBytes3 } from "@opentui/core";
+var import_headless2 = __toESM(require_xterm_headless(), 1);
+function TerminalPanel({
+  client,
+  threadId,
+  cwd,
+  worktreePath,
+  enabled,
+  queuedRun,
+  onRunDone,
+  width: width2,
+  height,
+  close: close2
+}) {
+  const cols = Math.max(2, width2);
+  const rows = Math.max(1, height - 1);
+  const size6 = import_react47.useRef({ cols, rows });
+  size6.current = { cols, rows };
+  const live2 = useClientAtom(client, client.status) === "live";
+  const term = import_react47.useRef(undefined);
+  const session = import_react47.useRef(undefined);
+  const [state2, setState] = import_react47.useState("connecting");
+  const [label, setLabel] = import_react47.useState("");
+  const [error, setError] = import_react47.useState("");
+  const [retry5, setRetry] = import_react47.useState(0);
+  const [frame, setFrame] = import_react47.useState(0);
+  import_react47.useEffect(() => {
+    if (!threadId || !cwd || !live2 || !client.terminalAvailable)
+      return;
+    const screen2 = new import_headless2.Terminal({ ...size6.current, scrollback: 5000, allowProposedApi: true });
+    term.current = screen2;
+    let timer;
+    let active2 = true;
+    const paint = () => {
+      timer ??= setTimeout(() => {
+        timer = undefined;
+        if (active2)
+          setFrame((n2) => n2 + 1);
+      }, 16);
+    };
+    let replaying = false;
+    const replay = (history) => {
+      replaying = true;
+      screen2.reset();
+      screen2.write(history, () => {
+        replaying = false;
+        paint();
+      });
+    };
+    setState("connecting");
+    setError("");
+    const attached = client.terminal({
+      threadId,
+      terminalId: DEFAULT_TERMINAL_ID,
+      cwd,
+      worktreePath,
+      ...size6.current,
+      restartIfNotRunning: true
+    }, (event) => {
+      if (!active2)
+        return;
+      if (event.type === "snapshot" || event.type === "restarted") {
+        replay(event.snapshot.history);
+        setLabel(event.snapshot.label);
+        setError("");
+        setState(event.snapshot.status === "exited" ? "exited" : "running");
+      } else if (event.type === "output")
+        screen2.write(event.data, paint);
+      else if (event.type === "exited")
+        setState("exited");
+      else if (event.type === "closed")
+        setState("closed");
+      else if (event.type === "error")
+        setError(event.message);
+      else if (event.type === "activity")
+        setLabel(event.label);
+      else {
+        screen2.clear();
+        paint();
+      }
+    }, (failure3) => {
+      if (active2)
+        setState(failure3 ? "disconnected" : "closed");
+    });
+    session.current = attached;
+    const answers = screen2.onData((data) => {
+      if (!replaying)
+        attached.send({ kind: "write", data });
+    });
+    return () => {
+      active2 = false;
+      clearTimeout(timer);
+      answers.dispose();
+      attached.stop();
+      screen2.dispose();
+      term.current = undefined;
+      session.current = undefined;
+    };
+  }, [client, threadId, cwd, worktreePath, live2, retry5]);
+  import_react47.useEffect(() => {
+    const screen2 = term.current;
+    if (!screen2 || screen2.cols === cols && screen2.rows === rows)
+      return;
+    screen2.resize(cols, rows);
+    setFrame((n2) => n2 + 1);
+    const timer = setTimeout(() => session.current?.send({ kind: "resize", cols, rows }), 80);
+    return () => clearTimeout(timer);
+  }, [cols, rows]);
+  const restart = () => {
+    if (state2 === "exited" && cwd)
+      session.current?.send({ kind: "restart", cwd, worktreePath, cols, rows });
+    else if (state2 !== "running")
+      setRetry((n2) => n2 + 1);
+  };
+  const write = (data) => {
+    term.current?.scrollToBottom();
+    for (let at = 0;at < data.length; at += 32768)
+      session.current?.send({ kind: "write", data: data.slice(at, at + 32768) });
+  };
+  const pasteText = (text9) => write(term.current?.modes.bracketedPasteMode ? `\x1B[200~${text9}\x1B[201~` : text9.replace(/\r?\n/g, "\r"));
+  import_react47.useEffect(() => {
+    if (!queuedRun)
+      return;
+    if (queuedRun.threadId !== threadId)
+      return onRunDone?.(queuedRun.id);
+    if (state2 !== "running")
+      return;
+    pasteText(queuedRun.text.trimEnd());
+    write("\r");
+    onRunDone?.(queuedRun.id);
+  }, [queuedRun, state2, threadId]);
+  useKeyboard((key5) => {
+    if (!enabled || key5.defaultPrevented || key5.meta || key5.eventType === "release")
+      return;
+    key5.preventDefault();
+    if (state2 !== "running") {
+      if (key5.name === "return")
+        restart();
+      return;
+    }
+    const data = encodeKey(key5, !!term.current?.modes.applicationCursorKeysMode);
+    if (data)
+      write(data);
+  });
+  usePaste((event) => {
+    if (!enabled || state2 !== "running")
+      return;
+    event.preventDefault();
+    const text9 = decodePasteBytes3(event.bytes);
+    if (!text9)
+      return;
+    pasteText(text9);
+  });
+  const screen = import_react47.useMemo(() => term.current ? screenText(term.current, enabled && state2 === "running") : undefined, [frame, enabled, state2, cols, rows]);
+  const button2 = (text9, action) => /* @__PURE__ */ import_jsx_runtime.jsx("box", {
+    marginLeft: 1,
+    onMouseUp: (event) => {
+      if (event.button === 0)
+        action();
+    },
+    children: /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+      fg: theme.accent,
+      selectable: false,
+      children: text9
+    })
+  });
+  const blocked = !client.terminalAvailable ? "Terminal is off in read-only mode." : !threadId ? "Select a thread." : !cwd ? "This thread has no workspace." : !live2 ? "Offline. The terminal returns when the server does." : "";
+  return /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+    flexDirection: "column",
+    flexGrow: 1,
+    minHeight: 0,
+    onMouseScroll: (event) => {
+      if (!term.current)
+        return;
+      term.current.scrollLines(event.scroll?.direction === "up" ? -3 : 3);
+      setFrame((n2) => n2 + 1);
+    },
+    children: [
+      /* @__PURE__ */ import_jsx_runtime.jsx("box", {
+        height: rows,
+        flexShrink: 0,
+        overflow: "hidden",
+        children: blocked ? /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+          fg: theme.plain,
+          children: blocked
+        }) : screen && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+          fg: theme.plain,
+          content: screen,
+          wrapMode: "none"
+        })
+      }),
+      /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+        height: 1,
+        flexShrink: 0,
+        flexDirection: "row",
+        children: [
+          /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.muted,
+            flexShrink: 1,
+            wrapMode: "none",
+            children: blocked ? "" : error || (state2 === "running" ? `${label || "shell"} \xB7 ${hintFor("leave")} leaves` : state2 === "connecting" ? "Connecting\u2026" : state2 === "exited" ? "Shell exited \xB7 Enter restarts" : state2 === "closed" ? "Terminal closed \xB7 Enter reopens" : "Disconnected \xB7 Enter retries")
+          }),
+          !blocked && state2 !== "running" && state2 !== "connecting" && button2("[Restart]", restart),
+          button2("[Close]", close2)
+        ]
+      })
+    ]
+  });
+}
+
+// src/client/files.tsx
+var import_react50 = __toESM(require_react(), 1);
+
+// src/client/image-preview.tsx
+var import_react49 = __toESM(require_react(), 1);
+var loadedRemote = new Set;
+function ImagePreview({
+  image: image3,
+  width: width2,
+  effects,
+  cwd,
+  select: select2,
+  selected,
+  hover,
+  unhover,
+  perform,
+  visibleHeight
+}) {
+  const kind = mediaKind(image3.source);
+  const [bytes2, setBytes] = import_react49.useState();
+  const [info, setInfo] = import_react49.useState();
+  const [failed, setFailed] = import_react49.useState(false);
+  const [, consent] = import_react49.useState(0);
+  const remote2 = isRemoteSource(image3.source);
+  const drawable = media().rung !== "none";
+  const allowed = !remote2 || drawable && loadedRemote.has(image3.source);
+  const load = kind === "image" && allowed ? effects?.loadImage : undefined;
+  const inspect2 = kind === "image" ? undefined : effects?.inspectMedia;
+  import_react49.useEffect(() => {
+    let active2 = true;
+    setBytes(undefined);
+    setInfo(undefined);
+    setFailed(false);
+    const failure3 = () => {
+      if (active2)
+        setFailed(true);
+    };
+    load?.(image3.source, cwd).then((value4) => {
+      if (active2)
+        setBytes(value4);
+    }, failure3);
+    inspect2?.(image3.source, cwd).then((value4) => {
+      if (active2)
+        setInfo(value4);
+    }, failure3);
+    return () => {
+      active2 = false;
+    };
+  }, [image3.source, load, inspect2, cwd]);
+  const cells = image3.source.startsWith("t3t-page:") ? width2 : Math.min(width2, Math.max(34, image3.height * 4));
+  const left = image3.right ? width2 - cells : 0;
+  const inner = { width: Math.max(1, cells - 4), height: Math.max(1, image3.height - 2) };
+  const size6 = info?.size ?? fileSource(image3.source)?.size;
+  const askToLoad = kind === "image" && remote2 && drawable && !allowed && !!effects?.loadImage;
+  const label = `[${kind} ${image3.alt}]${failed ? " (unavailable)" : kind === "image" && !allowed ? " (remote)" : ""}`;
+  const detail = mediaDetail({ ...info, size: size6 });
+  return /* @__PURE__ */ import_jsx_runtime.jsx("box", {
+    height: visibleHeight,
+    flexShrink: 0,
+    width: width2,
+    children: /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+      position: "absolute",
+      top: -image3.offset,
+      left,
+      width: cells,
+      height: image3.height,
+      flexDirection: "column",
+      border: true,
+      borderStyle: "rounded",
+      borderColor: theme.muted,
+      backgroundColor: selected ? theme.highlight : undefined,
+      onMouseOver: hover,
+      onMouseMove: hover,
+      onMouseOut: unhover,
+      children: [
+        /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+          position: "absolute",
+          top: -1,
+          right: 1,
+          height: 1,
+          flexDirection: "row",
+          children: [
+            askToLoad ? /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+              selectable: false,
+              fg: theme.accent,
+              attributes: 1,
+              onMouseUp: (event) => {
+                if (event.button !== 0 || event.modifiers.shift)
+                  return;
+                loadedRemote.add(image3.source);
+                consent((n2) => n2 + 1);
+              },
+              children: "[load] "
+            }) : null,
+            mediaActions(effects, kind).map((action) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+              selectable: false,
+              fg: theme.accent,
+              attributes: 1,
+              onMouseUp: (event) => {
+                if (event.button === 0 && !event.modifiers.shift)
+                  perform?.(action);
+              },
+              children: `[${action}] `
+            }, action))
+          ]
+        }),
+        effects?.prepareChatSave && perform && (!remote2 || kind === "image") && /* @__PURE__ */ import_jsx_runtime.jsx("box", {
+          position: "absolute",
+          bottom: -1,
+          right: 1,
+          height: 1,
+          children: /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.accent,
+            bg: theme.canvas,
+            selectable: false,
+            onMouseUp: (event) => {
+              if (event.button === 0 && !event.modifiers.shift)
+                perform("save to laptop");
+            },
+            children: "[Save to laptop]"
+          })
+        }),
+        kind === "image" ? /* @__PURE__ */ import_jsx_runtime.jsx(InlineImage, {
+          bytes: failed ? undefined : bytes2,
+          width: inner.width,
+          height: inner.height,
+          select: select2,
+          fallback: label
+        }) : kind === "video" && info?.poster && media().rung !== "none" && inner.height > 1 ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, {
+          children: [
+            /* @__PURE__ */ import_jsx_runtime.jsx(InlineImage, {
+              bytes: info.poster,
+              width: inner.width,
+              height: inner.height - 1,
+              select: select2,
+              fallback: label
+            }),
+            /* @__PURE__ */ import_jsx_runtime.jsx(MediaPlaceholder, {
+              label,
+              detail,
+              select: select2
+            })
+          ]
+        }) : /* @__PURE__ */ import_jsx_runtime.jsx(MediaPlaceholder, {
+          label,
+          detail,
+          select: select2
+        })
+      ]
+    })
+  });
+}
+function MediaPlaceholder({
+  label,
+  detail,
+  select: select2
+}) {
+  const click = (event) => {
+    if (event.button === 0 && !event.modifiers.shift)
+      select2?.();
+  };
+  return /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+    flexDirection: "row",
+    flexShrink: 0,
+    height: 1,
+    onMouseUp: click,
+    children: [
+      /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        fg: theme.accent,
+        selectable: false,
+        children: label
+      }),
+      detail ? /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        fg: theme.muted,
+        selectable: false,
+        children: ` ${detail}`
+      }) : null
+    ]
+  });
+}
+function InlineImage({
+  bytes: bytes2,
+  width: width2,
+  height,
+  select: select2,
+  fallback = "[image]"
+}) {
+  const { rung, hint } = media();
+  const [failed, setFailed] = import_react49.useState(false);
+  import_react49.useEffect(() => setFailed(false), [bytes2]);
+  import_react49.useEffect(() => {
+    if (hint)
+      mediaFellBack();
+  }, [hint]);
+  const click = (event) => {
+    if (event.button === 0 && !event.modifiers.shift)
+      select2?.();
+  };
+  if (bytes2 && !failed && rung !== "none")
+    return /* @__PURE__ */ import_jsx_runtime.jsx("image", {
+      source: bytes2,
+      protocol: rung,
+      fit: "fit",
+      width: width2,
+      height,
+      onMouseUp: click,
+      onError: () => setFailed(true)
+    });
+  const known = bytes2 && imageSize(bytes2);
+  const detail = bytes2 && !failed ? mediaDetail({ ...known, size: bytes2.length }) : "";
+  return /* @__PURE__ */ import_jsx_runtime.jsx("box", {
+    width: width2,
+    height,
+    overflow: "hidden",
+    flexShrink: 0,
+    children: /* @__PURE__ */ import_jsx_runtime.jsx(MediaPlaceholder, {
+      label: fallback,
+      detail,
+      select: select2
+    })
+  });
+}
+
+// src/client/files.tsx
+var isImage = (path2) => /\.(png|jpe?g|gif|webp)$/i.test(path2);
+function FilesPanel({
+  api,
+  edit,
+  cwd,
+  path: path2,
+  enabled,
+  effects,
+  close: close2,
+  height,
+  width: width2 = 30,
+  peekDelay = 80
+}) {
+  const renderer = useRenderer();
+  import_react50.useEffect(() => {
+    const refresh2 = () => {
+      loads.current.clear();
+      setRetry((n2) => n2 + 1);
+    };
+    renderer.on("focus", refresh2);
+    return () => {
+      renderer.off("focus", refresh2);
+    };
+  }, [renderer]);
+  const [mode2, setMode] = import_react50.useState("tree");
+  const [query2, setQuery] = import_react50.useState("");
+  const [draft, setDraft] = import_react50.useState("");
+  const [editing, setEditing] = import_react50.useState(false);
+  const [expanded, setExpanded] = import_react50.useState([]);
+  const [rows, setRows] = import_react50.useState([]);
+  const [index4, setIndex] = import_react50.useState(0);
+  const [file2, setFile] = import_react50.useState();
+  const [line, setLine] = import_react50.useState(0);
+  const [preview2, setPreview] = import_react50.useState();
+  const [peeking, setPeeking] = import_react50.useState(true);
+  const [peek4, setPeek] = import_react50.useState();
+  const [loading, setLoading] = import_react50.useState(false);
+  const [error, setError] = import_react50.useState("");
+  const [notice, setNotice] = import_react50.useState("");
+  const [saveTarget, setSaveTarget] = import_react50.useState();
+  const [saveNotice, setSaveNotice] = import_react50.useState("");
+  const [saving, setSaving] = import_react50.useState(false);
+  const saveBusy = import_react50.useRef(false);
+  const [retry5, setRetry] = import_react50.useState(0);
+  const readGeneration = import_react50.useRef(0);
+  const listings = import_react50.useRef(new Map);
+  const lastView = import_react50.useRef("");
+  const loads = import_react50.useRef(new Map);
+  const loadImage = effects?.loadImage;
+  const load = (target2) => {
+    const key5 = `${cwd}\x00${target2}`;
+    const known = loads.current.get(key5);
+    if (known)
+      return known;
+    const kind = mediaKind(target2);
+    const fresh = kind === "video" || kind === "audio" ? Promise.resolve({ media: kind }) : isImage(target2) && loadImage ? loadImage(target2, cwd).then((image3) => ({ image: image3 })) : api.read({ cwd, relativePath: target2 }).then((text9) => ({ text: text9 }));
+    if (loads.current.size >= 32)
+      loads.current.delete(loads.current.keys().next().value);
+    loads.current.set(key5, fresh);
+    fresh.catch(() => loads.current.delete(key5));
+    return fresh;
+  };
+  import_react50.useEffect(() => {
+    listings.current.clear();
+    loads.current.clear();
+    setExpanded([]);
+    setFile(undefined);
+    setPreview(undefined);
+    setQuery("");
+    setMode("tree");
+  }, [cwd]);
+  import_react50.useEffect(() => {
+    if (path2) {
+      setFile(path2.replace(/:\d+(?::\d+)?$/, ""));
+      setLine(Math.max(0, Number(path2.match(/:(\d+)(?::\d+)?$/)?.[1] ?? 1) - 1));
+    }
+  }, [path2, cwd]);
+  import_react50.useEffect(() => {
+    if (!cwd)
+      return;
+    let current2 = true;
+    setLoading(true);
+    setError("");
+    const view = `${cwd}\x00${mode2}\x00${query2}`;
+    if (view !== lastView.current) {
+      lastView.current = view;
+      setRows([]);
+      setIndex(0);
+    }
+    const load2 = async () => {
+      if (mode2 === "search") {
+        if (!query2)
+          return { rows: [], truncated: false };
+        const result3 = await api.search({
+          cwd,
+          query: query2,
+          limit: 100,
+          caseSensitive: false,
+          wholeWord: false,
+          useRegex: false
+        });
+        return {
+          rows: result3.matches.map((m2) => ({
+            path: m2.path,
+            kind: "file",
+            icon: fileIcon(m2.path),
+            label: `${m2.path}:${m2.lineNumber} ${m2.lineContent}`,
+            line: m2.lineNumber
+          })),
+          truncated: result3.truncated
+        };
+      }
+      if (mode2 === "find") {
+        const result3 = await api.find({ cwd, query: query2, limit: 100, kind: "file" });
+        return {
+          rows: result3.entries.map((e) => ({
+            ...e,
+            icon: fileIcon(e.path, e.kind),
+            label: e.path
+          })),
+          truncated: result3.truncated
+        };
+      }
+      const dirs = ["", ...expanded];
+      const results2 = await Promise.all(dirs.map((directoryPath) => {
+        const key5 = `${cwd}\x00${directoryPath}`;
+        const known = listings.current.get(key5);
+        if (known)
+          return known;
+        const fresh = api.list({ cwd, directoryPath });
+        listings.current.set(key5, fresh);
+        fresh.catch(() => listings.current.delete(key5));
+        return fresh;
+      }));
+      const flatten6 = (dir, depth) => [...results2[dirs.indexOf(dir)]?.entries ?? []].sort((a, b) => a.kind === b.kind ? a.path.localeCompare(b.path) : a.kind === "directory" ? -1 : 1).flatMap((e) => [
+        {
+          ...e,
+          lead: `${"  ".repeat(depth)}${e.kind === "directory" ? expanded.includes(e.path) ? "\u25BE " : "\u25B8 " : "  "}`,
+          icon: fileIcon(e.path, e.kind, expanded.includes(e.path)),
+          label: e.path.split("/").at(-1) ?? e.path
+        },
+        ...e.kind === "directory" && expanded.includes(e.path) ? flatten6(e.path, depth + 1) : []
+      ]);
+      return { rows: flatten6("", 0), truncated: results2.some((r) => r.truncated) };
+    };
+    load2().then((result3) => {
+      if (current2) {
+        setRows(result3.rows);
+        setIndex((n2) => Math.max(0, Math.min(n2, result3.rows.length - 1)));
+        setNotice(result3.truncated ? "Results limited; narrow your query" : "");
+      }
+    }).catch(() => {
+      if (current2)
+        setError("Files unavailable. Reconnect or [r Retry].");
+    }).finally(() => {
+      if (current2)
+        setLoading(false);
+    });
+    return () => {
+      current2 = false;
+    };
+  }, [api, cwd, mode2, query2, expanded, retry5]);
+  import_react50.useEffect(() => {
+    const generation = ++readGeneration.current;
+    setPreview(undefined);
+    setError("");
+    if (!file2 || !cwd)
+      return;
+    setLoading(true);
+    load(file2).then((result3) => {
+      if (generation === readGeneration.current)
+        setPreview(result3);
+    }).catch(() => {
+      if (generation === readGeneration.current)
+        setError("Preview unavailable (binary, missing or denied). [r Retry]");
+    }).finally(() => {
+      if (generation === readGeneration.current)
+        setLoading(false);
+    });
+    return () => {
+      readGeneration.current++;
+    };
+  }, [api, cwd, file2, retry5]);
+  const lines = import_react50.useMemo(() => preview2 && ("text" in preview2) ? preview2.text.contents.split(`
+`) : [], [preview2]);
+  const visible = Math.max(1, height - 9);
+  const peekRows = peeking && !file2 && visible >= 12 ? Math.floor(visible * 0.55) - 1 : 0;
+  const listRows = peekRows ? visible - peekRows - 1 : visible;
+  const cursor = file2 ? undefined : rows[index4];
+  const savePath = file2 ?? (cursor?.kind === "file" ? cursor.path : undefined);
+  const prepareSave = async (target2 = savePath) => {
+    if (saveBusy.current || !cwd || !target2 || !effects?.prepareLaptopSave)
+      return;
+    saveBusy.current = true;
+    setSaving(true);
+    setSaveNotice("");
+    try {
+      setSaveTarget(await effects.prepareLaptopSave({ cwd, path: target2 }));
+    } catch (error2) {
+      setSaveNotice(error2 instanceof Error ? error2.message : "Could not find the laptop");
+    } finally {
+      saveBusy.current = false;
+      setSaving(false);
+    }
+  };
+  const confirmSave = async () => {
+    if (saveBusy.current || !saveTarget)
+      return;
+    saveBusy.current = true;
+    setSaving(true);
+    setSaveTarget(undefined);
+    setSaveNotice("Saving to laptop\u2026");
+    try {
+      setSaveNotice(`Saved to ${await saveTarget.save()}`);
+    } catch (error2) {
+      setSaveNotice(error2 instanceof Error ? error2.message : "Could not save the file");
+    } finally {
+      saveBusy.current = false;
+      setSaving(false);
+    }
+  };
+  const peekPath = peekRows && cursor?.kind === "file" ? cursor.path : undefined;
+  import_react50.useEffect(() => {
+    setPeek(peekPath ? { path: peekPath } : undefined);
+    if (!peekPath || !cwd)
+      return;
+    let current2 = true;
+    const show = () => void load(peekPath).then((loaded) => current2 && setPeek({ path: peekPath, loaded }), () => current2 && setPeek({ path: peekPath, failed: true }));
+    const wait = loads.current.has(`${cwd}\x00${peekPath}`) ? 0 : peekDelay;
+    const timer = wait ? setTimeout(show, wait) : undefined;
+    if (!wait)
+      show();
+    return () => {
+      current2 = false;
+      clearTimeout(timer);
+    };
+  }, [api, cwd, peekPath, retry5]);
+  const choose = (row) => {
+    if (!row)
+      return;
+    if (row.kind === "directory")
+      setExpanded((value4) => value4.includes(row.path) ? value4.filter((p) => p !== row.path && !p.startsWith(row.path + "/")) : [...value4, row.path]);
+    else {
+      setFile(row.path);
+      setLine(Math.max(0, (row.line ?? 1) - 1));
+      setEditing(false);
+    }
+  };
+  const changeMode = (next2) => {
+    setFile(undefined);
+    setMode(next2);
+    setQuery("");
+    setDraft("");
+    setEditing(next2 !== "tree");
+    setNotice("");
+  };
+  const editor2 = async () => {
+    if (!cwd || !file2)
+      return;
+    setNotice("Opening editor\u2026");
+    try {
+      if (!effects?.editor) {
+        setNotice("No editor set. Set VISUAL or EDITOR in your shell profile, or launchers.editor in t3t settings.");
+        return;
+      }
+      await effects.editor({ cwd, path: file2 });
+      loads.current.clear();
+      setRetry((n2) => n2 + 1);
+      setNotice("Editor \u2713");
+    } catch (error2) {
+      setNotice(error2 instanceof Error ? error2.message : "Editor failed. Press o to retry.");
+    }
+  };
+  useKeyboard((key5) => {
+    if (!enabled || key5.defaultPrevented || key5.ctrl || key5.meta || key5.name === "tab")
+      return;
+    if (saveTarget) {
+      key5.preventDefault();
+      if (key5.name === "escape")
+        setSaveTarget(undefined);
+      if (key5.name === "return")
+        confirmSave();
+      return;
+    }
+    if (key5.name === "escape") {
+      if (!editing && !file2)
+        return;
+      key5.preventDefault();
+      if (editing)
+        setEditing(false);
+      else
+        setFile(undefined);
+      return;
+    }
+    key5.preventDefault();
+    if (editing) {
+      if (key5.name === "return") {
+        setQuery(draft);
+        setEditing(false);
+        return;
+      }
+      if (key5.name === "backspace")
+        setDraft((q) => q.slice(0, -1));
+      else if (key5.sequence && Array.from(key5.sequence).every((c2) => c2.charCodeAt(0) >= 32 && c2.charCodeAt(0) !== 127) && draft.length < 256)
+        setDraft((q) => q + key5.sequence);
+      return;
+    }
+    if (["up", "down", "j", "k"].includes(key5.name)) {
+      const delta = key5.name === "up" || key5.name === "k" ? -1 : 1;
+      if (file2)
+        setLine((n2) => Math.max(0, Math.min(lines.length - 1, n2 + delta)));
+      else
+        setIndex((n2) => Math.max(0, Math.min(rows.length - 1, n2 + delta)));
+    } else if (key5.name === "h" || key5.name === "left") {
+      const row = rows[index4];
+      if (file2)
+        setFile(undefined);
+      else if (row?.kind === "directory" && expanded.includes(row.path))
+        choose(row);
+      else if (row && mode2 === "tree") {
+        const parent = rows.findIndex((r) => r.path === row.path.split("/").slice(0, -1).join("/"));
+        if (parent >= 0)
+          setIndex(parent);
+      }
+    } else if (key5.name === "l" || key5.name === "right") {
+      const row = rows[index4];
+      if (!file2 && row?.kind === "directory" && expanded.includes(row.path))
+        setIndex(Math.min(rows.length - 1, index4 + 1));
+      else if (!file2)
+        choose(row);
+    } else if (key5.name === "return")
+      choose(rows[index4]);
+    else if (key5.sequence === "e" && file2)
+      edit?.(file2);
+    else if (key5.sequence === "o")
+      editor2();
+    else if (key5.sequence === "d")
+      prepareSave();
+    else if (key5.sequence === "p")
+      setPeeking((v) => !v);
+    else if (key5.sequence === "g" || key5.sequence === "G") {
+      const last = Math.max(0, (file2 ? lines.length : rows.length) - 1);
+      (file2 ? setLine : setIndex)(key5.sequence === "g" ? 0 : last);
+    } else if (key5.sequence === "b") {
+      setFile(undefined);
+      changeMode("tree");
+    } else if (key5.sequence === "/")
+      changeMode("find");
+    else if (key5.sequence === "s")
+      changeMode("search");
+    else if (key5.sequence === "r") {
+      listings.current.clear();
+      loads.current.clear();
+      setRetry((n2) => n2 + 1);
+    }
+  });
+  const button2 = (label, action) => /* @__PURE__ */ import_jsx_runtime.jsx("box", {
+    flexShrink: 0,
+    onMouseUp: (e) => {
+      if (e.button === 0)
+        action();
+    },
+    children: /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+      fg: theme.accent,
+      selectable: false,
+      children: label
+    })
+  });
+  const start = Math.max(0, index4 - listRows + 1);
+  const numbered = (from, count, source) => source.slice(from, from + count).map((text9, i) => /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
+    fg: theme.plain,
+    height: 1,
+    flexShrink: 0,
+    children: [
+      /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+        fg: theme.muted,
+        children: [
+          from + i + 1,
+          " "
+        ]
+      }),
+      code(text9.slice(0, Math.max(1, width2 - 6))).map((s, j) => /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+        fg: s.color,
+        children: s.text
+      }, j))
+    ]
+  }, from + i));
+  const peekLines = peek4?.loaded && "text" in peek4.loaded ? peek4.loaded.text.contents.split(`
+`) : [];
+  const peekTitle = cursor ? ` ${cursor.path.split("/").at(-1)} ` : "";
+  return /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+    flexDirection: "column",
+    height: "100%",
+    minHeight: 0,
+    children: [
+      /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        flexShrink: 0,
+        children: [
+          button2("[b Tree]", () => changeMode("tree")),
+          button2("[/ Find]", () => changeMode("find")),
+          button2("[s Search]", () => changeMode("search")),
+          button2(peeking ? "[p Preview on]" : "[p Preview off]", () => setPeeking((v) => !v)),
+          button2(editing || file2 ? "[Esc Back]" : `[${hintFor("leave")} Close]`, () => {
+            if (editing)
+              setEditing(false);
+            else if (file2)
+              setFile(undefined);
+            else
+              close2();
+          })
+        ]
+      }),
+      /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        flexShrink: 0,
+        fg: theme.muted,
+        children: cwd ?? "Select a project thread"
+      }),
+      mode2 !== "tree" && button2(`${editing ? "Typing" : "Query"}: ${draft || "(empty)"} [Enter results]`, () => {
+        if (editing)
+          setQuery(draft);
+        setEditing((v) => !v);
+      }),
+      file2 && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, {
+        children: [
+          /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
+            fg: theme.plain,
+            flexShrink: 0,
+            children: [
+              /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+                fg: fileIcon(file2).color,
+                children: [
+                  fileIcon(file2).glyph,
+                  " "
+                ]
+              }),
+              file2
+            ]
+          }),
+          edit && button2("[e Edit here]", () => edit(file2)),
+          button2("[o External editor]", () => {
+            editor2();
+          })
+        ]
+      }),
+      savePath && effects?.prepareLaptopSave && !saveTarget && !editing && button2(saving ? "[Working\u2026]" : "[d Save to this laptop]", () => void prepareSave()),
+      saveTarget && /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+        flexDirection: "column",
+        flexShrink: 0,
+        children: [
+          /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.plain,
+            children: saveTarget.destination
+          }),
+          /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+            flexDirection: "row",
+            flexWrap: "wrap",
+            children: [
+              button2("[Enter Save]", () => void confirmSave()),
+              button2("[Esc Cancel]", () => setSaveTarget(undefined))
+            ]
+          })
+        ]
+      }),
+      saveNotice && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        fg: theme.plain,
+        children: saveNotice
+      }),
+      loading && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        fg: theme.plain,
+        children: "Loading files\u2026"
+      }),
+      error && button2(error, () => setRetry((n2) => n2 + 1)),
+      notice && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        fg: theme.plain,
+        children: notice
+      }),
+      preview2 && "text" in preview2 && preview2.text.truncated && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        fg: theme.plain,
+        children: "Preview truncated"
+      }),
+      /* @__PURE__ */ import_jsx_runtime.jsxs("scrollbox", {
+        flexGrow: 1,
+        minHeight: 0,
+        scrollY: true,
+        scrollX: false,
+        children: [
+          file2 ? preview2 && "image" in preview2 ? /* @__PURE__ */ import_jsx_runtime.jsx(InlineImage, {
+            bytes: preview2.image,
+            width: Math.max(1, width2),
+            height: visible,
+            fallback: `[image ${file2}]`
+          }) : preview2 && ("media" in preview2) ? /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.accent,
+            selectable: false,
+            children: `[${preview2.media} ${file2}]`
+          }) : numbered(line, visible, lines) : rows.slice(start, start + listRows).map((row, i) => /* @__PURE__ */ import_jsx_runtime.jsx("box", {
+            onMouseUp: (e) => {
+              if (e.button === 0) {
+                setIndex(start + i);
+                choose(row);
+              }
+            },
+            children: /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
+              fg: start + i === index4 ? theme.accent : theme.bright,
+              selectable: false,
+              children: [
+                start + i === index4 ? "\u203A " : "  ",
+                row.lead,
+                /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+                  fg: row.icon.color,
+                  children: [
+                    row.icon.glyph,
+                    " "
+                  ]
+                }),
+                row.label
+              ]
+            })
+          }, `${row.path}:${row.line ?? ""}`)),
+          !file2 && !loading && !error && rows.length === 0 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.plain,
+            children: query2 ? "No matches" : "No files"
+          })
+        ]
+      }),
+      peekRows > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+        flexDirection: "column",
+        flexShrink: 0,
+        height: peekRows + 1,
+        overflow: "hidden",
+        onMouseUp: (e) => {
+          if (e.button === 0 && cursor?.kind === "file")
+            choose(cursor);
+        },
+        children: [
+          /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            height: 1,
+            flexShrink: 0,
+            fg: theme.muted,
+            selectable: false,
+            children: `\u2500\u2500${peekTitle}${"\u2500".repeat(Math.max(0, width2 - 2 - Bun.stringWidth(peekTitle)))}`
+          }),
+          peek4?.loaded && "image" in peek4.loaded ? /* @__PURE__ */ import_jsx_runtime.jsx(InlineImage, {
+            bytes: peek4.loaded.image,
+            width: Math.max(1, width2),
+            height: peekRows,
+            fallback: `[image ${peek4.path}]`
+          }, peek4.path) : peek4?.loaded && ("media" in peek4.loaded) ? /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.accent,
+            selectable: false,
+            children: `[${peek4.loaded.media} ${peek4.path}]`
+          }) : peek4?.loaded ? numbered(Math.max(0, (cursor?.line ?? 1) - 3), peekRows, peekLines) : /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.muted,
+            selectable: false,
+            children: peek4?.failed ? "No preview (binary, missing or denied)" : cursor?.kind === "directory" ? "Folder: Enter or l opens it" : peek4 ? "\u2026" : ""
+          })
+        ]
+      }),
+      /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+        flexDirection: "row",
+        flexShrink: 0,
+        children: [
+          button2("[\u2191]", () => file2 ? setLine((n2) => Math.max(0, n2 - visible)) : setIndex((n2) => Math.max(0, n2 - listRows))),
+          button2("[\u2193]", () => file2 ? setLine((n2) => Math.min(Math.max(0, lines.length - 1), n2 + visible)) : setIndex((n2) => Math.min(Math.max(0, rows.length - 1), n2 + listRows)))
+        ]
+      })
+    ]
+  });
+}
+
+// src/client/thread-tools.tsx
+var import_react52 = __toESM(require_react(), 1);
+
+// src/client/mcp-config.ts
+import { readFile as readFile6 } from "fs/promises";
+import { homedir as homedir7 } from "os";
+import { join as join10 } from "path";
+function section(value4) {
+  return value4 && typeof value4 === "object" && !Array.isArray(value4) ? value4 : {};
+}
+async function localMcpConfig(driver, cwd) {
+  const names = new Map;
+  const add5 = (value4, scope3) => {
+    for (const [name, spec] of Object.entries(section(value4))) {
+      const config = section(spec);
+      names.set(name, scope3 + (config.enabled === false || config.disabled === true ? " \xB7 disabled" : ""));
+    }
+  };
+  async function read2(path2, toml = false) {
+    try {
+      const text9 = await readFile6(path2, "utf8");
+      return section(toml ? Bun.TOML.parse(text9) : parseJsonc(text9).value);
+    } catch {
+      return {};
+    }
+  }
+  if (driver === "codex") {
+    add5((await read2(join10(process.env.CODEX_HOME ?? join10(homedir7(), ".codex"), "config.toml"), true)).mcp_servers, "Codex config");
+    if (cwd)
+      add5((await read2(join10(cwd, ".codex/config.toml"), true)).mcp_servers, "project config");
+  } else if (driver === "claudeAgent" || driver === "claudeCode" || driver === "claude") {
+    const config = await read2(join10(homedir7(), ".claude.json"));
+    add5(config.mcpServers, "Claude user config");
+    if (cwd) {
+      add5((await read2(join10(cwd, ".mcp.json"))).mcpServers, "project config");
+      add5(section(section(config.projects)[cwd]).mcpServers, "Claude local config");
+    }
+  } else if (/opencode/i.test(driver)) {
+    for (const dir of [
+      join10(process.env.XDG_CONFIG_HOME ?? join10(homedir7(), ".config"), "opencode"),
+      cwd
+    ]) {
+      if (!dir)
+        continue;
+      for (const filename of ["opencode.json", "opencode.jsonc"])
+        add5((await read2(join10(dir, filename))).mcp, "OpenCode config");
+    }
+  }
+  return [...names].sort(([a], [b]) => a.localeCompare(b)).map(([name, scope3]) => name + " \xB7 " + scope3);
+}
+
+// src/client/thread-tools.tsx
+var toolTitles = {
+  mcp: "MCP servers",
+  skills: "Skills",
+  repos: "Repositories",
+  tasks: "Agent checklist",
+  health: "PC health",
+  bookmarks: "Project bookmarks"
+};
+var skillDrivers = ["claudeAgent", "codex", "opencode"];
+function taskRows(projection) {
+  const plan = projection?.plans.findLast((p) => p.kind === "todo_list" && p.status !== "superseded");
+  const item = projection?.visibleTurnItems.map((r) => r.item).findLast((i) => i.type === "todo_list");
+  const steps = plan?.kind === "todo_list" && plan.steps.length ? plan.steps : item?.steps ?? [];
+  const rows = steps.map((s) => ({
+    label: (s.status === "completed" ? "\u2713 " : s.status === "running" ? "\u25B6 " : "\u25A1 ") + s.text
+  }));
+  rows.unshift({
+    label: steps.length ? steps.filter((s) => s.status === "completed").length + " of " + steps.length + " done" : "No agent checklist in this thread."
+  });
+  return rows;
+}
+function Checklist({
+  projection,
+  enabled
+}) {
+  const scroll = import_react52.useRef(null);
+  useKeyboard((key5) => {
+    if (!enabled || key5.defaultPrevented || key5.ctrl || key5.meta)
+      return;
+    const delta = ["up", "k"].includes(key5.name) ? -1 : ["down", "j"].includes(key5.name) ? 1 : 0;
+    if (delta) {
+      key5.preventDefault();
+      scroll.current?.scrollBy(delta);
+    }
+  });
+  return /* @__PURE__ */ import_jsx_runtime.jsx("scrollbox", {
+    ref: scroll,
+    height: "100%",
+    children: taskRows(projection).map((row, i) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+      fg: i === 0 ? theme.accent : theme.plain,
+      children: row.label
+    }, i))
+  });
+}
+function ThreadTools({
+  page,
+  client,
+  thread,
+  projection,
+  health,
+  jump,
+  close: close2,
+  height,
+  signIns = [],
+  signIn,
+  repo,
+  useRepo
+}) {
+  const [index4, setIndex] = import_react52.useState(0);
+  const [expanded, setExpanded] = import_react52.useState();
+  const [configured, setConfigured] = import_react52.useState([]);
+  const [servers, setServers] = import_react52.useState();
+  const [status2, setStatus] = import_react52.useState("");
+  const [repositories, setRepositories] = import_react52.useState();
+  const [busy, setBusy] = import_react52.useState(false);
+  const [revision, setRevision] = import_react52.useState(0);
+  const scroll = import_react52.useRef(null);
+  const { width: width2 } = useTerminalDimensions();
+  const sent = import_react52.useRef(undefined);
+  const known = JSON.stringify(thread?.toolOverrides ?? {});
+  import_react52.useEffect(() => {
+    sent.current = undefined;
+  }, [known]);
+  const driverOf = () => client.registry.get(client.providers).find((p) => p.instanceId === thread?.providerInstanceId)?.driver ?? thread?.providerInstanceId ?? "";
+  import_react52.useEffect(() => {
+    if (page !== "mcp" && page !== "skills" || !thread)
+      return;
+    let active2 = true;
+    if (!servers)
+      setStatus("Reading thread configuration\u2026");
+    client.threadTools(thread.id).then((result3) => {
+      if (active2) {
+        setServers(result3);
+        setStatus("");
+      }
+    }, async () => {
+      if (page === "skills") {
+        if (active2)
+          setStatus("This server can't switch skills per thread.");
+        return;
+      }
+      const snapshot2 = client.registry.get(client.snapshot);
+      const cwd = thread.worktreePath ?? snapshot2?.projects.find((p) => p.id === thread.projectId)?.workspaceRoot;
+      const local = client.boundary.localHost ? await localMcpConfig(driverOf(), cwd) : [];
+      if (active2) {
+        setConfigured(local);
+        setStatus("Server inventory unavailable \xB7 provider configuration and observed calls only");
+      }
+    });
+    return () => {
+      active2 = false;
+    };
+  }, [page, client, thread?.id, revision, known]);
+  import_react52.useEffect(() => {
+    if (page !== "repos" || !thread)
+      return;
+    const project2 = client.registry.get(client.snapshot)?.projects.find((p) => p.id === thread.projectId);
+    if (!isMultiRepo(project2)) {
+      setStatus("This project has one folder, or the server is too old for several repositories.");
+      return;
+    }
+    let active2 = true;
+    if (!repositories)
+      setStatus("Reading repositories\u2026");
+    readRepositories(client, thread.projectId, thread.worktreePath).then((result3) => {
+      if (!active2)
+        return;
+      setRepositories(result3);
+      setStatus("");
+    }, () => active2 && setStatus("Could not list this project's repositories."));
+    return () => {
+      active2 = false;
+    };
+  }, [page, client, thread?.id, thread?.worktreePath, revision]);
+  async function addRepository(target2) {
+    if (!thread || busy)
+      return;
+    setBusy(true);
+    setStatus(`Adding ${target2.name}\u2026`);
+    try {
+      await client.repositories.add({ threadId: thread.id, repositoryPath: target2.path });
+      setStatus("");
+      setRevision((n2) => n2 + 1);
+    } catch (cause) {
+      setStatus(cause instanceof Error && cause.message ? cause.message : "Could not add it.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function toggle(kind, entry2) {
+    if (!thread || busy)
+      return;
+    const overrides = sent.current ?? thread.toolOverrides ?? {};
+    const key5 = (name) => kind === "skills" ? name.toLowerCase() : name;
+    const switches = Object.fromEntries(Object.entries(overrides[kind] ?? {}).filter(([name]) => key5(name) !== key5(entry2.name)));
+    if (entry2.enabled === entry2.settingsEnabled)
+      switches[entry2.name] = !entry2.enabled;
+    const toolOverrides = { ...overrides, [kind]: switches };
+    setBusy(true);
+    try {
+      await client.dispatch({
+        type: "thread.tool-overrides.set",
+        commandId: CommandId.make(crypto.randomUUID()),
+        threadId: thread.id,
+        toolOverrides
+      });
+      sent.current = toolOverrides;
+      setStatus("");
+      setRevision((n2) => n2 + 1);
+    } catch {
+      setStatus("Change refused. Finish active work and check server permissions.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const switchRow = (kind, entry2) => ({
+    label: entry2.enabled ? "  Disable in this thread" : "  Enable in this thread",
+    run: () => void toggle(kind, entry2)
+  });
+  let rows = [];
+  if (page === "health")
+    rows = [
+      { label: health ?? "Host metrics unavailable for this connection." }
+    ];
+  if (page === "tasks") {
+    rows = taskRows(projection);
+  }
+  if (page === "repos")
+    for (const entry2 of repositories ?? []) {
+      const kind = entry2.state !== "git" ? entry2.state : entry2.ownWorktree ? "own worktree" : thread?.worktreePath ? "shared original" : "git";
+      rows.push({ label: `${entry2.name} \xB7 ${kind} \xB7 ${entry2.cwd}` });
+      if (entry2.state !== "missing" && useRepo)
+        rows.push(repo === entry2.cwd ? { label: "  In use \xB7 go back to the thread folder", run: () => useRepo() } : {
+          label: entry2.state === "git" ? "  Use for files, branches and pull requests" : "  Browse its files",
+          run: () => useRepo(entry2)
+        });
+      if (entry2.addable)
+        rows.push({ label: "  Add to this thread's worktrees", run: () => void addRepository(entry2) });
+    }
+  if (page === "bookmarks" && thread) {
+    try {
+      rows = (client.boundary.marks?.bookmarks(thread.projectId) ?? []).map((mark2) => ({
+        label: (client.registry.get(client.snapshot)?.threads.find((t2) => t2.id === mark2.thread)?.title ?? "Saved thread") + " \xB7 " + mark2.label,
+        run: () => jump(mark2)
+      }));
+    } catch {
+      rows = [{ label: "Could not read bookmarks." }];
+    }
+    if (!rows.length)
+      rows.push({ label: "Right-click a message and choose Add bookmark." });
+  }
+  if (page === "mcp") {
+    const history = new Map;
+    const labels2 = new Map;
+    for (const entry2 of configured)
+      labels2.set(entry2.split(" \xB7 ")[0], entry2);
+    if (!servers && status2.startsWith("Server inventory unavailable"))
+      labels2.set("t3-code", "t3-code \xB7 T3 built-in integration");
+    for (const { item } of projection?.visibleTurnItems ?? []) {
+      if (item.type !== "dynamic_tool" || !item.toolName)
+        continue;
+      const match10 = /^mcp__(.+?)__(.+)$/.exec(item.toolName) ?? /^([^.]+)\.(.+)$/.exec(item.toolName);
+      if (!match10)
+        continue;
+      const [, server2, tool2] = match10;
+      const calls = history.get(server2) ?? new Map;
+      calls.set(tool2, item.status === "failed");
+      history.set(server2, calls);
+      if (!labels2.has(server2))
+        labels2.set(server2, server2 + " \xB7 recorded namespace");
+    }
+    for (const server2 of servers?.mcpServers ?? [])
+      labels2.set(server2.name, (server2.enabled ? "\u2713 " : "\u25A1 ") + server2.name + " \xB7 " + server2.definedBy + " default " + (server2.settingsEnabled ? "on" : "off"));
+    for (const target2 of signIns)
+      rows.push({ label: "! Sign in to " + target2.input.server, run: () => signIn?.(target2) });
+    for (const [name, label] of labels2) {
+      rows.push({
+        label: (expanded === name ? "\u25BE " : "\u25B8 ") + label,
+        run: () => setExpanded(expanded === name ? undefined : name)
+      });
+      if (expanded !== name)
+        continue;
+      const s = servers?.mcpServers.find((server2) => server2.name === name);
+      if (s) {
+        rows.push(switchRow("mcpServers", s));
+        if (s.summary)
+          rows.push({ label: "  " + s.summary });
+      }
+      const calls = history.get(name);
+      if (!calls?.size)
+        rows.push({ label: "  No tools recorded in loaded history" });
+      for (const [tool2, failed] of calls ?? [])
+        rows.push({
+          label: "  " + tool2 + (failed ? " \xB7 last call failed" : "")
+        });
+    }
+    if (!rows.length && !busy)
+      rows.push({ label: "No MCP servers or recorded calls to display." });
+  }
+  if (page === "skills") {
+    if (servers && !skillDrivers.includes(driverOf()))
+      rows.push({ label: "This agent can't hide skills; switches here don't reach it." });
+    const skills = (servers?.skills ?? []).filter((skill) => thread && skill.providers.includes(thread.providerInstanceId));
+    for (const skill of skills) {
+      rows.push({
+        label: (expanded === skill.name ? "\u25BE " : "\u25B8 ") + (skill.enabled ? "\u2713 " : "\u25A1 ") + skill.name + " \xB7 default " + (skill.settingsEnabled ? "on" : "off"),
+        run: () => setExpanded(expanded === skill.name ? undefined : skill.name)
+      });
+      if (expanded !== skill.name)
+        continue;
+      rows.push(switchRow("skills", skill));
+      if (skill.description)
+        rows.push({ label: "  " + skill.description });
+    }
+    if (servers && !skills.length)
+      rows.push({ label: "No skills for this thread's agent." });
+  }
+  const selected = Math.max(0, Math.min(index4, rows.length - 1));
+  import_react52.useEffect(() => scroll.current?.scrollChildIntoView(`tool-row-${selected}`), [selected, expanded]);
+  const columns = Math.max(10, Math.floor(width2 * 0.9) - 5);
+  const lines = rows.reduce((total, row) => total + Math.ceil((row.label.length + 2) / columns), 0);
+  const move = (delta) => setIndex(Math.max(0, Math.min(rows.length - 1, selected + delta)));
+  useKeyboard((key5) => {
+    if (key5.defaultPrevented)
+      return;
+    if (key5.name === "up" || key5.name === "k")
+      move(-1);
+    else if (key5.name === "down" || key5.name === "j")
+      move(1);
+    else if (key5.name === "return")
+      rows[selected]?.run?.();
+    else
+      return;
+    key5.preventDefault();
+  });
+  return /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+    position: "absolute",
+    top: "12%",
+    left: "5%",
+    width: "90%",
+    height: Math.min(Math.max(5, lines + (status2 ? 6 : 4)), Math.max(5, Math.floor(height * 0.75))),
+    backgroundColor: theme.canvas,
+    border: true,
+    title: toolTitles[page],
+    titleColor: theme.accent,
+    flexDirection: "column",
+    onMouseScroll: (e) => move(e.scroll?.direction === "up" ? -1 : 1),
+    children: [
+      status2 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        fg: theme.muted,
+        flexShrink: 0,
+        children: status2
+      }),
+      /* @__PURE__ */ import_jsx_runtime.jsx("scrollbox", {
+        ref: scroll,
+        minHeight: 1,
+        flexGrow: 1,
+        children: rows.map((r, i) => /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
+          id: `tool-row-${i}`,
+          flexShrink: 0,
+          fg: selected === i ? theme.accent : theme.plain,
+          onMouseUp: (e) => {
+            if (e.button === 0) {
+              setIndex(i);
+              r.run?.();
+            }
+          },
+          children: [
+            selected === i ? "\u203A " : "  ",
+            r.label
+          ]
+        }, i))
+      }),
+      /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        fg: theme.accent,
+        flexShrink: 0,
+        onMouseUp: (e) => {
+          if (e.button === 0)
+            close2();
+        },
+        children: "[Esc Close]"
+      })
+    ]
+  });
+}
+
+// src/client/thread-palette.tsx
+var import_react54 = __toESM(require_react(), 1);
+var oneLine = (value4) => value4.replace(/\s+/g, " ").trim().slice(0, 220);
+function attentionReason(thread, visited, now3) {
+  if (thread.archivedAt || thread.deletedAt || thread.settledOverride === "settled" || thread.lineage.relationshipToParent === "subagent")
+    return;
+  if (thread.snoozedUntil && effectiveSnoozed(presentThreadShell(EnvironmentId.make("t3t"), thread), { now: now3 }))
+    return;
+  const request2 = thread.pendingRuntimeRequest;
+  if (request2?.kind === "user_input")
+    return { priority: 0, label: "Question" };
+  if (request2 && request2.kind !== "dynamic_tool_call" && request2.kind !== "auth_refresh") {
+    return { priority: 0, label: "Approval" };
+  }
+  const badge = threadBadge(thread, visited);
+  if (badge === "? waiting" && !request2)
+    return { priority: 0, label: "Waiting" };
+  if (badge === "\xD7 failed" || badge.startsWith("\u25F7 limited")) {
+    return { priority: 1, label: thread.lastError ? `Failed: ${oneLine(thread.lastError)}` : badge };
+  }
+  if (badge === "\u25CF unread")
+    return { priority: 2, label: "Ready to review" };
+}
+function ThreadPalette({
+  client,
+  mode: mode2,
+  target: target2,
+  actions,
+  close: close2,
+  newThread,
+  attention: attention4,
+  openTools,
+  width: width2,
+  height
+}) {
+  const compact2 = useLayout().compact;
+  useClientAtom(client, client.snapshot);
+  const environment2 = useClientAtom(client, client.environment);
+  useClientAtom(client, client.archives);
+  const visited = useClientAtom(client, client.visitedThreads);
+  const [query2, setQuery] = import_react54.useState("");
+  const [cursor, setCursor] = import_react54.useState(0);
+  const [prompt, setPrompt] = import_react54.useState();
+  const [error, setError] = import_react54.useState("");
+  const [busy, setBusy] = import_react54.useState(false);
+  const [matches, setMatches] = import_react54.useState([]);
+  const [loading, setLoading] = import_react54.useState(false);
+  import_react54.useEffect(() => {
+    if (mode2 !== "search")
+      return;
+    let stale = false;
+    const valid = query2.trim().length >= 2;
+    if (!valid)
+      return;
+    const timer = setTimeout(() => {
+      client.search(query2.trim().slice(0, 200)).then((result3) => {
+        if (!stale)
+          setMatches(result3.matches);
+      }).catch(() => {
+        if (!stale)
+          setError("Search failed. Change query to retry.");
+      }).finally(() => {
+        if (!stale)
+          setLoading(false);
+      });
+    }, 180);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [client, mode2, query2]);
+  const threads = allThreads(client);
+  const attentionRows = mode2 === "attention" ? threads.flatMap((thread) => {
+    const reason = attentionReason(thread, visited.get(thread.id), new Date(client.now()).toISOString());
+    return reason ? [{ thread, ...reason }] : [];
+  }).sort((a, b) => a.priority - b.priority || toEpochMillis2(b.thread.updatedAt) - toEpochMillis2(a.thread.updatedAt)) : [];
+  const [details, setDetails] = import_react54.useState({});
+  const requests = JSON.stringify(attentionRows.flatMap(({ thread }) => thread.pendingRuntimeRequest ? [[thread.id, thread.pendingRuntimeRequest.id]] : []));
+  import_react54.useEffect(() => {
+    if (mode2 !== "attention")
+      return;
+    const abort = new AbortController;
+    (async () => {
+      for (const [id2, requestId] of JSON.parse(requests)) {
+        if (abort.signal.aborted)
+          break;
+        const loaded = pendingCard(client.getThread(id2).projection);
+        try {
+          const card = loaded && requestKey(loaded) === requestId ? loaded : pendingCard(await client.fetchThreadProjection(id2, abort.signal));
+          if (!card || requestKey(card) !== requestId || abort.signal.aborted)
+            continue;
+          const detail = card.kind === "question" ? card.item.questions[0]?.question : card.kind === "approval" ? card.item.detail || card.item.reason : undefined;
+          if (detail)
+            setDetails((previous3) => ({ ...previous3, [requestId]: oneLine(detail) }));
+        } catch {}
+      }
+    })();
+    return () => abort.abort();
+  }, [client, mode2, requests]);
+  const title = mode2 === "attention" ? "Needs you" : mode2 === "search" ? "Cross-thread search" : mode2 === "menu" ? "Thread actions" : "Actions and thread search";
+  const noResults = mode2 === "attention" && !query2 ? "You're caught up" : "No results";
+  const candidates2 = mode2 === "search" ? matches.map((match10, index5) => ({
+    key: `${match10.threadId}:${index5}`,
+    id: match10.threadId,
+    label: `${threads.find((t2) => t2.id === match10.threadId)?.title ?? match10.threadId} \xB7 ${match10.source}: ${match10.snippet}`
+  })) : mode2 === "attention" ? attentionRows.map(({ thread, label }) => {
+    const request2 = thread.pendingRuntimeRequest;
+    const detail = request2 && details[request2.id];
+    return { key: thread.id, thread, label: `${thread.title} \xB7 ${label}${detail ? `: ${detail}` : ""}` };
+  }) : [
+    ...openTools && mode2 === "palette" ? ["mcp", "skills", "repos", "bookmarks"].filter((page) => page !== "repos" || isMultiRepo(client.registry.get(client.snapshot)?.projects.find((p) => p.id === target2?.projectId))).map((page) => ({
+      key: page,
+      toolPage: page,
+      label: toolTitles[page]
+    })) : [],
+    ...[...threadActions, "undo"].filter((action) => action !== "snooze" && action !== "unsnooze" || environment2?.capabilities.threadSnooze).map((action) => ({
+      key: action,
+      action,
+      label: action === "undo" ? "Undo last action" : action === "snooze" ? "Snooze indefinitely" : `${action === "delete" ? "Delete permanently\u2026" : action[0].toUpperCase() + action.slice(1)}${action === "new" ? " thread" : ""}`
+    })),
+    ...mode2 === "palette" && attention4 ? [{ key: "attention", action: "attention", label: "Needs you" }] : [],
+    ...mode2 === "palette" ? threads.map((thread) => ({
+      key: thread.id,
+      thread,
+      label: `${thread.archivedAt ? "[archived] " : ""}${thread.title}`
+    })) : []
+  ];
+  const rows = mode2 === "search" ? candidates2 : candidates2.map((row) => ({ row, score: fuzzyScore(row.label, query2) })).filter((entry2) => entry2.score >= 0).sort((a, b) => b.score - a.score).map((entry2) => entry2.row);
+  const index4 = Math.min(cursor, Math.max(0, rows.length - 1));
+  async function execute2(row) {
+    if (busy || !row)
+      return;
+    setError("");
+    if (row.toolPage) {
+      openTools?.(row.toolPage);
+      return;
+    }
+    if (row.action === "attention") {
+      attention4?.();
+      return;
+    }
+    if (row.action === "new" && newThread) {
+      newThread();
+      return;
+    }
+    if (row.action === "rename" || row.action === "delete") {
+      setPrompt(row.action);
+      setQuery("");
+      return;
+    }
+    setBusy(true);
+    try {
+      if (row.action === "undo")
+        await actions.undo();
+      else if (row.action)
+        await actions.run(row.action, target2);
+      else if (row.thread || row.id)
+        client.openThread(row.thread?.id ?? row.id);
+      close2();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Action failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function submit() {
+    if (!prompt)
+      return execute2(rows[index4]);
+    if (busy)
+      return;
+    if (prompt === "delete" && query2 !== "DELETE") {
+      setError("Type DELETE to confirm");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await actions.run(prompt, target2, query2, true);
+      close2();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Action failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+  useKeyboard((key5) => {
+    if (key5.defaultPrevented)
+      return;
+    if (key5.name === "escape") {
+      key5.preventDefault();
+      close2();
+    }
+    if (key5.name === "return") {
+      key5.preventDefault();
+      submit();
+    }
+    if (!prompt && (key5.name === "up" || key5.name === "down")) {
+      key5.preventDefault();
+      setCursor(Math.max(0, Math.min(rows.length - 1, index4 + (key5.name === "up" ? -1 : 1))));
+    }
+  });
+  const panelWidth = Math.min(70, width2);
+  const { top: wheelTop, onWheel } = useWheelTop(index4, rows.length + (prompt ? 1000 : 0));
+  if (compact2) {
+    const inner = panelWidth - 2;
+    const titleLines = wrapWords2(prompt === "delete" ? "Permanent delete \xB7 cannot be undone" : prompt === "rename" ? "Rename thread" : title, inner);
+    const targetLines = target2 ? wrapWords2(target2.title, inner) : [];
+    const errorLines = error ? wrapWords2(error, inner) : [];
+    const note = prompt ? "" : loading && !rows.length ? "Searching\u2026" : !rows.length ? mode2 === "search" && query2.length < 2 ? "Enter at least two characters" : noResults : "";
+    const noteLines = note ? wrapWords2(note, inner) : [];
+    const hint = busy ? "Working\u2026" : "\u2191/\u2193 choose \xB7 Enter select \xB7 Esc close";
+    const hintLines = wrapWords2(hint, inner);
+    const fixed = titleLines.length + targetLines.length + 1 + errorLines.length + 1;
+    const { win, hint: showHint } = prompt ? { win: { start: 0, rows: [], last: 0 }, hint: true } : windowWithHint(rows.map((row) => row.label), index4, inner - 2, Math.max(1, height - 2 - fixed - noteLines.length), hintLines.length, wheelTop);
+    return /* @__PURE__ */ import_jsx_runtime.jsx("box", {
+      position: "absolute",
+      left: 0,
+      top: 0,
+      width: "100%",
+      height: "100%",
+      children: /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+        position: "absolute",
+        left: Math.max(0, Math.floor((width2 - panelWidth) / 2)),
+        top: 0,
+        width: panelWidth,
+        height,
+        border: true,
+        borderColor: theme.accent,
+        backgroundColor: theme.canvas,
+        flexDirection: "column",
+        onMouseScroll: onWheel(win.start, win.last),
+        children: [
+          /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.accent,
+            height: titleLines.length,
+            wrapMode: "none",
+            children: titleLines.join(`
+`)
+          }),
+          target2 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.muted,
+            height: targetLines.length,
+            wrapMode: "none",
+            children: targetLines.join(`
+`)
+          }),
+          /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+            focused: true,
+            value: query2,
+            placeholderColor: theme.muted,
+            placeholder: prompt === "delete" ? "Type DELETE" : prompt === "rename" ? "New title" : "Type to search\u2026",
+            onInput: (text9) => {
+              setQuery(text9);
+              setCursor(0);
+              setMatches([]);
+              setError("");
+              setLoading(mode2 === "search" && text9.trim().length >= 2);
+            }
+          }),
+          /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+            flexGrow: 1,
+            flexDirection: "column",
+            children: [
+              win.rows.map((lines, offset) => {
+                const row = rows[win.start + offset];
+                const active2 = row === rows[index4];
+                return /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+                  height: lines.length,
+                  wrapMode: "none",
+                  fg: active2 ? theme.strong : theme.text,
+                  bg: active2 ? theme.highlight : undefined,
+                  onMouseUp: (event) => {
+                    if (event.button === 0)
+                      execute2(row);
+                  },
+                  children: rowText(lines, active2)
+                }, row.key);
+              }),
+              noteLines.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+                fg: theme.plain,
+                height: noteLines.length,
+                wrapMode: "none",
+                children: noteLines.join(`
+`)
+              })
+            ]
+          }),
+          errorLines.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.red,
+            height: errorLines.length,
+            wrapMode: "none",
+            children: errorLines.join(`
+`)
+          }),
+          showHint && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.muted,
+            height: hintLines.length,
+            wrapMode: "none",
+            children: hintLines.join(`
+`)
+          }),
+          /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+            flexDirection: "row",
+            children: [
+              /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
+                fg: theme.plain,
+                onMouseUp: (e) => {
+                  if (e.button === 0)
+                    submit();
+                },
+                children: [
+                  "[ Enter select ]",
+                  " "
+                ]
+              }),
+              /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+                fg: theme.plain,
+                onMouseUp: (e) => {
+                  if (e.button === 0)
+                    close2();
+                },
+                children: "[ Esc Close ]"
+              })
+            ]
+          })
+        ]
+      })
+    });
+  }
+  const capacity = Math.max(1, height - 12);
+  const visible = [];
+  let used = 0;
+  const desktopStart = mode2 === "attention" && wheelTop !== undefined ? wheelTop : Math.max(0, index4 - 2);
+  for (const row of rows.slice(desktopStart)) {
+    const size6 = wrapName(row.label, panelWidth - 6).length;
+    if (used + size6 > capacity && visible.length)
+      break;
+    visible.push(row);
+    used += size6;
+  }
+  return /* @__PURE__ */ import_jsx_runtime.jsx("box", {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    width: "100%",
+    height: "100%",
+    children: /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+      position: "absolute",
+      left: Math.max(0, Math.floor((width2 - panelWidth) / 2)),
+      top: 2,
+      width: panelWidth,
+      height: Math.max(8, height - 6),
+      onMouseScroll: mode2 === "attention" ? onWheel(desktopStart, Math.max(0, rows.length - 1)) : undefined,
+      border: true,
+      borderColor: theme.accent,
+      backgroundColor: theme.canvas,
+      flexDirection: "column",
+      children: [
+        /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+          fg: theme.accent,
+          children: prompt ? prompt === "delete" ? "Permanent delete \xB7 cannot be undone" : "Rename thread" : title
+        }),
+        target2 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+          fg: theme.muted,
+          children: target2.title
+        }),
+        /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+          focused: true,
+          value: query2,
+          placeholderColor: theme.muted,
+          placeholder: prompt === "delete" ? "Type DELETE" : prompt === "rename" ? "New title" : "Type to search\u2026",
+          onInput: (text9) => {
+            setQuery(text9);
+            setCursor(0);
+            setMatches([]);
+            setError("");
+            setLoading(mode2 === "search" && text9.trim().length >= 2);
+          }
+        }),
+        /* @__PURE__ */ import_jsx_runtime.jsxs("scrollbox", {
+          flexGrow: 1,
+          scrollY: mode2 !== "attention",
+          scrollX: false,
+          children: [
+            !prompt && visible.map((row) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+              fg: row === rows[index4] ? theme.strong : theme.text,
+              bg: row === rows[index4] ? theme.highlight : undefined,
+              onMouseUp: (event) => {
+                if (event.button === 0)
+                  execute2(row);
+              },
+              children: `${row === rows[index4] ? "\u203A " : "  "}${row.label}`
+            }, row.key)),
+            !prompt && !rows.length && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+              fg: theme.plain,
+              children: loading ? "Searching\u2026" : mode2 === "search" && query2.length < 2 ? "Enter at least two characters" : noResults
+            })
+          ]
+        }),
+        /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+          fg: theme.red,
+          children: error
+        }),
+        /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+          fg: theme.muted,
+          children: busy ? "Working\u2026" : "\u2191/\u2193 choose \xB7 Enter select \xB7 Esc close"
+        }),
+        /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+          flexDirection: "row",
+          children: [
+            /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
+              fg: theme.plain,
+              onMouseUp: (e) => {
+                if (e.button === 0)
+                  submit();
+              },
+              children: [
+                "[ Enter select ]",
+                " "
+              ]
+            }),
+            /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+              fg: theme.plain,
+              onMouseUp: (e) => {
+                if (e.button === 0)
+                  close2();
+              },
+              children: "[ Esc Close ]"
+            })
+          ]
+        })
+      ]
+    })
+  });
+}
+
+// src/client/dictation.ts
+var MESSAGE_MS = 6000;
+function createDictation(client, effects, notice = () => {}, messageMs = MESSAGE_MS) {
+  let state2 = "idle";
+  let message = "";
+  let clearTimer;
+  let generation = 0;
+  let capture;
+  let request2;
+  let origin2;
+  let pending2 = false;
+  let disposed = false;
+  let fallback;
+  const editors = new Map;
+  const listeners = new Set;
+  const emit = () => {
+    for (const listener of listeners)
+      listener();
+  };
+  const update4 = (next2, text9) => {
+    state2 = next2;
+    message = text9;
+    notice(text9);
+    clearTimeout(clearTimer);
+    clearTimer = undefined;
+    if (text9 && (next2 === "idle" || next2 === "error")) {
+      clearTimer = setTimeout(() => {
+        clearTimer = undefined;
+        message = "";
+        emit();
+      }, messageMs);
+      clearTimer.unref?.();
+    }
+    emit();
+  };
+  const failed = (error) => {
+    capture?.cancel();
+    capture = undefined;
+    update4("error", error.message);
+  };
+  function cancel() {
+    if (effects?.toggleDictation)
+      return;
+    generation++;
+    pending2 = false;
+    capture?.cancel();
+    capture = undefined;
+    request2?.abort();
+    request2 = undefined;
+    update4("idle", "Mic cancelled");
+  }
+  async function toggle(id2) {
+    if (disposed)
+      return;
+    if (effects?.toggleDictation) {
+      if (pending2)
+        return;
+      pending2 = true;
+      try {
+        const result3 = await effects.toggleDictation();
+        if (!disposed)
+          update4(result3.recording ? "recording" : "idle", result3.recording ? `Mic recording \xB7 ${hintFor("dictation")} stop` : "Mic stopped \u2713");
+      } catch {
+        if (!disposed)
+          update4("error", "Mic unavailable; retry when connected.");
+      } finally {
+        pending2 = false;
+      }
+      return;
+    }
+    if (state2 === "transcribing" || pending2) {
+      cancel();
+      return;
+    }
+    const run4 = ++generation;
+    try {
+      if (state2 === "recording" && capture) {
+        const recording = capture;
+        request2 = new AbortController;
+        const signal = request2.signal;
+        update4("transcribing", "Mic transcribing \xB7 press mic again to cancel");
+        const pcm = await recording.stop();
+        if (generation !== run4 || disposed)
+          return;
+        capture = undefined;
+        const text9 = await client.transcribe(pcm, {}, signal);
+        if (generation !== run4 || disposed)
+          return;
+        request2 = undefined;
+        if (text9 && origin2) {
+          const insert = editors.get(origin2);
+          if (insert)
+            insert(text9);
+          else
+            fallback?.(origin2, text9);
+        }
+        update4("idle", text9 ? "Mic transcript added \u2713" : "No speech detected");
+      } else {
+        if (!id2 || !effects?.record)
+          return;
+        origin2 = id2;
+        pending2 = true;
+        const problem = speechSetupProblem(await client.speechStatus());
+        if (generation !== run4 || disposed)
+          return;
+        if (problem)
+          throw new Error(problem);
+        let reachedLimit = false;
+        let died;
+        const live2 = () => generation === run4 && !disposed && state2 === "recording";
+        const recording = await effects.record({
+          onLimit: () => {
+            reachedLimit = true;
+            if (!pending2 && live2())
+              toggle();
+          },
+          onFailure: (error) => {
+            died = error;
+            if (!pending2 && live2())
+              failed(error);
+          }
+        });
+        if (generation !== run4 || disposed) {
+          recording.cancel();
+          return;
+        }
+        capture = recording;
+        pending2 = false;
+        update4("recording", `Mic recording \xB7 ${hintFor("dictation")} stop`);
+        if (died)
+          failed(died);
+        else if (reachedLimit)
+          toggle();
+      }
+    } catch (error) {
+      if (generation === run4 && !disposed) {
+        capture?.cancel();
+        capture = undefined;
+        request2 = undefined;
+        update4("error", error instanceof Error ? error.message : "Dictation failed");
+      }
+    } finally {
+      if (generation === run4)
+        pending2 = false;
+    }
+  }
+  return {
+    toggle,
+    cancel,
+    getSnapshot: () => state2,
+    getMessage: () => message,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    setFallback(sink) {
+      fallback = sink;
+      return () => {
+        if (fallback === sink)
+          fallback = undefined;
+      };
+    },
+    register(id2, insert) {
+      editors.set(id2, insert);
+      return () => {
+        if (editors.get(id2) === insert)
+          editors.delete(id2);
+      };
+    },
+    dispose() {
+      cancel();
+      clearTimeout(clearTimer);
+      disposed = true;
+      editors.clear();
+      fallback = undefined;
+      listeners.clear();
+    }
+  };
+}
+
+// src/client/composer.tsx
+var import_react58 = __toESM(require_react(), 1);
+
+// src/client/spell-ui.tsx
+import {
+  SyntaxStyle
+} from "@opentui/core";
+var import_react57 = __toESM(require_react(), 1);
+var HIGHLIGHT_REF = 4242;
+var MAX_SUGGESTIONS = 5;
+function misspellingForCaret(found, caret) {
+  return found.find((m2) => m2.start <= caret && caret <= m2.end) ?? found.find((m2) => m2.start > caret) ?? found[0];
+}
+function useSpellCheck({
+  spell,
+  editor: editor2,
+  root: root2,
+  text: text9,
+  caret,
+  replaceDraft,
+  textActions
+}) {
+  const renderer = useRenderer();
+  const { width: screenWidth, height: screenHeight } = useTerminalDimensions();
+  const [version2, setVersion] = import_react57.useState(0);
+  const [menu, setMenu] = import_react57.useState();
+  const [notice, setNotice] = import_react57.useState("");
+  import_react57.useEffect(() => spell?.subscribe(() => setVersion((v) => v + 1)), [spell]);
+  const style = import_react57.useMemo(() => spell ? SyntaxStyle.fromStyles({ misspelled: { fg: theme.red, underline: true } }, renderer.nativeScene) : undefined, [spell, renderer]);
+  const found = import_react57.useMemo(() => spell?.check(text9) ?? [], [spell, text9, version2]);
+  const open3 = menu ? undefined : found.find((m2) => m2.start <= caret && caret <= m2.end);
+  import_react57.useEffect(() => {
+    const target2 = editor2.current;
+    if (!target2 || !style)
+      return;
+    target2.syntaxStyle = style;
+    target2.removeHighlightsByRef(HIGHLIGHT_REF);
+    const styleId = style.getStyleId("misspelled");
+    if (styleId === null)
+      return;
+    const flat = (offset) => offset - (text9.slice(0, offset).split(`
+`).length - 1);
+    for (const m2 of found)
+      if (m2 !== open3)
+        target2.addHighlightByCharRange({
+          start: flat(m2.start),
+          end: flat(m2.end),
+          styleId,
+          priority: 10,
+          hlRef: HIGHLIGHT_REF
+        });
+  }, [editor2, style, found, open3, text9]);
+  import_react57.useEffect(() => {
+    setMenu(undefined);
+    setNotice("");
+  }, [text9]);
+  const show = import_react57.useCallback((m2, x, y, editing = false) => {
+    const replace2 = (value4) => {
+      if (!m2 || editor2.current?.plainText.slice(m2.start, m2.end) !== m2.word)
+        return;
+      const current2 = editor2.current.plainText;
+      replaceDraft(current2.slice(0, m2.start) + value4 + current2.slice(m2.end), m2.start + value4.length);
+    };
+    const suggestions = m2 && spell ? spell.suggest(m2.word).slice(0, MAX_SUGGESTIONS) : [];
+    const actions = editing ? textActions?.() ?? [] : [];
+    setMenu({
+      x,
+      y,
+      index: m2 ? suggestions.length ? 0 : 1 : Math.max(0, actions.findIndex((item) => !item.note)),
+      items: [
+        ...m2 && spell ? [
+          ...suggestions.map((value4) => ({ label: value4, run: () => replace2(value4) })),
+          ...suggestions.length ? [] : [{ label: "No suggestions", run: () => {}, note: true }],
+          {
+            label: "Add to dictionary",
+            run: () => void spell.add(m2.word).catch((error) => {
+              const code4 = error?.code;
+              setNotice(`Could not save "${m2.word}" to the dictionary${typeof code4 === "string" ? ` (${code4})` : ""}; ` + "it is known until t3t exits.");
+            })
+          },
+          { label: "Ignore", run: () => spell.ignore(m2.word) }
+        ] : [],
+        ...actions
+      ]
+    });
+  }, [spell, editor2, replaceDraft, textActions]);
+  const choose = (index4) => {
+    const item = menu?.items[index4];
+    if (!item || item.note)
+      return;
+    setMenu(undefined);
+    item.run();
+  };
+  return {
+    open: !!menu,
+    notice,
+    onMouseUp(event) {
+      setMenu(undefined);
+      if (event.button !== 2 || !editor2.current)
+        return;
+      const target2 = editor2.current;
+      if (!target2.hasSelection()) {
+        target2.editorView.setLocalSelection(Math.max(0, event.x - target2.x), Math.max(0, event.y - target2.y), Math.max(0, event.x - target2.x), Math.max(0, event.y - target2.y), undefined, undefined, true, false);
+        target2.editorView.resetLocalSelection();
+      }
+      const at = target2.cursorOffset;
+      const m2 = found.find((word) => word.start <= at && at <= word.end);
+      show(m2, event.x, event.y, true);
+    },
+    openAtCaret() {
+      const target2 = editor2.current;
+      const m2 = target2 && misspellingForCaret(found, target2.cursorOffset);
+      if (!target2 || !m2)
+        return false;
+      target2.cursorOffset = m2.start;
+      const cursor = target2.visualCursor;
+      show(m2, target2.x + cursor.visualCol, target2.y + cursor.visualRow);
+      return true;
+    },
+    onKey(key5) {
+      if (!menu)
+        return false;
+      const count = menu.items.length;
+      const move = (by) => {
+        let index4 = menu.index;
+        do
+          index4 = (index4 + by + count) % count;
+        while (menu.items[index4]?.note && index4 !== menu.index);
+        setMenu({ ...menu, index: index4 });
+      };
+      const choices = menu.items.flatMap((item, at) => item.note ? [] : [at]);
+      if (key5.name === "escape")
+        setMenu(undefined);
+      else if (key5.name === "up" || key5.ctrl && key5.name === "p")
+        move(-1);
+      else if (key5.name === "down" || key5.name === "tab" || key5.ctrl && key5.name === "n")
+        move(1);
+      else if (key5.name === "return")
+        choose(menu.index);
+      else if (/^[1-9]$/.test(key5.name) && !key5.ctrl && !key5.meta && Number(key5.name) <= choices.length)
+        choose(choices[Number(key5.name) - 1]);
+      else {
+        setMenu(undefined);
+        return false;
+      }
+      key5.preventDefault();
+      return true;
+    },
+    node: menu && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, {
+      children: [
+        /* @__PURE__ */ import_jsx_runtime.jsx("box", {
+          position: "absolute",
+          left: -(root2.current?.x ?? 0),
+          top: -(root2.current?.y ?? 0),
+          width: screenWidth,
+          height: screenHeight,
+          zIndex: 19,
+          onMouseDown: () => setMenu(undefined)
+        }),
+        /* @__PURE__ */ import_jsx_runtime.jsx(TextContextMenu, {
+          menu,
+          root: root2,
+          screenWidth,
+          screenHeight,
+          onPick: choose
+        })
+      ]
+    })
+  };
+}
+function TextContextMenu({
+  menu,
+  root: root2,
+  screenWidth,
+  screenHeight,
+  onPick,
+  containOrigin = false
+}) {
+  const width2 = Math.min(screenWidth, Math.max(...menu.items.map((item) => item.label.length)) + 6);
+  const height = Math.min(screenHeight, menu.items.length + 2);
+  const origin2 = root2.current ?? { x: 0, y: 0 };
+  const above = menu.y - height >= 0;
+  const left = Math.max(containOrigin ? origin2.x : 0, Math.min(menu.x, screenWidth - width2)) - origin2.x;
+  const top = Math.max(containOrigin ? origin2.y : 0, Math.min(screenHeight - height, above ? menu.y - height : menu.y + 1)) - origin2.y;
+  return /* @__PURE__ */ import_jsx_runtime.jsx("scrollbox", {
+    scrollY: true,
+    position: "absolute",
+    left,
+    top,
+    width: width2,
+    height,
+    border: true,
+    borderStyle: "rounded",
+    borderColor: theme.accent,
+    backgroundColor: theme.canvas,
+    flexDirection: "column",
+    zIndex: 20,
+    onMouseDown: (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    children: menu.items.map((item, i) => {
+      const number3 = menu.items.slice(0, i).filter((other) => !other.note).length + 1;
+      return /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+        height: 1,
+        selectable: false,
+        fg: item.note ? theme.muted : i === menu.index ? theme.accent : theme.text,
+        bg: i === menu.index ? theme.highlight : undefined,
+        onMouseUp: (event) => {
+          if (event.button === 0)
+            onPick(i);
+        },
+        children: ` ${item.note || number3 > 9 ? " " : number3} ${item.label}`
+      }, i);
+    })
+  });
+}
+
+// src/client/composer.tsx
+import { decodePasteBytes as decodePasteBytes4 } from "@opentui/core";
 
 // src/client/emoji.ts
 var emoji = [
@@ -181291,7 +181657,7 @@ function ThreadComposer({
   onTools,
   onSent
 }) {
-  const composer = import_react58.useMemo(() => createComposer(client, client.boundary.drafts), [client]);
+  const composer = import_react58.useMemo(() => composerFor(client), [client]);
   const localDictation = import_react58.useMemo(() => createDictation(client, effects), [client, effects]);
   const dictation = suppliedDictation ?? localDictation;
   import_react58.useEffect(() => () => localDictation.dispose(), [localDictation]);
@@ -181447,11 +181813,10 @@ function Editor({
       publish2(editor2.current.plainText);
     }
   }), [dictation, composer, id2]);
-  const [edit, setEdit] = import_react58.useState();
+  const { index: queuedIndex, edit } = useClientAtom(client, composer.queue);
   const [choices, setChoices] = import_react58.useState([]);
   const [choice2, setChoice] = import_react58.useState(0);
   const [completionError, setCompletionError] = import_react58.useState("");
-  const [queuedIndex, setQueuedIndex] = import_react58.useState(0);
   const [cursor, setCursor] = import_react58.useState(0);
   const text9 = drafts[id2] ?? "";
   const root2 = import_react58.useRef(null);
@@ -181606,7 +181971,7 @@ function Editor({
       return;
     }
     if (await composer.send(id2, alternate, edit)) {
-      setEdit(undefined);
+      composer.leaveQueuedEdit();
       onSent?.();
     }
   }
@@ -181710,18 +182075,13 @@ function Editor({
     if (key5.ctrl && ["u", "x", "g", "j"].includes(key5.name)) {
       key5.preventDefault();
       if (key5.name === "j")
-        setQueuedIndex((index4) => index4 + 1);
+        composer.nextQueued();
       if (key5.name === "g")
-        setEdit(undefined);
-      if (selectedQueue && key5.name === "u") {
-        setEdit(selectedQueue.id);
-        composer.setDraft(id2, client.getThread(id2).projection?.messages.find((message) => message.id === selectedQueue.userMessageId)?.text ?? "");
-      }
-      if (selectedQueue && key5.name === "x") {
-        composer.cancel(id2, selectedQueue.id);
-        if (edit === selectedQueue.id)
-          setEdit(undefined);
-      }
+        composer.leaveQueuedEdit();
+      if (selectedQueue && key5.name === "u")
+        composer.editQueued(id2, selectedQueue);
+      if (selectedQueue && key5.name === "x")
+        composer.removeQueued(id2, selectedQueue.id);
       return;
     }
     if (!(onTools && toolCommand(text9)) && choices.length && ["tab", "up", "down", "return", "escape"].includes(key5.name) && !key5.ctrl && !key5.meta) {
@@ -181764,7 +182124,6 @@ function Editor({
       onRows?.(compactRows);
   }, [compact2, compactRows, onRows]);
   const queuedRun = queued.length ? queued[queuedIndex % queued.length] : undefined;
-  const queuedText = (run4) => client.getThread(id2).projection?.messages.find((message) => message.id === run4.userMessageId)?.text ?? "";
   const tap5 = (action) => (event) => {
     if (event.button === 0)
       action();
@@ -181787,7 +182146,7 @@ function Editor({
             fg: theme.plain,
             children: [
               `Queued ${queuedIndex % queued.length + 1}/${queued.length}: `,
-              queuedText(queuedRun)
+              composer.queuedText(id2, queuedRun)
             ]
           }),
           /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
@@ -181799,7 +182158,7 @@ function Editor({
               queued.length > 1 && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
                 flexShrink: 0,
                 fg: theme.plain,
-                onMouseUp: tap5(() => setQueuedIndex((index4) => index4 + 1)),
+                onMouseUp: tap5(() => composer.nextQueued()),
                 children: "[next]"
               }),
               /* @__PURE__ */ import_jsx_runtime.jsx("text", {
@@ -181811,69 +182170,18 @@ function Editor({
               /* @__PURE__ */ import_jsx_runtime.jsx("text", {
                 flexShrink: 0,
                 fg: theme.plain,
-                onMouseUp: tap5(() => {
-                  setEdit(queuedRun.id);
-                  composer.setDraft(id2, queuedText(queuedRun));
-                }),
+                onMouseUp: tap5(() => composer.editQueued(id2, queuedRun)),
                 children: "[edit]"
               }),
               /* @__PURE__ */ import_jsx_runtime.jsx("text", {
                 flexShrink: 0,
                 fg: theme.plain,
-                onMouseUp: tap5(() => {
-                  composer.cancel(id2, queuedRun.id);
-                  if (edit === queuedRun.id)
-                    setEdit(undefined);
-                }),
+                onMouseUp: tap5(() => composer.removeQueued(id2, queuedRun.id)),
                 children: "[cancel]"
               })
             ]
           })
         ]
-      }),
-      !collapsed && !compact2 && /* @__PURE__ */ import_jsx_runtime.jsx("scrollbox", {
-        height: queued.length ? 2 : 0,
-        scrollY: true,
-        scrollX: false,
-        children: queued.map((run4, index4) => /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
-          flexDirection: "row",
-          children: [
-            /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-              fg: theme.plain,
-              flexGrow: 1,
-              children: `${index4 === queuedIndex % queued.length ? "\u203A " : ""}Queued (Ctrl+j next): ${client.getThread(id2).projection?.messages.find((message) => message.id === run4.userMessageId)?.text ?? ""}`
-            }),
-            /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-              fg: theme.plain,
-              onMouseUp: (event) => {
-                if (event.button === 0)
-                  composer.promote(id2, run4.id);
-              },
-              children: "[steer]"
-            }),
-            /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-              fg: theme.plain,
-              onMouseUp: (event) => {
-                if (event.button === 0) {
-                  setEdit(run4.id);
-                  composer.setDraft(id2, client.getThread(id2).projection?.messages.find((message) => message.id === run4.userMessageId)?.text ?? "");
-                }
-              },
-              children: "[Ctrl+u edit]"
-            }),
-            /* @__PURE__ */ import_jsx_runtime.jsx("text", {
-              fg: theme.plain,
-              onMouseUp: (event) => {
-                if (event.button === 0) {
-                  composer.cancel(id2, run4.id);
-                  if (edit === run4.id)
-                    setEdit(undefined);
-                }
-              },
-              children: "[Ctrl+x cancel]"
-            })
-          ]
-        }, run4.id))
       }),
       !collapsed && /* @__PURE__ */ import_jsx_runtime.jsx("scrollbox", {
         height: images.length ? 3 : 0,
@@ -182156,7 +182464,7 @@ function Editor({
           edit && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
             flexShrink: 0,
             fg: theme.plain,
-            onMouseUp: tap5(() => setEdit(undefined)),
+            onMouseUp: tap5(() => composer.leaveQueuedEdit()),
             children: "[leave edit]"
           })
         ]
@@ -182197,7 +182505,7 @@ function Editor({
           }),
           edit && /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
             fg: theme.plain,
-            onMouseUp: () => setEdit(undefined),
+            onMouseUp: () => composer.leaveQueuedEdit(),
             children: [
               " ",
               "[Ctrl+g leave edit]"
@@ -187793,6 +188101,7 @@ function spanAt(row, cell) {
   }
   return;
 }
+var confirmRows = (width2, files) => 1 + Math.ceil((files ? 135 : 88) / Math.max(20, width2 - 8)) + Math.ceil((files ? 62 : 41) / Math.max(30, width2));
 var Row = import_react61.memo(function Row2({
   row,
   activate,
@@ -187882,6 +188191,8 @@ function TranscriptViewport({
   jumpMessage,
   jumpDone,
   reply,
+  edit,
+  fork: fork2,
   measuredCache,
   activate,
   effects,
@@ -187990,6 +188301,13 @@ function TranscriptViewport({
       read2(value4.text, value4.id ?? "");
       return;
     }
+    if (value4.kind === "message" && ["edit", "copy", "link", "fork"].includes(action)) {
+      const message = items.find((item) => String(item.id) === value4.id);
+      if (message) {
+        messageAction(action, message);
+        return;
+      }
+    }
     if (value4.kind === "code" ? !value4.actions?.includes(action) : action === "run") {
       setFeedback(`X ${action} is not available here`);
       return;
@@ -188074,7 +188392,7 @@ function TranscriptViewport({
   const [localAnchor, setLocalAnchor] = import_react61.useState(null);
   const anchor = anchorState ? anchorState.value : localAnchor;
   const setAnchor = anchorState?.set ?? setLocalAnchor;
-  const measuredRows = import_react61.useMemo(() => cache3.rows(items, width2, Math.max(1, height - (effects ? 3 : 1)), [...offeredActions(effects), ...effects?.readback ? ["__readback"] : []]), [cache3, items, width2, height, effects]);
+  const measuredRows = import_react61.useMemo(() => cache3.rows(items, width2, Math.max(1, height - (effects ? 3 : 1)), [...offeredActions(effects), ...effects?.readback ? ["__readback"] : [], ...effects ? ["__message"] : []]), [cache3, items, width2, height, effects]);
   const rows = import_react61.useMemo(() => {
     if (!readState)
       return measuredRows;
@@ -188085,13 +188403,14 @@ function TranscriptViewport({
       return measuredRows;
     const [icon10, label] = readState.phase === "preparing" ? [SPINNER[spinFrame % SPINNER.length], "preparing"] : ["\u25B6", "reading"];
     const status2 = { text: ` ${icon10} ${label}`, action: span.action, target: span.target, color: theme.accent };
-    return measuredRows.with(index4, { ...row, spans: [span, status2] });
+    return measuredRows.with(index4, { ...row, spans: [span, status2, ...row.spans.slice(1)] });
   }, [measuredRows, readState, spinFrame]);
   const [focus, setFocus] = import_react61.useState(null);
   const actions = import_react61.useMemo(() => new Set(items.filter((i) => i.action).map((i) => String(i.id))), [items]);
   const rowMessage = (row) => row.id.slice(0, row.id.lastIndexOf(":", row.id.lastIndexOf(":") - 1));
+  const [confirmEdit, setConfirmEdit] = import_react61.useState();
   const hints = import_react61.useContext(HintsShown);
-  const viewport = Math.max(1, height - (effects ? hints ? 3 : 2 : 1) - (laptopSave ? 2 : 0));
+  const viewport = Math.max(1, height - (effects ? hints ? 3 : 2 : 1) - (laptopSave ? 2 : 0) - (confirmEdit ? confirmRows(width2, confirmEdit.restoreFiles) : 0));
   const start = anchorIndex(rows, anchor, viewport);
   const scroll = (delta) => {
     const next2 = Math.max(0, Math.min(Math.max(0, rows.length - viewport), start + delta));
@@ -188156,6 +188475,56 @@ function TranscriptViewport({
     if (message?.kind !== "assistant" || !reply?.(message))
       setFeedback("Select a finished assistant response");
   };
+  const askEdit = (message) => {
+    if (!edit)
+      return;
+    if (message.can !== "edit") {
+      setFeedback("This message cannot be edited from here");
+      return;
+    }
+    try {
+      setConfirmEdit({ message, ...edit.check(message) });
+      setFeedback("");
+    } catch (error) {
+      setFeedback(`X ${error instanceof Error ? error.message : "Cannot edit from here"}`);
+    }
+  };
+  const rewinding = import_react61.useRef(false);
+  const answerEdit = (restoreFiles) => {
+    if (!confirmEdit || !edit || rewinding.current || restoreFiles && !confirmEdit.restoreFiles)
+      return;
+    const { message } = confirmEdit;
+    setConfirmEdit(undefined);
+    rewinding.current = true;
+    setFeedback("\u25CC Rewinding\u2026");
+    edit.run(message, restoreFiles).then(() => setFeedback("\u2713 Rewound \xB7 prompt is in the composer"), (error) => setFeedback(`X ${error instanceof Error ? error.message : "Failed to revert thread state."}`)).finally(() => {
+      rewinding.current = false;
+    });
+  };
+  const messageAction = (action, message) => {
+    if (action === "edit")
+      askEdit(message);
+    else if (action === "copy") {
+      if (effects)
+        run4("copy message", () => effects.copy(copyText(message.text)));
+    } else if (action === "link") {
+      const link3 = promptLink(message.text);
+      if (!link3)
+        setFeedback("This prompt cannot fit in a link");
+      else if (effects)
+        run4("copy prompt link", () => effects.copy(link3));
+    } else if (action === "fork") {
+      if (message.can !== "fork" || !fork2)
+        setFeedback("Select a finished assistant response");
+      else
+        run4("fork", () => fork2(message));
+    }
+  };
+  const messageAt = (kinds) => {
+    const find = (row) => row && items.find((item) => String(item.id) === rowMessage(row));
+    const position2 = vim.current.cursor ? posOf(vim.current.cursor) : undefined;
+    return position2 ? find(rows[position2.row]) : find(rows.slice(start, start + viewport).findLast((row) => kinds.includes(find(row)?.kind ?? "")));
+  };
   const leaveVisual = () => {
     vim.current.mode = undefined;
     vim.current.anchor = undefined;
@@ -188216,6 +188585,16 @@ function TranscriptViewport({
         confirmLaptopSave();
       return;
     }
+    if (confirmEdit) {
+      if (key5.name === "k" || key5.name === "return")
+        answerEdit(false);
+      else if (key5.name === "f")
+        answerEdit(true);
+      else if (key5.name === "escape")
+        setConfirmEdit(undefined);
+      key5.preventDefault();
+      return;
+    }
     if (menu) {
       if (key5.name === "escape")
         setMenu(undefined);
@@ -188249,6 +188628,17 @@ function TranscriptViewport({
     if (ch === "Q" && reply && !Object.hasOwn(targetActions, ch)) {
       key5.preventDefault();
       replyAt();
+      return;
+    }
+    const messageKey = { E: "edit", M: "copy", U: "link", B: "fork" }[ch];
+    if (messageKey && !Object.hasOwn(targetActions, ch)) {
+      key5.preventDefault();
+      const kinds = messageKey === "fork" ? ["assistant"] : messageKey === "copy" ? ["user", "assistant"] : ["user"];
+      const message = messageAt(kinds);
+      if (message && kinds.includes(message.kind))
+        messageAction(messageKey, message);
+      else
+        setFeedback(messageKey === "fork" ? "Select a finished assistant response" : "Select a message");
       return;
     }
     if (ch === "*" && bookmark) {
@@ -188426,7 +188816,7 @@ function TranscriptViewport({
       case "[": {
         if (!effects)
           break;
-        const targets3 = rows.slice(start, start + viewport).flatMap((r) => [r.target, ...r.spans.map((s) => s.target)]).filter((t2) => !!t2);
+        const targets3 = rows.slice(start, start + viewport).filter((r) => !r.id.endsWith(":actions:0")).flatMap((r) => [r.target, ...r.spans.map((s) => s.target)]).filter((t2) => !!t2);
         const unique = targets3.filter((t2, i2) => targets3.findIndex((v2) => v2.kind === t2.kind && v2.text === t2.text) === i2);
         const i = unique.findIndex((t2) => t2.kind === target2?.kind && t2.text === target2.text);
         setTarget(unique[(i + (ch === "]" ? 1 : -1) + unique.length) % unique.length]);
@@ -188479,6 +188869,16 @@ function TranscriptViewport({
             if (!reply(message))
               setFeedback("Select a finished assistant response");
           } });
+        if (effects && message && ["user", "assistant"].includes(message.kind)) {
+          const item = (label, action) => choices.push({ label, run: () => messageAction(action, message) });
+          if (message.can === "edit" && edit)
+            item("Edit from here", "edit");
+          item("Copy message", "copy");
+          if (message.kind === "user" && promptLink(message.text))
+            item("Copy prompt link", "link");
+          if (message.can === "fork" && fork2)
+            item("Fork from this response", "fork");
+        }
         if (bookmark && message && ["user", "assistant"].includes(message.kind)) {
           try {
             choices.push({ label: bookmarked?.(message) ? "Remove bookmark" : "Add bookmark", run: () => {
@@ -188631,6 +189031,56 @@ function TranscriptViewport({
                     setLaptopSave(undefined);
                 },
                 children: "[Cancel]"
+              })
+            ]
+          })
+        ]
+      }),
+      confirmEdit && /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+        flexDirection: "column",
+        flexShrink: 0,
+        children: [
+          /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            fg: theme.accent,
+            children: "Edit from here?"
+          }),
+          /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
+            fg: theme.plain,
+            children: [
+              "Rewind chat to before this message. Your prompt and attachments return to the composer.",
+              confirmEdit.restoreFiles ? " \u201CRevert files too\u201D also undoes your own edits." : ""
+            ]
+          }),
+          /* @__PURE__ */ import_jsx_runtime.jsxs("box", {
+            flexDirection: "row",
+            flexWrap: "wrap",
+            children: [
+              /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+                fg: theme.accent,
+                selectable: false,
+                onMouseUp: (event) => {
+                  if (enabled && event.button === 0)
+                    answerEdit(false);
+                },
+                children: "[k Revert and keep changes] "
+              }),
+              confirmEdit.restoreFiles && /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+                fg: theme.red,
+                selectable: false,
+                onMouseUp: (event) => {
+                  if (enabled && event.button === 0)
+                    answerEdit(true);
+                },
+                children: "[f Revert files too] "
+              }),
+              /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+                fg: theme.muted,
+                selectable: false,
+                onMouseUp: (event) => {
+                  if (enabled && event.button === 0)
+                    setConfirmEdit(undefined);
+                },
+                children: "[Esc Cancel]"
               })
             ]
           })
@@ -188828,12 +189278,28 @@ function ThreadTranscript({
       const detail = details.get(`${row.sourceThreadId}/${row.sourceItemId}`);
       return detail?.item && detail.revision === turnItemDetailRevision(row.item) ? { ...row, item: detail.item } : row;
     });
-    return workMessages(rows, expanded).map((message) => {
+    const projection = state2?.projection;
+    const can = new Map;
+    if (projection) {
+      const editable = rewindTargets(projection, state2.history.hasMoreHistory);
+      for (const row of rows) {
+        const key5 = `${row.sourceThreadId}/${row.sourceItemId}`;
+        if (editable.has(key5))
+          can.set(key5, "edit");
+        else if (canFork(row))
+          can.set(key5, "fork");
+      }
+    }
+    const steers = new Map(rows.flatMap(({ item, sourceThreadId, sourceItemId }) => item.type === "user_message" && (item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer") ? [[`${sourceThreadId}/${sourceItemId}`, item.status === "pending" ? "waiting" : "sent"]] : []));
+    return workMessages(rows, expanded).map((raw2, index4, all4) => {
+      const mark2 = can.get(String(raw2.id));
+      const steer = steers.has(String(all4[index4 - 1]?.id)) ? undefined : steers.get(String(raw2.id));
+      const message = mark2 || steer ? { ...raw2, ...mark2 && { can: mark2 }, ...steer && { steer } } : raw2;
       const detail = details.get(String(message.id));
       return expanded.has(String(message.id)) && detail?.message ? { ...message, text: `${message.text}
 ${detail.message}` } : message;
     });
-  }, [visibleRows, expanded, details]);
+  }, [visibleRows, expanded, details, state2?.projection, state2?.history.hasMoreHistory]);
   const activate = (key5) => {
     const changed = visibleRows.find((row2) => `${row2.sourceThreadId}/${row2.sourceItemId}` === key5);
     if (changed?.item.type === "subagent" && changed.item.childThreadId && openAgent) {
@@ -188874,6 +189340,7 @@ ${detail.message}` } : message;
       message: "Detail unavailable. Collapse and expand to retry."
     })));
   };
+  const itemOf = (message) => String(visibleRows.find((row) => `${row.sourceThreadId}/${row.sourceItemId}` === String(message.id))?.sourceItemId ?? "");
   if (!id3)
     return /* @__PURE__ */ import_jsx_runtime.jsx("text", {
       fg: theme.plain,
@@ -188927,6 +189394,14 @@ ${detail.message}` } : message;
           onReply();
           return true;
         } : undefined,
+        edit: onReply ? {
+          check: (message) => planRewind(client, id3, itemOf(message)),
+          run: async (message, restoreFiles) => {
+            await rewind(client, id3, itemOf(message), restoreFiles);
+            onReply();
+          }
+        } : undefined,
+        fork: onReply ? (message) => forkFrom(client, id3, itemOf(message)) : undefined,
         bookmarked: (message) => client.boundary.marks?.bookmarks(state2.projection.thread.projectId).some((mark2) => mark2.thread === id3 && mark2.message === String(message.id)) ?? false,
         bookmark: client.boundary.marks ? (message) => {
           const saved = client.boundary.marks.toggle({ project: state2.projection.thread.projectId, thread: id3, message: String(message.id), label: message.text.replace(/\s+/g, " ").trim().slice(0, 160) || message.kind });
@@ -188955,6 +189430,7 @@ ${detail.message}` } : message;
 
 // src/client/frame.tsx
 var import_react71 = __toESM(require_react(), 1);
+import { TextAttributes as TextAttributes3 } from "@opentui/core";
 
 // src/client/context-content.ts
 function textBytes(text9) {
@@ -189191,6 +189667,7 @@ function chipLayout(detail, columns, open3) {
     return { head: head3, tail: "", arrow, bar: 0 };
   return null;
 }
+var chipWidth = (layout) => Bun.stringWidth(layout.head + layout.arrow) + (layout.bar ? layout.bar + 1 : 0) + (layout.tail ? Bun.stringWidth(layout.tail) + 1 : 0);
 function ContextChip({
   detail,
   columns,
@@ -190096,7 +190573,9 @@ function AppFrame({
   const modelSelection2 = agentId ? agentRecord?.modelSelection ?? (agentRecord?.model && agentThread?.modelSelection.model !== agentRecord.model ? { instanceId: agentRecord.providerInstanceId, model: agentRecord.model } : agentThread?.modelSelection) : selected?.modelSelection;
   const modelLogo = modelSelection2 && selectionIcon(modelSelection2, providers);
   const effort = modelSelection2?.options?.find((option3) => ["reasoningEffort", "effort", "variant"].includes(option3.id))?.value;
-  const statusText = `t3t \xB7 ${status2} \xB7 threads=${count}${selected ? ` \xB7 ${runtimeModeLabels[selected.runtimeMode] ?? selected.runtimeMode}` : ""}`;
+  const statusDot = "\u25CF";
+  const statusRest = ` ${status2} \xB7 threads=${count}${selected ? ` \xB7 ${runtimeModeLabels[selected.runtimeMode] ?? selected.runtimeMode}` : ""}`;
+  const statusText = `t3t \xB7 ${statusDot}${statusRest}`;
   const agentsText = runningAgents > 0 ? `${runningAgents} ${runningAgents === 1 ? "agent" : "agents"} running` : "";
   const [layoutMode, setLayoutMode] = import_react71.useState("auto");
   import_react71.useEffect(() => {
@@ -190115,8 +190594,16 @@ function AppFrame({
     ...wrapName(`${modelLogo?.glyph} ${agentId ? "agent \xB7 " : ""}${modelSelection2?.model ?? "model unknown"} \xB7 effort ${effort ?? "default"}${routeText}`, width2),
     ...wrapName(`${paneGlyphs.branch} ${selected.branch ?? "branch unknown"} \xB7 ${selected.worktreePath ?? snapshot2?.projects.find((p) => p.id === selected.projectId)?.workspaceRoot ?? "workspace unknown"}${activeRepo ? ` \xB7 using repository ${activeRepo.name}` : ""}`, width2)
   ] : [];
+  const health = useHostHealth(client.boundary.localHost ? snapshot2?.projects.find((p) => p.id === selected?.projectId)?.workspaceRoot ?? process.cwd() : undefined);
+  const threadName = selected?.title.replace(/\s+/g, " ").trim() ?? "";
+  const chip = selected ? chipLayout(contextDetail, width2 - Bun.stringWidth(statusText) - (agentsText ? 2 + Bun.stringWidth(agentsText) : 0) - 2 - (client.boundary.needsYou ? Bun.stringWidth(attentionLabel) + 1 : 0), false) : null;
+  const topRowUsed = Bun.stringWidth(statusText) + (agentsText ? 2 + Bun.stringWidth(agentsText) : 0) + (chip ? 1 + chipWidth(chip) : 0) + (health?.pressure ? Bun.stringWidth("[PC load]") : 0) + (client.boundary.needsYou && snapshot2 ? 1 + Bun.stringWidth(attentionLabel) : 0);
+  const nameInline = !oneView && !!threadName && Bun.stringWidth(threadName) + 2 <= width2 - topRowUsed;
+  const nameRows = threadName && !nameInline ? wrapWords(threadName, width2) : [];
   const infoToggle = compact2 && height < 30 && allHeaderRows.length > 0;
-  const headerRows = !compact2 || height >= 30 || infoOpen ? allHeaderRows : [];
+  const headerShown = !compact2 || height >= 30 || infoOpen;
+  const headerRows = headerShown ? allHeaderRows : [];
+  const shownNameRows = headerShown ? nameRows : [];
   const notice = import_react71.useContext(ServerNotice);
   const noticeRows = notice ? wrapName(`! ${notice.text} [ Dismiss${hintFor("dismissNotice") === "none" ? "" : ` (${hintFor("dismissNotice")})`} ]`, width2) : [];
   const providerNotice = useProviderUpdateNotice(client);
@@ -190131,7 +190618,7 @@ function AppFrame({
   const extraLayout = noticeLayout(extraNotices, width2);
   const dismissable = !!notice || extraNotices.some((n2) => n2.dismiss);
   const noticeButton = (command2) => extraNotices.flatMap((n2) => n2.buttons).find((b) => b.command === command2);
-  const topRows = headerRows.length + noticeRows.length + extraLayout.reduce((sum3, l) => sum3 + l.rows, 0);
+  const topRows = shownNameRows.length + headerRows.length + noticeRows.length + extraLayout.reduce((sum3, l) => sum3 + l.rows, 0);
   const [hintsShown, setHintsShown] = import_react71.useState(true);
   import_react71.useEffect(() => {
     client.boundary.showHints?.().then(setHintsShown).catch(() => {});
@@ -190147,6 +190634,7 @@ function AppFrame({
   };
   const hasQueued = !agentId && !!selectedId && !!client.getThread(selectedId).projection?.runs.some((run4) => run4.status === "queued");
   const composerCollapsed = !hasCard && !hasQueued && (!!agentId || focus !== "composer" || sent);
+  useClientAtom(client, composerFor(client).queue);
   const [composerRows, setComposerRows] = import_react71.useState(() => compactComposerRows(40, {}));
   const panesRows = height - 2 - chromeRows;
   const composerHeight = hasCard ? Math.min(19, Math.max(15, height - 5 - chromeRows)) : composerCollapsed ? 3 : compact2 ? Math.max(3, panesRows < 14 ? panesRows - 2 : Math.min(composerRows + 4, panesRows - 2)) : 9;
@@ -190193,7 +190681,6 @@ function AppFrame({
   }, [configured, client]);
   const [overlay, setOverlay] = import_react71.useState(null);
   const [bookmarkJump, setBookmarkJump] = import_react71.useState();
-  const health = useHostHealth(client.boundary.localHost ? snapshot2?.projects.find((p) => p.id === selected?.projectId)?.workspaceRoot ?? process.cwd() : undefined);
   import_react71.useEffect(() => {
     if (!activeRepo || overlay !== "branches" && overlay !== "pullRequests")
       return;
@@ -190501,7 +190988,9 @@ function AppFrame({
   ]);
   const keyLines = compact2 ? helpLines.flatMap((line) => (line.text ? wrapName(line.text, width2 - 4) : [""]).map((text9) => ({ ...line, text: text9 }))) : helpLines;
   const centerInner = Math.max(2, width2 - (sidebar ? sidebarWidth : 0) - (right && !oneView ? rightWidth(right, width2) : 0) - 2);
-  const transcriptRows = height - chromeRows - composerHeight - 4;
+  const showQueue = !compact2 && !agentId && !!selectedId && !content3.composer;
+  const queueRows = showQueue ? queuedLayout(client, selectedId, centerInner + 2, height).rows : 0;
+  const transcriptRows = height - chromeRows - composerHeight - queueRows - 4;
   const barItems = [
     { label: "Menu", run: () => dispatch2("help") },
     { label: "Model", run: () => dispatch2("model") },
@@ -190600,9 +191089,16 @@ function AppFrame({
                   if (event.button === 0 && infoToggle && !overlay)
                     setInfoOpen(!infoOpen);
                 },
-                children: /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+                children: /* @__PURE__ */ import_jsx_runtime.jsxs("text", {
                   fg: theme.text,
-                  children: statusText
+                  children: [
+                    "t3t \xB7 ",
+                    /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+                      fg: status2 === "live" ? theme.green : theme.red,
+                      children: statusDot
+                    }),
+                    statusRest
+                  ]
                 })
               }),
               !oneView && runningAgents > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("box", {
@@ -190615,6 +191111,15 @@ function AppFrame({
                   fg: theme.accent,
                   selectable: false,
                   children: agentsText
+                })
+              }),
+              nameInline && /* @__PURE__ */ import_jsx_runtime.jsx("box", {
+                marginLeft: 2,
+                flexShrink: 0,
+                children: /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+                  fg: theme.text,
+                  attributes: TextAttributes3.BOLD,
+                  children: threadName
                 })
               }),
               selected && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, {
@@ -190671,6 +191176,13 @@ function AppFrame({
           /* @__PURE__ */ import_jsx_runtime.jsx(NoticeRows, {
             layout: extraLayout
           }),
+          shownNameRows.map((row, i) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
+            height: 1,
+            flexShrink: 0,
+            fg: theme.text,
+            attributes: TextAttributes3.BOLD,
+            children: row
+          }, i)),
           headerRows.map((row) => /* @__PURE__ */ import_jsx_runtime.jsx("text", {
             onMouseUp: (event) => {
               if (event.button === 0 && row.includes(`${paneGlyphs.branch} `))
@@ -190745,7 +191257,7 @@ function AppFrame({
                       },
                       client,
                       width: Math.max(2, width2 - (sidebar ? sidebarWidth : 0) - (right && !oneView ? rightWidth(right, width2) : 0) - 2),
-                      height: Math.max(2, height - 13 - chromeRows - (composerHeight - 9)),
+                      height: Math.max(2, height - 13 - chromeRows - queueRows - (composerHeight - 9)),
                       enabled: !overlay,
                       keyboardEnabled: focus === "transcript"
                     })
@@ -190753,6 +191265,14 @@ function AppFrame({
                     client,
                     keyboardEnabled: !overlay
                   })), { flexGrow: 1 }),
+                  showQueue && selectedId && /* @__PURE__ */ import_jsx_runtime.jsx(QueuedMessages, {
+                    client,
+                    id: selectedId,
+                    width: centerInner + 2,
+                    height,
+                    enabled: !overlay,
+                    onEdit: () => setFocus("composer")
+                  }),
                   pane("composer", agentId ? "Agent \xB7 read-only" : "Composer", content3.composer ?? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, {
                     children: [
                       /* @__PURE__ */ import_jsx_runtime.jsx("box", {

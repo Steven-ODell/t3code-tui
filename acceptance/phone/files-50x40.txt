@@ -1,4 +1,7 @@
 [Threads] [Chat] [Files]         Context unknown ▾
+Make the phone terminal layout usable in portrait
+and landscape: wrap every thread name, keep the
+composer above the keyboard and never cut a label
 ✻ long · effort default
 ↱ phone-layout · /fixture/a
 ╭─● ▤ Files──────────────────────────────────────╮
@@ -21,11 +24,8 @@
 │                                                │
 │                                                │
 │                                                │
-│                                                │
 │── docs ────────────────────────────────────────│
 │Folder: Enter or l opens it                     │
-│                                                │
-│                                                │
 │                                                │
 │                                                │
 │                                                │

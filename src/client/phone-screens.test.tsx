@@ -320,7 +320,7 @@ for (const size of ["50x20", "110x20"] as const)
 // One view at a time: a tap on a thread opens Chat, as `l` does; with columns it only selects.
 test("a thread tap opens chat at 50x40", async () => {
   const text = await screen("50x40", async (t) => {
-    await t.tap("Make the phone");
+    await t.tap("│  Make the phone");
     await t.settle(waitChat);
   });
   expect(text).toContain("Transcript");

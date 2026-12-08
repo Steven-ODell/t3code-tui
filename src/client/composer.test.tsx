@@ -1,4 +1,6 @@
+import { composerFor } from "./composer-state";
 import { fileIcon } from "./icons";
+import { QueuedMessages } from "./queued-messages";
 import { expect, test } from "bun:test";
 import { act } from "react";
 import { testRender } from "@opentui/react/test-utils";
@@ -217,12 +219,15 @@ test("a queued message keeps the composer open while another pane has focus", as
   });
   try {
     await view.waitForFrame((frame) => frame.includes("unfinished draft"));
-    expect(view.captureCharFrame()).not.toContain("[steer]");
+    expect(view.captureCharFrame()).not.toContain("[send now]");
     await act(async () => h.setRuns(true, true));
-    await view.waitForFrame((frame) => frame.includes("[steer]"));
-    expect(view.captureCharFrame()).toContain("Queued (Ctrl+j next): queued original");
+    await view.waitForFrame((frame) => frame.includes("[send now]"));
+    const frame = view.captureCharFrame();
+    expect(frame).toContain("Queued [send now] [edit] [remove]");
+    // Above the composer, not inside it.
+    expect(frame.indexOf("queued original")).toBeLessThan(frame.indexOf("Composer─"));
     await act(async () => h.setRuns(true, false));
-    await view.waitForFrame((frame) => !frame.includes("[steer]"));
+    await view.waitForFrame((frame) => !frame.includes("[send now]"));
   } finally {
     await act(async () => view.renderer.destroy());
     await h.client.dispose();
@@ -437,15 +442,16 @@ test("shortcut modes and completion token ranges", () => {
   expect(completionTrigger("note:fir", 8)).toBeNull();
 });
 const createComposerForDebug = (h: { client: any }) => createComposer(h.client);
-test("Alt+Enter with nothing typed steers the selected queued message, and so does its [steer] button", async () => {
+test("Alt+Enter with nothing typed steers the selected queued message, and so does its [send now] button", async () => {
   const h = await composerFixture();
   h.setRuns(true, true);
-  const view = await testRender(<ThreadComposer client={h.client} enabled />, {
-    width: 100,
-    height: 12,
-    kittyKeyboard: true,
-    exitOnCtrlC: false,
-  });
+  const view = await testRender(
+    <box flexDirection="column" height="100%">
+      <QueuedMessages client={h.client} id={h.client.registry.get(h.client.selectedThreadId)!} width={100} height={20} enabled />
+      <ThreadComposer client={h.client} enabled />
+    </box>,
+    { width: 100, height: 20, kittyKeyboard: true, exitOnCtrlC: false },
+  );
   const steerKey = async () => {
     await act(async () => view.mockInput.pressKey("RETURN", { meta: true }));
     await view.flush();
@@ -465,8 +471,8 @@ test("Alt+Enter with nothing typed steers the selected queued message, and so do
     await steerKey();
     expect(h.commands[1]).toMatchObject({ type: "message.dispatch", deliveryIntent: "steer" });
     const lines = view.captureCharFrame().split("\n");
-    const y = lines.findIndex((line) => line.includes("[steer]"));
-    const x = lines[y]!.indexOf("[steer]") + 2;
+    const y = lines.findIndex((line) => line.includes("[send now]"));
+    const x = lines[y]!.indexOf("[send now]") + 2;
     await act(async () => {
       await view.mockMouse.click(x, y);
     });
@@ -1296,4 +1302,31 @@ test("a reply sends web's response record to 0.1.14 and a quote to older servers
     expect(older.context).toBeUndefined();
   }
   await client.dispose();
+});
+
+test("a long queued message is a clipped bubble, and its buttons stay whole", async () => {
+  const h = await composerFixture();
+  h.setRuns(true, true);
+  const id = h.client.registry.get(h.client.selectedThreadId)!;
+  composerFor(h.client).queuedText = () => "what should it be then ".repeat(30);
+  const view = await testRender(<QueuedMessages client={h.client} id={id} width={80} height={40} enabled />, {
+    width: 80,
+    height: 12,
+  });
+  try {
+    await view.flush();
+    const frame = view.captureCharFrame();
+    expect(frame).toContain("…");
+    expect(frame).toContain("Queued [send now] [edit] [remove]");
+    expect(frame.split("\n").filter((line) => line.includes("what should")).length).toBeLessThanOrEqual(3);
+    const lines = frame.split("\n");
+    const y = lines.findIndex((line) => line.includes("[edit]"));
+    await act(async () => view.mockMouse.click(lines[y]!.indexOf("[edit]") + 2, y));
+    await view.flush();
+    expect(view.captureCharFrame()).toContain("Editing in the composer [cancel]");
+    expect(h.client.registry.get(composerFor(h.client).drafts)[id]).toContain("what should");
+  } finally {
+    await act(async () => view.renderer.destroy());
+    await h.client.dispose();
+  }
 });

@@ -40,6 +40,9 @@ over SSH and inside tmux, and needs no window.
   [spell check](docs/settings.md#spell-check).
 - While a turn runs, queue a message, steer the running turn, edit or drop what is queued, or stop.
 - Reply to one particular response (right-click it, or `Q` on it).
+- Act on a message as in web, with its buttons, the right-click menu or a key: edit from here
+  (`E`, rewinds the thread and puts the prompt back), copy (`M`), copy a prompt link (`U`) and
+  fork from a response (`B`).
 - Resume a stopped thread with Enter on an empty composer.
 - Answer the agent's questions and approve or deny its requests in place.
 - Pick the model, effort and permissions (`Alt+m`, `Alt+e`) and keep

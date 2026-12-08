@@ -1,3 +1,4 @@
+import { canFork, forkFrom, planRewind, rewind, rewindTargets } from "./message-actions";
 import { theme } from "./theme";
 import { useMemo, useState } from "react";
 import { useKeyboard, useRenderer } from "@opentui/react";
@@ -79,13 +80,35 @@ export function ThreadTranscript({
         ? { ...row, item: detail.item }
         : row;
     });
-    return workMessages(rows, expanded).map((message) => {
+    const projection = state?.projection;
+    const can = new Map<string, "edit" | "fork">();
+    if (projection) {
+      const editable = rewindTargets(projection, state.history.hasMoreHistory);
+      for (const row of rows) {
+        const key = `${row.sourceThreadId}/${row.sourceItemId}`;
+        if (editable.has(key)) can.set(key, "edit");
+        else if (canFork(row)) can.set(key, "fork");
+      }
+    }
+    const steers = new Map<string, "sent" | "waiting">(
+      rows.flatMap(({ item, sourceThreadId, sourceItemId }) =>
+        item.type === "user_message" &&
+        (item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer")
+          ? [[`${sourceThreadId}/${sourceItemId}`, item.status === "pending" ? "waiting" : "sent"] as const]
+          : [],
+      ),
+    );
+    return workMessages(rows, expanded).map((raw, index, all) => {
+      const mark = can.get(String(raw.id));
+      // As web: back-to-back steers share one marker.
+      const steer = steers.has(String(all[index - 1]?.id)) ? undefined : steers.get(String(raw.id));
+      const message = mark || steer ? { ...raw, ...(mark && { can: mark }), ...(steer && { steer }) } : raw;
       const detail = details.get(String(message.id));
       return expanded.has(String(message.id)) && detail?.message
         ? { ...message, text: `${message.text}\n${detail.message}` }
         : message;
     });
-  }, [visibleRows, expanded, details]);
+  }, [visibleRows, expanded, details, state?.projection, state?.history.hasMoreHistory]);
   const activate = (key: string) => {
     const changed = visibleRows.find((row) => `${row.sourceThreadId}/${row.sourceItemId}` === key);
     if (changed?.item.type === "subagent" && changed.item.childThreadId && openAgent) {
@@ -141,6 +164,8 @@ export function ThreadTranscript({
           ),
       );
   };
+  const itemOf = (message: { id: string | number }) =>
+    String(visibleRows.find(row => `${row.sourceThreadId}/${row.sourceItemId}` === String(message.id))?.sourceItemId ?? "");
   if (!id) return <text fg={theme.plain}>Select a thread</text>;
   if (!state?.projection)
     return (
@@ -193,6 +218,14 @@ export function ThreadTranscript({
           onReply();
           return true;
         } : undefined}
+        edit={onReply ? {
+          check: message => planRewind(client, id, itemOf(message)),
+          run: async (message, restoreFiles) => {
+            await rewind(client, id, itemOf(message), restoreFiles);
+            onReply();
+          },
+        } : undefined}
+        fork={onReply ? message => forkFrom(client, id, itemOf(message)) : undefined}
         bookmarked={message => client.boundary.marks?.bookmarks(state.projection!.thread.projectId).some(mark => mark.thread === id && mark.message === String(message.id)) ?? false}
         bookmark={client.boundary.marks ? message => {
           const saved = client.boundary.marks!.toggle({project:state.projection!.thread.projectId, thread:id, message:String(message.id), label:message.text.replace(/\s+/g," ").trim().slice(0,160) || message.kind});

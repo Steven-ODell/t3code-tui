@@ -1,4 +1,4 @@
-t3t · live · threads=26 · Full access                                                        Context unknown ▾
+t3t · ● live · threads=26 · Full access                                                      Context unknown ▾
 ╭─¶ Transcript──────────────────────────────────────────────────────╮╭─● ▤ Files─────────────────────────────╮
 │                 ╰────────────────────────────────────────────────╯││[b Tree][/ Find][s Search]             │
 │                                                                   ││[p Preview on][Alt+c Close]            │

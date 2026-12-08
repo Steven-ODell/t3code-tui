@@ -695,21 +695,23 @@ test("rule rows ignore clicks and stay out of copied selections", async () => {
     await view.flush();
     const lines = view.captureCharFrame().split("\n");
     expect(lines[0]).toContain("╭");
-    expect(lines[3]!.trim()).toBe("");
-    expect(lines[4]).toContain("[+] work");
+    expect(lines[3]).toContain("[copy] [link]");
+    expect(lines[4]!.trim()).toBe("");
+    expect(lines[5]).toContain("[+] work");
     await click(2);
-    await click(3);
-    expect(activated).toEqual([]);
     await click(4);
+    expect(activated).toEqual([]);
+    await click(5);
     expect(activated).toEqual(["w"]);
     await act(async () => {
-      await view.mockMouse.drag(33, 1, 6, 4);
+      await view.mockMouse.drag(33, 1, 6, 5);
     });
     await view.flush();
     const text = copied.at(-1)!;
     expect(text).toContain("first");
     expect(text).toContain("[+] wo");
     expect(text).not.toContain("─");
+    expect(text).not.toContain("[link]");
     expect(text).not.toContain("\n\n");
   } finally {
     await act(async () => {

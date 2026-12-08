@@ -41,12 +41,23 @@ export function tagMessage(tag: string | undefined, text: string) {
   if (!tag || text.trimStart().startsWith("<from ")) return text;
   return text.trim() ? `${tag} ${text}` : tag;
 }
+const composers = new WeakMap<Client, ReturnType<typeof createComposer>>();
+/** The one composer of a client, so the transcript can put a rewound prompt back into it. */
+export function composerFor(client: Client) {
+  let composer = composers.get(client);
+  if (!composer) composers.set(client, (composer = createComposer(client, client.boundary.drafts)));
+  return composer;
+}
 export function createComposer(client: Client, storage?: DraftStore) {
   const images = Atom.make<Record<string, readonly PendingImage[]>>({}).pipe(Atom.keepAlive);
   const drafts = Atom.make<Record<string, string>>({}).pipe(Atom.keepAlive);
   const error = Atom.make("").pipe(Atom.keepAlive);
   const busy = Atom.make(false).pipe(Atom.keepAlive);
   const shortcut = Atom.make<SendShortcut>("enter").pipe(Atom.keepAlive);
+  /** The queued message the keys act on, and the one being edited; shared with the bubbles. */
+  const queue = Atom.make<{ index: number; edit?: RunId | undefined }>({ index: 0 }).pipe(Atom.keepAlive);
+  const setQueue = (patch: { index?: number; edit?: RunId | undefined }) =>
+    client.registry.set(queue, { ...client.registry.get(queue), ...patch });
   let writes = Promise.resolve();
   let lastSaved: Record<string, string> | undefined;
   const ready =
@@ -166,6 +177,17 @@ export function createComposer(client: Client, storage?: DraftStore) {
           ...(client.registry.get(images)[id] ?? []),
           { key: crypto.randomUUID(), bytes: file.bytes, upload },
         ],
+      });
+    },
+    /** Puts a sent attachment back, keeping whether the model saw it as an image or a file. */
+    restoreAttachment(
+      id: string,
+      file: { type: "image" | "file"; name: string; mimeType: string; bytes: Uint8Array },
+    ) {
+      const { bytes, ...upload } = file;
+      client.registry.set(images, {
+        ...client.registry.get(images),
+        [id]: [...(client.registry.get(images)[id] ?? []), { key: crypto.randomUUID(), bytes, upload }],
       });
     },
     replaceImage(id: string, key: string, bytes: Uint8Array) {
@@ -290,6 +312,21 @@ export function createComposer(client: Client, storage?: DraftStore) {
         queuedRunId: runId,
         targetRunId: target.id,
       });
+    },
+    queue,
+    nextQueued: () => setQueue({ index: client.registry.get(queue).index + 1 }),
+    leaveQueuedEdit: () => setQueue({ edit: undefined }),
+    queuedText(id: ThreadId, run: { userMessageId: unknown }) {
+      const messages = client.getThread(id).projection?.messages;
+      return messages?.find((message) => message.id === run.userMessageId)?.text ?? "";
+    },
+    editQueued(id: ThreadId, run: { id: RunId; userMessageId: unknown }) {
+      setQueue({ edit: run.id });
+      setDraft(id, this.queuedText(id, run));
+    },
+    removeQueued(id: ThreadId, runId: RunId) {
+      void this.cancel(id, runId);
+      if (client.registry.get(queue).edit === runId) setQueue({ edit: undefined });
     },
     cancel(id: ThreadId, runId: RunId) {
       return command({
