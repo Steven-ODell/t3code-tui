@@ -127,6 +127,8 @@ curl -fsSL https://raw.githubusercontent.com/Steven-ODell/t3code-tui/main/instal
 irm https://raw.githubusercontent.com/Steven-ODell/t3code-tui/main/install.ps1 | iex
 ```
 
+First time on Windows? Follow [the four steps](docs/windows.md#first-run).
+
 With Bun 1.4.0 or newer you can instead run `bun install -g github:Steven-ODell/t3code-tui`.
 Building from a clone, updating, removing and every option: [installing](docs/install.md).
 
@@ -199,7 +201,7 @@ Details: [command line](docs/cli.md).
 | zellij, screen          | colored blocks, expected            | untested                                    |
 
 macOS is tested in CI only (typecheck, unit tests, the bundle). Native Windows support is
-experimental; use Windows Terminal and Bun 1.4.0 or newer. See [Windows setup and test
+experimental; use Windows Terminal. See [Windows setup and test
 coverage](docs/windows.md).
 "Expected" follows from how t3t detects images: it asks the terminal, and uses whatever the
 terminal answers. Run `t3t doctor` in yours and see the `images` line. Reports of other

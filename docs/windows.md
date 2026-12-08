@@ -1,26 +1,35 @@
 # Native Windows (experimental)
 
 t3t now has native Windows integrations; WSL is not required. Use Windows 10/11 with
-Windows Terminal, Bun 1.4.0 or newer, and the supported T3 server on the same machine.
-Install/configure T3 and at least one provider first, as on Linux and macOS.
+Windows Terminal and the supported T3 server on the same machine.
 
 A native Windows CI job runs on GitHub (see Automated coverage below). Windows Terminal mouse,
 keyboard, resizing and exit restoration still need a hands-on trial. Do not describe Windows
 as fully verified until that passes. Wine is not a substitute for that trial.
 
+## First run
+
+1. Install T3 and at least one provider (for example Claude Code or Codex, signed in).
+   t3t needs the `t3` command to sign in, so install T3 from npm (Node 20.11 or newer):
+   `npm install -g t3`
+2. In one Windows Terminal tab, start the server and leave it running: `t3`. Add a project in
+   the web app, or with `t3 project add <folder>`.
+3. In another tab, install t3t (no Bun needed):
+   `irm https://raw.githubusercontent.com/Steven-ODell/t3code-tui/main/install.ps1 | iex`
+4. `t3t doctor`, then `t3t`.
+
+If PowerShell refuses to run `t3` because scripts are disabled, type `t3.cmd` instead.
+
 ## Installation and updates
 
-Install Bun using its official Windows instructions: https://bun.com/docs/installation.
-Then run `bun install -g github:Steven-ODell/t3code-tui` in PowerShell. For updates, download
-`install.ps1` from the repository and run it in PowerShell; it resolves the newest commit
-before installing, avoiding Bun's cached GitHub revision. It requires no administrator rights
-and does not change your execution policy or PATH. `T3T_SOURCE` can select a tag/commit.
-Open a new terminal if Bun's global bin directory was just added to PATH.
+The command above installs `t3t.exe` into `%LOCALAPPDATA%\Programs\t3t` and adds that folder
+to your user PATH. No administrator rights are needed. Update with `t3t upgrade`.
+To install with Bun 1.4.0 or newer instead, download `install.ps1` and run
+`.\install.ps1 -Method bun`; run it again to update. `T3T_SOURCE` can select a tag/commit.
 
-Run `t3t doctor`, then `t3t`. The local `t3` command must also be on PATH for automatic
-authentication. Settings are in `%USERPROFILE%\.config\t3t\settings.json`, unless an
-absolute `XDG_CONFIG_HOME` overrides that location. Use forward slashes in JSON paths to
-avoid escaping each backslash.
+Settings are in `%USERPROFILE%\.config\t3t\settings.json`, unless an absolute
+`XDG_CONFIG_HOME` overrides that location. Use forward slashes in JSON paths to avoid escaping
+each backslash.
 
 ## Platform behavior
 
@@ -55,9 +64,11 @@ avoid escaping each backslash.
 3. Run Git workflow tests present in the checkout, including Windows/UNC workspace fixtures.
 4. Check the committed bundle and install a local staged package through `install.ps1`,
    then invoke the globally installed `t3t` executable.
-5. Download pinned stock T3 0.1.14, start it against a disposable repository/data directory,
+5. Download pinned stock T3 0.1.8, start it against a disposable repository/data directory,
    issue a test token and reach a live authenticated snapshot. No provider turns, PR posts
    or real repository changes are involved.
+6. In a separate job, follow the first run above in Windows PowerShell 5.1: install the newest
+   published release with `install.ps1`, install the newest T3 from npm and sign in to it.
 
 Linux/macOS CI retain their full suite, including POSIX shell stubs. Windows runs the native
 suite and selected shared tests; it does not claim coverage of those POSIX-only rigs.

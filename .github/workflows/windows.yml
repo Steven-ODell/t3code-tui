@@ -76,3 +76,36 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & "$env:RUNNER_TEMP/bin/t3t-windows-x64.exe" list --help
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  # What a new user does, in the PowerShell that ships with Windows: the published release
+  # through `irm | iex`, T3 from npm, and automatic sign-in through t3.cmd.
+  first-run:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install T3 from npm
+        run: |
+          npm install -g t3@latest
+          t3.cmd --version
+      - name: Install t3t, start T3, sign in
+        run: |
+          Get-Content ./install.ps1 -Raw | Invoke-Expression
+          t3t --version
+          $server = Start-Process cmd.exe -ArgumentList '/c t3.cmd serve --host 127.0.0.1 --port 3773 > t3.log 2>&1' -PassThru -NoNewWindow
+          $up = $false
+          foreach ($i in 1..120) {
+            try { Invoke-WebRequest http://127.0.0.1:3773/.well-known/t3/environment -UseBasicParsing | Out-Null; $up = $true; break } catch { Start-Sleep 1 }
+          }
+          if (-not $up) { Get-Content t3.log; throw 'T3 did not start' }
+          t3t doctor
+          $status = t3t --dump-status | Out-String
+          Write-Host $status
+          taskkill /T /F /PID $server.Id | Out-Null
+          if ($status -notmatch 'live threads=') { throw 't3t did not reach a live session' }
+          exit 0
