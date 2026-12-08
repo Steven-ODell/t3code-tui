@@ -1,5 +1,17 @@
 # Changelog
 
+## t3t 0.2.3 (2026-12-07)
+
+Works with T3 Code servers >=0.1.9 <0.2.0, tested on 0.1.14.
+
+Changes since v0.2.2:
+
+- Windows: a four-step first-run guide, with no Bun needed (6034e79)
+- Windows: the installer downloads much faster, t3t runs in the same window right after, and `t3t upgrade` no longer ends in an error after updating (a651b8b)
+- A white dot marks unread threads, and reading one is saved to the server so web and restarts agree (63a44b9)
+- Result messages under the transcript clear themselves after 10 seconds (7d326e8)
+- Act on messages (edit, copy, link, fork), see queued messages as bubbles, a Steer marker, a connection dot and the thread's name up top (9067b3f)
+
 ## t3t 0.2.2 (2026-12-07)
 
 Works with T3 Code servers >=0.1.9 <0.2.0, tested on 0.1.14.

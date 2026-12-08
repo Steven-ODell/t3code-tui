@@ -154773,7 +154773,7 @@ async function detectAppearance(input, output, env) {
   return fromEnv ? { appearance: fromEnv, source: "COLORFGBG" } : { appearance: null, source: "no answer from the terminal" };
 }
 // package.json
-var version = "0.2.2";
+var version = "0.2.3";
 
 // src/doctor.ts
 var T3T_VERSION = version;
